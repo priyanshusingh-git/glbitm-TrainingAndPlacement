@@ -355,9 +355,101 @@ Operations like bulk importing 2,000+ students, generating hundreds of Magic Lin
 
 ---
 
-## 17. Reference Documents
+## 18. Prestige Form Design System & Rules (MANDATORY)
 
-For deeper technical specifications, consult:
-- `docs/DESIGN_SYSTEM_v2.md` — **Master Reference** (Colors, Fonts, Spacing, Architecture)
-- `docs/problems-and-fixes/` — Documented issues and their solutions
-- `AI_CONTEXT.md` — This file (Rules and Conventions)
+All dialog forms, modal editors, and input sheets throughout the portal (Student, Admin, CDC, Recruiter) **MUST** strictly follow the standardized student dashboard form pattern (established in Coding Profiles & Certifications).
+
+### 18.1 Dialog / Modal Shell Structure
+```tsx
+<DialogContent className="sm:max-w-lg md:max-w-[560px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+  {/* Header with Avatar Badge */}
+  <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+    <div className="flex items-center gap-3">
+      <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:bg-amber-400/10 dark:text-amber-400 border border-brown-800/20 dark:border-amber-400/20 shrink-0">
+        <Icon className="h-5 w-5" />
+      </div>
+      <div>
+        <DialogTitle className="text-xl font-bold font-display text-foreground">
+          Form Title
+        </DialogTitle>
+        <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+          Clear, descriptive guidance explaining the purpose of this form.
+        </DialogDescription>
+      </div>
+    </div>
+  </DialogHeader>
+
+  {/* Form Body */}
+  <form onSubmit={handleSubmit} className="p-6 space-y-5">
+    {/* Inputs here */}
+    
+    {/* Footer Actions */}
+    <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
+      <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} className="cursor-pointer">
+        Cancel
+      </Button>
+      <Button type="submit" disabled={isSubmitting || !isValid} className="min-w-[140px] font-semibold cursor-pointer">
+        {isSubmitting ? (
+          <span className="flex items-center gap-2">
+            <Loader2 className="h-4 w-4 animate-spin" /> Saving...
+          </span>
+        ) : (
+          "Save Details"
+        )}
+      </Button>
+    </DialogFooter>
+  </form>
+</DialogContent>
+```
+
+### 18.2 Field Labels & Typography
+- **Labels**: Always uppercase, bold, tracking-wider:
+  `className="text-xs font-bold uppercase tracking-wider text-foreground"`
+- **Required Asterisk**: `<span className="text-destructive">*</span>`
+- **Optional Helper**: `<span className="text-[11px] font-normal text-muted-foreground">Optional</span>`
+
+### 18.3 Inputs & Technical Formatting
+- **Standard Inputs**: `className="h-10 rounded-sm bg-card border-border/80 text-sm"`
+- **Technical Handles/IDs/URLs/Emails**: Add `font-mono text-sm` (or `text-xs font-mono`).
+- **Meaningful Placeholders**: Always provide realistic examples (e.g. `placeholder="e.g. tour_de_code"`, `placeholder="e.g. AWS Certified Solutions Architect"`).
+
+### 18.4 Interactive Quick-Picks & Presets
+Whenever a field has standard choices or suggestions:
+- **Visual Category / Option Tiles** (3-column grid):
+  ```tsx
+  <button
+    type="button"
+    onClick={() => setSelected(item.id)}
+    className={cn(
+      "flex flex-col items-center justify-center gap-1.5 rounded-sm border p-3 text-xs font-semibold transition-all cursor-pointer",
+      isSelected
+        ? "border-brown-800 bg-brown-800/10 text-brown-900 shadow-xs ring-1 ring-brown-800 dark:text-amber-400 dark:ring-amber-500"
+        : "border-border/70 bg-card text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+    )}
+  >
+    <Icon className="h-5 w-5 shrink-0" />
+    <span className="truncate">{item.name}</span>
+  </button>
+  ```
+- **Suggestion Chips / Preset Pills**:
+  ```tsx
+  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+    <span className="text-[11px] font-semibold text-muted-foreground mr-1 uppercase tracking-wider">Popular:</span>
+    {suggestions.map((s) => (
+      <button
+        key={s}
+        type="button"
+        onClick={() => setValue(s)}
+        className="inline-flex items-center gap-1 rounded-sm border border-border/70 bg-muted/40 px-2 py-0.5 text-xs font-medium text-muted-foreground hover:border-amber-500/50 hover:bg-amber-500/10 hover:text-brown-800 transition-all cursor-pointer"
+      >
+        {s}
+      </button>
+    ))}
+  </div>
+  ```
+
+### 18.5 Nested Groups & Card Enclosures
+For complex sub-items, skill tags, or multi-field groups:
+- Wrap inside an elevated sub-card:
+  `className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-4"`
+

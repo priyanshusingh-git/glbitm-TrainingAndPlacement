@@ -7,7 +7,7 @@ import { Badge } from"@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Heading } from "@/components/ui/heading"
 import { Input } from"@/components/ui/input"
-import { Search, Filter, MoreHorizontal, User, GraduationCap, BookOpen, Shield, Download, Upload, Plus, FileSpreadsheet, Send, SearchCode, Loader2, Mail, Phone, Calendar, MapPin, Building, Trash2, Edit, Pencil, Eye, CheckCircle2, XCircle, AlertCircle, Info, Lock, Unlock, ShieldAlert, ScrollText, Award, FileText, ExternalLink, Briefcase, Globe, Code } from"lucide-react"
+import { Search, Filter, MoreHorizontal, User, UserPlus, GraduationCap, BookOpen, Shield, Download, Upload, Plus, FileSpreadsheet, Send, SearchCode, Loader2, Mail, Phone, Calendar, MapPin, Building, Trash2, Edit, Pencil, Eye, CheckCircle2, XCircle, AlertCircle, Info, Lock, Unlock, ShieldAlert, ScrollText, Award, FileText, ExternalLink, Briefcase, Globe, Code, Sparkles, Layers } from"lucide-react"
 import { LoadingTable } from"@/components/ui/loading-states"
 import { EmptyState } from"@/components/ui/empty-state"
 import { DataTableToolbar } from"@/components/layout/dashboard/data-table-toolbar"
@@ -53,6 +53,7 @@ import { api } from"@/lib/api"
 import { Progress } from"@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from"@/components/ui/tabs"
 import { ScrollArea } from"@/components/ui/scroll-area"
+import { EditStudentDialog } from "./edit-student-dialog"
 import {
  AlertDialog,
  AlertDialogAction,
@@ -99,17 +100,44 @@ export default function StudentsClient() {
  const [itemsPerPage, setItemsPerPage] = useState<number |"all">(8)
  const [currentPage, setCurrentPage] = useState(1)
  const [loading, setLoading] = useState(true)
- const [searchQuery, setSearchQuery] = useState("")
- const [branchFilter, setBranchFilter] = useState("all")
- const [yearFilter, setYearFilter] = useState("all")
- const [statusFilter, setStatusFilter] = useState("all")
- const [sortBy, setSortBy] = useState("name-asc")
- const { toast } = useToast()
+  const [searchQuery, setSearchQuery] = useState("")
+  const [branchFilter, setBranchFilter] = useState("all")
+  const [semesterFilter, setSemesterFilter] = useState("all")
+  const [yearFilter, setYearFilter] = useState("all")
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [lockFilter, setLockFilter] = useState("all")
+  const [sortBy, setSortBy] = useState("name-asc")
+  const { toast } = useToast()
 
- // Reset page when filters or search change
- useEffect(() => {
- setCurrentPage(1)
- }, [searchQuery, branchFilter, yearFilter, statusFilter, itemsPerPage])
+  // Dynamic Additional Filters State (added on-demand)
+  const [activeExtraFilters, setActiveExtraFilters] = useState<string[]>([])
+  const [cgpaMin, setCgpaMin] = useState("")
+  const [cgpaMax, setCgpaMax] = useState("")
+  const [attendanceMin, setAttendanceMin] = useState("")
+  const [class10Min, setClass10Min] = useState("")
+  const [class12Min, setClass12Min] = useState("")
+  const [profilePresence, setProfilePresence] = useState("all")
+  const [genderFilter, setGenderFilter] = useState("all")
+
+  // Reset page when filters or search change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [
+    searchQuery,
+    branchFilter,
+    semesterFilter,
+    yearFilter,
+    statusFilter,
+    lockFilter,
+    cgpaMin,
+    cgpaMax,
+    attendanceMin,
+    class10Min,
+    class12Min,
+    profilePresence,
+    genderFilter,
+    itemsPerPage
+  ])
 
  // Import state
  const [importOpen, setImportOpen] = useState(false)
@@ -123,13 +151,7 @@ export default function StudentsClient() {
  const [createTab, setCreateTab] = useState("single")
  const [createLoading, setCreateLoading] = useState(false)
  const [formData, setFormData] = useState({
-    name: "",
     email: "",
-    admissionId: "",
-    rollNo: "",
-    branch: BRANCHES[0],
-    year: new Date().getFullYear().toString(),
-    currentSemester: "1",
   })
 
  useEffect(() => {
@@ -143,65 +165,9 @@ export default function StudentsClient() {
    }
  }, [searchParams])
 
- // Edit student state
- const [editingStudentId, setEditingStudentId] = useState<string | null>(null)
- const [editOpen, setEditOpen] = useState(false)
- const [editLoading, setEditLoading] = useState(false)
- const [editFormData, setEditFormData] = useState<any>({
- name:"",
- email:"",
- admissionId:"",
- rollNo:"",
- branch:"",
- year:"",
- currentSemester:"",
- studentType:"Regular Entry",
- class10School:"",
- class10Board:"",
- class10Percentage:"",
- class10Year:"",
- class12School:"",
- class12Board:"",
- class12Percentage:"",
- class12PcmPercentage:"",
- class12MathPercentage:"",
- class12Year:"",
- diplomaInstitute:"",
- diplomaBranch:"",
- diplomaPercentage:"",
- diplomaYear:"",
- // Contact
- personalEmail:"",
- mobileNo:"",
- // Family
- fatherName:"",
- fatherMobile:"",
- fatherOccupation:"",
- motherName:"",
- motherMobile:"",
- motherOccupation:"",
- // Address - Present
- presentHouseNo:"",
- presentLocality:"",
- presentCity:"",
- presentDistrict:"",
- presentState:"",
- presentPincode:"",
- // Address - Permanent
- permanentHouseNo:"",
- permanentLocality:"",
- permanentCity:"",
- permanentDistrict:"",
- permanentState:"",
- permanentPincode:"",
- // Coding Profiles
- leetcodeId:"",
- githubId:"",
- codechefId:""
- })
- const [editSemesterResults, setEditSemesterResults] = useState<any[]>([])
- const [initialEditFormData, setInitialEditFormData] = useState<any>(null)
- const [errors, setErrors] = useState<Record<string, string>>({})
+  // Edit student state
+  const [editingStudentId, setEditingStudentId] = useState<string | null>(null)
+  const [editOpen, setEditOpen] = useState(false)
 
  // Delete student state
  const [deleteConfirmation, setDeleteConfirmation] = useState<{ open: boolean, id: string | null, name: string | null, admissionId: string | null }>({
@@ -295,46 +261,29 @@ export default function StudentsClient() {
   const handleDownloadTemplate = () => {
     const sampleRows = [
       {
-        name: "Aarav Sharma",
-        email: "aarav.sharma@glbitm.ac.in",
-        admissionId: "22BTCS001",
-        rollNo: "2201920100001",
-        branch: "Computer Science and Engineering",
-        year: "2026",
-        currentSemester: "6",
-        cgpa: "8.45"
+        email: "student1@glbitm.ac.in",
       },
       {
-        name: "Diya Verma",
-        email: "diya.verma@glbitm.ac.in",
-        admissionId: "22BTIT002",
-        rollNo: "2201920130002",
-        branch: "Information Technology",
-        year: "2026",
-        currentSemester: "6",
-        cgpa: "8.80"
+        email: "student2@glbitm.ac.in",
+      },
+      {
+        email: "student3@glbitm.ac.in",
       }
     ]
-    exportToCSV(sampleRows, "student_import_template", [
-      { key: "name", label: "Name" },
+    exportToCSV(sampleRows, "student_email_import_template", [
       { key: "email", label: "Email" },
-      { key: "admissionId", label: "AdmissionId" },
-      { key: "rollNo", label: "RollNo" },
-      { key: "branch", label: "Branch" },
-      { key: "year", label: "Year" },
-      { key: "currentSemester", label: "CurrentSemester" },
-      { key: "cgpa", label: "CGPA" }
     ])
   }
 
   const handleCreateStudent = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    const cleanEmail = formData.email.trim().toLowerCase()
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(formData.email)) {
+    if (!emailRegex.test(cleanEmail)) {
       toast({
         title: "Invalid Email",
-        description: "Please enter a valid institution email address.",
+        description: "Please enter a valid student email address.",
         variant: "destructive"
       })
       return
@@ -342,17 +291,11 @@ export default function StudentsClient() {
 
     try {
       setCreateLoading(true)
-      await api.post('/students', formData)
+      await api.post('/students', { email: cleanEmail })
       toast({ title: "Success", description: "Student account created and induction credentials generated." })
       setCreateOpen(false)
       setFormData({
-        name: "",
         email: "",
-        admissionId: "",
-        rollNo: "",
-        branch: BRANCHES[0],
-        year: new Date().getFullYear().toString(),
-        currentSemester: "1",
       })
       fetchStudents()
     } catch (error: any) {
@@ -362,149 +305,7 @@ export default function StudentsClient() {
     }
   }
 
- const handleEditClick = (student: any) => {
- setEditingStudentId(student.id)
- const initialData = {
- name: student.name ||"",
- email: student.user?.email ||"",
- rollNo: student.rollNo ||"",
- admissionId: student.admissionId ||"",
- branch: student.branch ||"",
- year: student.year ||"",
- currentSemester: student.currentSemester ? student.currentSemester.toString() :"",
- studentType: student.studentType ||"Regular Entry",
- // Class 10
- class10School: student.class10School ||"",
- class10Board: student.class10Board ||"",
- class10Percentage: student.class10Percentage ||"",
- class10Year: student.class10Year ||"",
- // Class 12
- class12School: student.class12School ||"",
- class12Board: student.class12Board ||"",
- class12Percentage: student.class12Percentage ||"",
- class12PcmPercentage: student.class12PcmPercentage ||"",
- class12MathPercentage: student.class12MathPercentage ||"",
- class12Year: student.class12Year ||"",
- // Diploma
- diplomaInstitute: student.diplomaInstitute ||"",
- diplomaBoard: student.diplomaBoard ||"",
- diplomaPercentage: student.diplomaPercentage ||"",
- diplomaYear: student.diplomaYear ||"",
- // Contact
- personalEmail: student.personalEmail ||"",
- mobileNo: student.mobileNo ||"",
- // Family
- fatherName: student.fatherName ||"",
- fatherMobile: student.fatherMobile ||"",
- fatherOccupation: student.fatherOccupation ||"",
- motherName: student.motherName ||"",
- motherMobile: student.motherMobile ||"",
- motherOccupation: student.motherOccupation ||"",
- // Address - Present
- presentHouseNo: student.presentHouseNo ||"",
- presentLocality: student.presentLocality ||"",
- presentCity: student.presentCity ||"",
- presentDistrict: student.presentDistrict ||"",
- presentState: student.presentState ||"",
- presentPincode: student.presentPincode ||"",
- // Address - Permanent
- permanentHouseNo: student.permanentHouseNo ||"",
- permanentLocality: student.permanentLocality ||"",
- permanentCity: student.permanentCity ||"",
- permanentDistrict: student.permanentDistrict ||"",
- permanentState: student.permanentState ||"",
- permanentPincode: student.permanentPincode ||"",
- // Coding Profiles
- leetcodeId: student.leetcodeId ||"",
- githubId: student.githubId ||"",
- codechefId: student.codechefId ||"",
- // New fields
- cgpa: student.cgpa ||""
- };
-
- setEditFormData(initialData);
- setInitialEditFormData(initialData);
-
- // Initialize semester results (1-8)
- const initialSemesters = Array.from({ length: 8 }, (_, i) => {
- const existing = student.semesterResults?.find((r: any) => r.semester === i + 1);
- return {
- semester: i + 1,
- sgpa: existing?.sgpa ||"",
- backlogs: existing?.backlogs || 0,
- credits: existing?.credits ||"",
- totalMarks: existing?.totalMarks ||"",
- obtainedMarks: existing?.obtainedMarks ||""
- };
- });
- setEditSemesterResults(initialSemesters)
-
- setEditOpen(true)
- setErrors({}) // Clear errors on open
- }
-
- const handleEditSubmit = async (e: React.FormEvent) => {
- e.preventDefault()
- if (!editingStudentId) return
-
- // Validate required fields
- const validationErrors: Record<string, string> = {};
- if (!editFormData.name || editFormData.name.trim().length < 2) {
- validationErrors.name ="Full Name is required (min 2 characters)";
- }
- if (!editFormData.branch) validationErrors.branch ="Branch is required";
- if (!editFormData.year) validationErrors.year ="Passing Year is required";
- if (!editFormData.currentSemester) validationErrors.currentSemester ="Current Semester is required";
- if (editFormData.rollNo && !/^\d{13}$/.test(editFormData.rollNo)) {
- validationErrors.rollNo ="Roll No must be exactly 13 digits";
- }
-
- if (Object.keys(validationErrors).length > 0) {
- setErrors(validationErrors);
- toast({ title:"Validation Error", description:"Please fix errors", variant:"destructive" });
- return;
- }
-
- setEditLoading(true)
- try {
- const semesterResults = editSemesterResults
- .filter(sem => sem.sgpa || sem.totalMarks)
- .map(sem => ({
- semester: sem.semester,
- sgpa: sem.sgpa ? parseFloat(sem.sgpa.toString()) : null,
- backlogs: sem.backlogs ? parseInt(sem.backlogs.toString()) : 0,
- credits: sem.credits ? parseInt(sem.credits.toString()) : null,
- totalMarks: sem.totalMarks ? parseInt(sem.totalMarks.toString()) : null,
- obtainedMarks: sem.obtainedMarks ? parseInt(sem.obtainedMarks.toString()) : null
- }));
-
- const payload = {
- ...editFormData,
- currentSemester: editFormData.currentSemester ? parseInt(editFormData.currentSemester) : null,
- // Parse numeric fields for education
- class10Percentage: editFormData.class10Percentage ? parseFloat(editFormData.class10Percentage.toString()) : null,
- class10Year: editFormData.class10Year ? parseInt(editFormData.class10Year.toString()) : null,
- class12Percentage: editFormData.class12Percentage ? parseFloat(editFormData.class12Percentage.toString()) : null,
- class12PcmPercentage: editFormData.class12PcmPercentage ? parseFloat(editFormData.class12PcmPercentage.toString()) : null,
- class12MathPercentage: editFormData.class12MathPercentage ? parseFloat(editFormData.class12MathPercentage.toString()) : null,
- class12Year: editFormData.class12Year ? parseInt(editFormData.class12Year.toString()) : null,
- diplomaPercentage: editFormData.diplomaPercentage ? parseFloat(editFormData.diplomaPercentage.toString()) : null,
- diplomaYear: editFormData.diplomaYear ? parseInt(editFormData.diplomaYear.toString()) : null,
- semesterResults: semesterResults.length > 0 ? semesterResults : undefined
- }
-
- await api.put(`/students/${editingStudentId}`, payload)
- toast({ title:"Success", description:"Profile updated successfully" })
- setEditOpen(false)
- fetchStudents()
- } catch (error: any) {
- toast({ title:"Error", description: error.message ||"Failed to update", variant:"destructive" })
- } finally {
- setEditLoading(false)
- }
- }
-
- const handleToggleProfileLock = async (id: string, name: string, currentStatus: boolean) => {
+  const handleToggleProfileLock = async (id: string, name: string, currentStatus: boolean) => {
  const newStatus = !currentStatus;
  const action = newStatus ?"Locked" :"Unlocked";
  setLockingAction(`profile-${id}`);
@@ -613,21 +414,6 @@ export default function StudentsClient() {
  }
  }
 
- const validateField = (name: string, value: string) => {
- let error ="";
- switch (name) {
- case"name":
- if (!value.trim()) error ="Full Name is required.";
- else if (!/^[A-Za-z\s]+$/.test(value)) error ="Name must contain only alphabets.";
- break;
- case"rollNo":
- if (value && !/^\d{13}$/.test(value)) error ="Roll No must be 13 digits.";
- break;
- }
- setErrors((prev) => ({ ...prev, [name]: error }));
- return error;
- };
-
  const STUDENT_COLUMNS = [
  { key:"admissionId", label:"Student ID" },
  { key:"name", label:"Name" },
@@ -637,6 +423,17 @@ export default function StudentsClient() {
  { key:"personalEmail", label:"Email" }
  ]
 
+  const filterStats = useMemo(() => {
+    const total = students.length
+    const eligible = students.filter(s => (s.cgpa || 0) >= 7.0).length
+    const star = students.filter(s => (s.cgpa || 0) >= 8.5).length
+    const backlogs = students.filter(s => (s.semesterResults || []).some((sr: any) => (parseInt(sr.backlogs) || 0) > 0)).length
+    const placed = students.filter(s => (s.applications || []).some((a: any) => ["offered", "placed", "OFFERED", "PLACED", "ACCEPTED", "accepted"].includes(a.status))).length
+    const locked = students.filter(s => s.isProfileLocked === true).length
+
+    return { total, eligible, star, backlogs, placed, locked }
+  }, [students])
+
   const processedStudents = useMemo(() => {
     let result = students.filter(student => {
       const studentEmail = student.user?.email || student.personalEmail || ""
@@ -645,18 +442,95 @@ export default function StudentsClient() {
         (student.admissionId || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
         (student.rollNo || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
         studentEmail.toLowerCase().includes(searchQuery.toLowerCase())
+
       const matchesBranch = branchFilter === "all" || student.branch === branchFilter
+      const matchesSemester = semesterFilter === "all" || student.currentSemester?.toString() === semesterFilter
       const matchesYear = yearFilter === "all" || student.year === yearFilter || student.year?.toString() === yearFilter
-      const matchesStatus =
-        statusFilter === "all" ||
-        (statusFilter === "eligible"
-          ? (student.cgpa || 0) >= 7.0
-          : statusFilter === "not-eligible"
-            ? (student.cgpa || 0) < 7.0
-            : statusFilter === "placed"
-              ? student.applications?.some((a: any) => ["offered", "placed", "OFFERED", "PLACED"].includes(a.status))
-              : true)
-      return matchesSearch && matchesBranch && matchesYear && matchesStatus
+
+      const totalBacklogs = (student.semesterResults || []).reduce((acc: number, s: any) => acc + (parseInt(s.backlogs) || 0), 0)
+      const isPlaced = (student.applications || []).some((a: any) => ["offered", "placed", "OFFERED", "PLACED", "ACCEPTED", "accepted"].includes(a.status))
+
+      let matchesStatus = true
+      if (statusFilter === "eligible") {
+        matchesStatus = (student.cgpa || 0) >= 7.0
+      } else if (statusFilter === "star") {
+        matchesStatus = (student.cgpa || 0) >= 8.5
+      } else if (statusFilter === "needs-attention") {
+        matchesStatus = (student.cgpa || 0) < 7.0
+      } else if (statusFilter === "has-backlogs") {
+        matchesStatus = totalBacklogs > 0
+      } else if (statusFilter === "no-backlogs") {
+        matchesStatus = totalBacklogs === 0
+      } else if (statusFilter === "placed") {
+        matchesStatus = isPlaced
+      } else if (statusFilter === "unplaced") {
+        matchesStatus = !isPlaced
+      }
+
+      const matchesLock =
+        lockFilter === "all" ||
+        (lockFilter === "locked" ? student.isProfileLocked === true : student.isProfileLocked !== true)
+
+      // 1. Exact CGPA Range Filter
+      const studentCgpa = student.cgpa !== null && student.cgpa !== undefined ? Number(student.cgpa) : null
+      let matchesCgpaRange = true
+      if (cgpaMin !== "" && !isNaN(Number(cgpaMin))) {
+        matchesCgpaRange = matchesCgpaRange && studentCgpa !== null && studentCgpa >= Number(cgpaMin)
+      }
+      if (cgpaMax !== "" && !isNaN(Number(cgpaMax))) {
+        matchesCgpaRange = matchesCgpaRange && studentCgpa !== null && studentCgpa <= Number(cgpaMax)
+      }
+
+      // 2. Attendance Filter
+      let matchesAttendance = true
+      if (attendanceMin !== "" && !isNaN(Number(attendanceMin))) {
+        const studentAtt = student.attendancePercentage !== null && student.attendancePercentage !== undefined ? Number(student.attendancePercentage) : null
+        matchesAttendance = studentAtt !== null && studentAtt >= Number(attendanceMin)
+      }
+
+      // 3. Schooling Filter (10th & 12th)
+      let matchesSchooling = true
+      if (class10Min !== "" && !isNaN(Number(class10Min))) {
+        const s10 = student.class10Percentage !== null && student.class10Percentage !== undefined ? Number(student.class10Percentage) : null
+        matchesSchooling = matchesSchooling && s10 !== null && s10 >= Number(class10Min)
+      }
+      if (class12Min !== "" && !isNaN(Number(class12Min))) {
+        const s12 = student.class12Percentage !== null && student.class12Percentage !== undefined 
+          ? Number(student.class12Percentage) 
+          : (student.diplomaPercentage !== null && student.diplomaPercentage !== undefined ? Number(student.diplomaPercentage) : null)
+        matchesSchooling = matchesSchooling && s12 !== null && s12 >= Number(class12Min)
+      }
+
+      // 4. Online Coding Profiles Presence
+      let matchesProfiles = true
+      if (profilePresence === "has_leetcode") {
+        matchesProfiles = !!student.leetcodeId
+      } else if (profilePresence === "has_github") {
+        matchesProfiles = !!student.githubId
+      } else if (profilePresence === "has_linkedin") {
+        matchesProfiles = !!student.linkedinId
+      } else if (profilePresence === "has_resume") {
+        matchesProfiles = !!student.resumeLink
+      } else if (profilePresence === "has_all") {
+        matchesProfiles = !!(student.leetcodeId && student.githubId && student.linkedinId && student.resumeLink)
+      }
+
+      // 5. Gender Filter
+      const matchesGender = genderFilter === "all" || student.gender?.toLowerCase() === genderFilter.toLowerCase()
+
+      return (
+        matchesSearch &&
+        matchesBranch &&
+        matchesSemester &&
+        matchesYear &&
+        matchesStatus &&
+        matchesLock &&
+        matchesCgpaRange &&
+        matchesAttendance &&
+        matchesSchooling &&
+        matchesProfiles &&
+        matchesGender
+      )
     })
 
     // Sorting logic
@@ -680,7 +554,280 @@ export default function StudentsClient() {
     })
 
     return result
-  }, [students, searchQuery, branchFilter, yearFilter, statusFilter, sortBy])
+  }, [
+    students,
+    searchQuery,
+    branchFilter,
+    semesterFilter,
+    yearFilter,
+    statusFilter,
+    lockFilter,
+    cgpaMin,
+    cgpaMax,
+    attendanceMin,
+    class10Min,
+    class12Min,
+    profilePresence,
+    genderFilter,
+    sortBy
+  ])
+
+  const ALL_EXTRA_FILTERS = [
+    { id: "cgpaRange", title: "Exact CGPA Range (Min / Max)", icon: <Award className="h-3.5 w-3.5 text-amber-500" /> },
+    { id: "attendance", title: "Minimum Attendance %", icon: <Calendar className="h-3.5 w-3.5 text-blue-500" /> },
+    { id: "schooling", title: "10th & 12th Board Cutoffs (%)", icon: <GraduationCap className="h-3.5 w-3.5 text-emerald-500" /> },
+    { id: "profiles", title: "Coding Profiles & Portfolio Presence", icon: <Code className="h-3.5 w-3.5 text-purple-500" /> },
+    { id: "gender", title: "Student Gender", icon: <User className="h-3.5 w-3.5 text-rose-500" /> },
+  ]
+
+  const availableExtraFilters = useMemo(() => {
+    return ALL_EXTRA_FILTERS.filter(f => !activeExtraFilters.includes(f.id))
+  }, [activeExtraFilters])
+
+  const extraFiltersConfig = useMemo(() => {
+    const list: any[] = []
+
+    if (activeExtraFilters.includes("cgpaRange")) {
+      list.push({
+        id: "cgpaRange",
+        title: "Exact CGPA Range",
+        icon: <Award className="h-3.5 w-3.5 text-amber-500" />,
+        isActive: cgpaMin !== "" || cgpaMax !== "",
+        onReset: () => {
+          setCgpaMin("")
+          setCgpaMax("")
+        },
+        onRemove: () => {
+          setActiveExtraFilters(prev => prev.filter(id => id !== "cgpaRange"))
+          setCgpaMin("")
+          setCgpaMax("")
+        },
+        render: () => (
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground">Min CGPA (0-10)</span>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                max="10"
+                placeholder="e.g. 7.5"
+                value={cgpaMin}
+                onChange={e => setCgpaMin(e.target.value)}
+                className="h-8.5 text-xs font-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground">Max CGPA (0-10)</span>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                max="10"
+                placeholder="e.g. 10.0"
+                value={cgpaMax}
+                onChange={e => setCgpaMax(e.target.value)}
+                className="h-8.5 text-xs font-mono"
+              />
+            </div>
+          </div>
+        )
+      })
+    }
+
+    if (activeExtraFilters.includes("attendance")) {
+      list.push({
+        id: "attendance",
+        title: "Minimum Attendance Percentage",
+        icon: <Calendar className="h-3.5 w-3.5 text-blue-500" />,
+        isActive: attendanceMin !== "",
+        onReset: () => setAttendanceMin(""),
+        onRemove: () => {
+          setActiveExtraFilters(prev => prev.filter(id => id !== "attendance"))
+          setAttendanceMin("")
+        },
+        render: () => (
+          <div className="space-y-1">
+            <span className="text-[10px] uppercase font-bold text-muted-foreground">Threshold (%)</span>
+            <Input
+              type="number"
+              step="1"
+              min="0"
+              max="100"
+              placeholder="e.g. 75 (%)"
+              value={attendanceMin}
+              onChange={e => setAttendanceMin(e.target.value)}
+              className="h-8.5 text-xs font-mono"
+            />
+          </div>
+        )
+      })
+    }
+
+    if (activeExtraFilters.includes("schooling")) {
+      list.push({
+        id: "schooling",
+        title: "Schooling Cutoffs (10th & 12th %)",
+        icon: <GraduationCap className="h-3.5 w-3.5 text-emerald-500" />,
+        isActive: class10Min !== "" || class12Min !== "",
+        onReset: () => {
+          setClass10Min("")
+          setClass12Min("")
+        },
+        onRemove: () => {
+          setActiveExtraFilters(prev => prev.filter(id => id !== "schooling"))
+          setClass10Min("")
+          setClass12Min("")
+        },
+        render: () => (
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground">Min 10th %</span>
+              <Input
+                type="number"
+                step="1"
+                min="0"
+                max="100"
+                placeholder="e.g. 60"
+                value={class10Min}
+                onChange={e => setClass10Min(e.target.value)}
+                className="h-8.5 text-xs font-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <span className="text-[10px] uppercase font-bold text-muted-foreground">Min 12th / Dip %</span>
+              <Input
+                type="number"
+                step="1"
+                min="0"
+                max="100"
+                placeholder="e.g. 60"
+                value={class12Min}
+                onChange={e => setClass12Min(e.target.value)}
+                className="h-8.5 text-xs font-mono"
+              />
+            </div>
+          </div>
+        )
+      })
+    }
+
+    if (activeExtraFilters.includes("profiles")) {
+      list.push({
+        id: "profiles",
+        title: "Coding Profiles & Portfolio",
+        icon: <Code className="h-3.5 w-3.5 text-purple-500" />,
+        isActive: profilePresence !== "all",
+        onReset: () => setProfilePresence("all"),
+        onRemove: () => {
+          setActiveExtraFilters(prev => prev.filter(id => id !== "profiles"))
+          setProfilePresence("all")
+        },
+        render: () => (
+          <Select value={profilePresence} onValueChange={setProfilePresence}>
+            <SelectTrigger className="h-8.5 text-xs">
+              <SelectValue placeholder="Select requirement" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" className="text-xs">Any (No Requirement)</SelectItem>
+              <SelectItem value="has_leetcode" className="text-xs">Must have LeetCode</SelectItem>
+              <SelectItem value="has_github" className="text-xs">Must have GitHub</SelectItem>
+              <SelectItem value="has_linkedin" className="text-xs">Must have LinkedIn</SelectItem>
+              <SelectItem value="has_resume" className="text-xs">Must have Resume PDF</SelectItem>
+              <SelectItem value="has_all" className="text-xs">Has Complete Profiles (All 4)</SelectItem>
+            </SelectContent>
+          </Select>
+        )
+      })
+    }
+
+    if (activeExtraFilters.includes("gender")) {
+      list.push({
+        id: "gender",
+        title: "Student Gender",
+        icon: <User className="h-3.5 w-3.5 text-rose-500" />,
+        isActive: genderFilter !== "all",
+        onReset: () => setGenderFilter("all"),
+        onRemove: () => {
+          setActiveExtraFilters(prev => prev.filter(id => id !== "gender"))
+          setGenderFilter("all")
+        },
+        render: () => (
+          <Select value={genderFilter} onValueChange={setGenderFilter}>
+            <SelectTrigger className="h-8.5 text-xs">
+              <SelectValue placeholder="Select Gender" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" className="text-xs">All Genders</SelectItem>
+              <SelectItem value="Male" className="text-xs">Male</SelectItem>
+              <SelectItem value="Female" className="text-xs">Female</SelectItem>
+              <SelectItem value="Other" className="text-xs">Other</SelectItem>
+            </SelectContent>
+          </Select>
+        )
+      })
+    }
+
+    return list
+  }, [activeExtraFilters, cgpaMin, cgpaMax, attendanceMin, class10Min, class12Min, profilePresence, genderFilter])
+
+  const extraBadges = useMemo(() => {
+    const badges: any[] = []
+    if (cgpaMin || cgpaMax) {
+      badges.push({
+        id: "cgpaRange",
+        title: "CGPA",
+        label: `${cgpaMin || '0'} - ${cgpaMax || '10'}`,
+        onRemove: () => {
+          setCgpaMin("")
+          setCgpaMax("")
+        }
+      })
+    }
+    if (attendanceMin) {
+      badges.push({
+        id: "attendance",
+        title: "Attendance",
+        label: `≥ ${attendanceMin}%`,
+        onRemove: () => setAttendanceMin("")
+      })
+    }
+    if (class10Min || class12Min) {
+      badges.push({
+        id: "schooling",
+        title: "Schooling",
+        label: `10th ≥ ${class10Min || '0'}%, 12th ≥ ${class12Min || '0'}%`,
+        onRemove: () => {
+          setClass10Min("")
+          setClass12Min("")
+        }
+      })
+    }
+    if (profilePresence !== "all") {
+      const labels: Record<string, string> = {
+        has_leetcode: "Has LeetCode",
+        has_github: "Has GitHub",
+        has_linkedin: "Has LinkedIn",
+        has_resume: "Has Resume",
+        has_all: "Has All Profiles"
+      }
+      badges.push({
+        id: "profiles",
+        title: "Profiles",
+        label: labels[profilePresence] || profilePresence,
+        onRemove: () => setProfilePresence("all")
+      })
+    }
+    if (genderFilter !== "all") {
+      badges.push({
+        id: "gender",
+        title: "Gender",
+        label: genderFilter,
+        onRemove: () => setGenderFilter("all")
+      })
+    }
+    return badges
+  }, [cgpaMin, cgpaMax, attendanceMin, class10Min, class12Min, profilePresence, genderFilter])
 
   const rowsPerPage = itemsPerPage === "all" ? processedStudents.length || 1 : itemsPerPage
   const totalPages = Math.ceil(processedStudents.length / rowsPerPage)
@@ -707,11 +854,23 @@ export default function StudentsClient() {
                   <Plus className="mr-2 h-4 w-4" /> Add Students
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-[calc(100vw-2rem)] md:max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle className="text-xl font-bold">Add Students</DialogTitle>
+              <DialogContent className="max-w-[calc(100vw-2rem)] md:max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+                <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 border border-brown-800/20 shrink-0">
+                      <UserPlus className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <DialogTitle className="text-xl font-bold font-display text-foreground">
+                        Add Students
+                      </DialogTitle>
+                      <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                        Add a single student by email or bulk import from an Excel file.
+                      </DialogDescription>
+                    </div>
+                  </div>
                 </DialogHeader>
-                <Tabs value={createTab} onValueChange={setCreateTab} className="w-full">
+                <Tabs value={createTab} onValueChange={setCreateTab} className="w-full p-6 space-y-5">
                   <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="single">Single Student</TabsTrigger>
                     <TabsTrigger value="bulk">Bulk Import</TabsTrigger>
@@ -719,99 +878,54 @@ export default function StudentsClient() {
                   
                   <TabsContent value="single">
                     <form onSubmit={handleCreateStudent} className="space-y-4 pt-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="create-name">Full Name <span className="text-rose-500">*</span></Label>
-                          <Input
-                            id="create-name"
-                            placeholder="e.g. Aarav Sharma"
-                            value={formData.name}
-                            onChange={e => setFormData({ ...formData, name: e.target.value })}
-                            required
-                          />
+                      <div className="p-4 rounded-lg bg-card border border-border/80 shadow-xs space-y-3">
+                        <div className="space-y-1">
+                          <Label htmlFor="create-email" className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                            <Mail className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" /> Student Email Address <span className="text-rose-500">*</span>
+                          </Label>
+                          <p className="text-[11px] text-muted-foreground">
+                            Enter the student&apos;s institute or personal email. An account will be initialized and induction invite credentials will be generated and dispatched automatically.
+                          </p>
                         </div>
+
                         <div className="space-y-1.5">
-                          <Label htmlFor="create-email">Institute Email <span className="text-rose-500">*</span></Label>
                           <Input
                             id="create-email"
                             type="email"
-                            placeholder="student@glbitm.ac.in"
+                            placeholder="e.g. student@glbitm.ac.in"
                             value={formData.email}
                             onChange={e => setFormData({ ...formData, email: e.target.value })}
                             required
+                            autoFocus
+                            className="h-10 text-sm"
                           />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="create-admissionId">Admission ID <span className="text-rose-500">*</span></Label>
-                          <Input
-                            id="create-admissionId"
-                            placeholder="e.g. 22BTCS001"
-                            value={formData.admissionId}
-                            onChange={e => setFormData({ ...formData, admissionId: e.target.value.toUpperCase() })}
-                            required
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="create-rollNo">Roll Number</Label>
-                          <Input
-                            id="create-rollNo"
-                            placeholder="e.g. 2201920100001"
-                            value={formData.rollNo}
-                            onChange={e => setFormData({ ...formData, rollNo: e.target.value })}
-                          />
-                        </div>
-                        <div className="space-y-1.5 col-span-1 md:col-span-2">
-                          <Label htmlFor="create-branch">Branch <span className="text-rose-500">*</span></Label>
-                          <Select
-                            value={formData.branch}
-                            onValueChange={v => setFormData({ ...formData, branch: v })}
-                          >
-                            <SelectTrigger id="create-branch">
-                              <SelectValue placeholder="Select Branch" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {BRANCHES.map(b => (
-                                <SelectItem key={b} value={b}>{b}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="create-year">Graduation Year <span className="text-rose-500">*</span></Label>
-                          <Select
-                            value={formData.year}
-                            onValueChange={v => setFormData({ ...formData, year: v })}
-                          >
-                            <SelectTrigger id="create-year">
-                              <SelectValue placeholder="Select Year" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {getYearOptions().map(y => (
-                                <SelectItem key={y} value={y}>{y}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="create-semester">Current Semester <span className="text-rose-500">*</span></Label>
-                          <Select
-                            value={formData.currentSemester}
-                            onValueChange={v => setFormData({ ...formData, currentSemester: v })}
-                          >
-                            <SelectTrigger id="create-semester">
-                              <SelectValue placeholder="Select Semester" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {getSemesterOptions().map(s => (
-                                <SelectItem key={s} value={s.toString()}>Semester {s}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
                         </div>
                       </div>
-                      <DialogFooter className="pt-2">
-                        <Button type="submit" disabled={createLoading} className="w-full sm:w-auto">
-                          {createLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</> : "Create Student Account"}
+
+                      <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setCreateOpen(false)}
+                          disabled={createLoading}
+                          className="cursor-pointer"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={createLoading || !formData.email.trim()}
+                          className="min-w-[140px] font-semibold cursor-pointer"
+                        >
+                          {createLoading ? (
+                            <span className="flex items-center gap-2">
+                              <Loader2 className="h-4 w-4 animate-spin" /> Adding Student...
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-2">
+                              <UserPlus className="h-4 w-4" /> Add Student
+                            </span>
+                          )}
                         </Button>
                       </DialogFooter>
                     </form>
@@ -852,10 +966,13 @@ export default function StudentsClient() {
                       </div>
                     ) : (
                       <form onSubmit={handleImportStudents} className="space-y-4 pt-4">
-                        <div className="flex items-center justify-between p-3 rounded-md bg-muted/40 border text-xs">
-                          <span className="font-medium text-muted-foreground">Need the correct Excel layout?</span>
-                          <Button type="button" variant="outline" size="sm" onClick={handleDownloadTemplate} className="h-8 gap-1.5 font-semibold text-xs">
-                            <Download className="h-3.5 w-3.5" /> Download Template (.xlsx)
+                        <div className="flex items-center justify-between p-3 rounded-md bg-muted/40 border border-border/80 text-xs">
+                          <div className="space-y-0.5">
+                            <span className="font-semibold text-foreground">Need the email list template?</span>
+                            <p className="text-[11px] text-muted-foreground">Only student email addresses are required in the file.</p>
+                          </div>
+                          <Button type="button" variant="outline" size="sm" onClick={handleDownloadTemplate} className="h-8 gap-1.5 font-semibold text-xs shrink-0">
+                            <Download className="h-3.5 w-3.5" /> Download Template
                           </Button>
                         </div>
                         <div className="grid gap-4 py-2">
@@ -909,60 +1026,200 @@ export default function StudentsClient() {
         </div>
       )}
 
-      <DataTableToolbar
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Search by name, ID, roll no or email..."
-        facets={[
-          {
-            id: 'branch',
-            title: 'Branch',
-            options: BRANCHES.map(b => ({ label: b, value: b })),
-            value: branchFilter,
-            onChange: setBranchFilter
-          },
-          {
-            id: 'year',
-            title: 'Year',
-            options: [
-              { label: "All Years", value: "all" },
-              ...getYearOptions().map(y => ({ label: `Year ${y}`, value: y }))
-            ],
-            value: yearFilter,
-            onChange: setYearFilter
-          },
-          {
-            id: 'status',
-            title: 'Status',
-            options: [
-              { label: "All Status", value: "all" },
-              { label: "Eligible (≥7 CGPA)", value: "eligible" },
-              { label: "Not Eligible (<7 CGPA)", value: "not-eligible" }
-            ],
-            value: statusFilter,
-            onChange: setStatusFilter
-          }
-        ]}
-        sortOptions={[
-          { label: "Name (A-Z)", value: "name-asc" },
-          { label: "Name (Z-A)", value: "name-desc" },
-          { label: "Student ID (Asc)", value: "admissionId-asc" },
-          { label: "Student ID (Desc)", value: "admissionId-desc" },
-          { label: "CGPA (High-Low)", value: "cgpa-desc" },
-          { label: "CGPA (Low-High)", value: "cgpa-asc" }
-        ]}
-        selectedSort={sortBy}
-        onSortChange={setSortBy}
-        onExport={() => exportToCSV(processedStudents, "students_records", STUDENT_COLUMNS)}
-        onClear={() => {
-          setSearchQuery("")
-          setBranchFilter("all")
-          setYearFilter("all")
-          setStatusFilter("all")
-          setSortBy("name-asc")
-          setSelectedStudents([])
-        }}
-      />
+      <div className="space-y-3">
+        <DataTableToolbar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search by name, ID, roll no or email..."
+          facets={[
+            {
+              id: 'branch',
+              title: 'Branch',
+              options: [
+                { label: "All Branches", value: "all" },
+                ...BRANCHES.map(b => ({ label: b, value: b }))
+              ],
+              value: branchFilter,
+              onChange: setBranchFilter
+            },
+            {
+              id: 'semester',
+              title: 'Current Semester',
+              options: [
+                { label: "All Semesters", value: "all" },
+                ...getSemesterOptions().map(s => ({ label: `Semester ${s}`, value: s.toString() }))
+              ],
+              value: semesterFilter,
+              onChange: setSemesterFilter
+            },
+            {
+              id: 'year',
+              title: 'Graduation Year',
+              options: [
+                { label: "All Years", value: "all" },
+                ...getYearOptions().map(y => ({ label: `Year ${y}`, value: y }))
+              ],
+              value: yearFilter,
+              onChange: setYearFilter
+            },
+            {
+              id: 'status',
+              title: 'Academic & Placement',
+              options: [
+                { label: "All Status", value: "all" },
+                { label: "Eligible (≥ 7.0 CGPA)", value: "eligible" },
+                { label: "Star Performers (≥ 8.5 CGPA)", value: "star" },
+                { label: "Needs Attention (< 7.0 CGPA)", value: "needs-attention" },
+                { label: "Active Backlogs (> 0)", value: "has-backlogs" },
+                { label: "Clean Record (0 Backlogs)", value: "no-backlogs" },
+                { label: "Placed / Offered", value: "placed" },
+                { label: "Unplaced", value: "unplaced" }
+              ],
+              value: statusFilter,
+              onChange: setStatusFilter
+            },
+            {
+              id: 'lock',
+              title: 'Profile Lock State',
+              options: [
+                { label: "All Profiles", value: "all" },
+                { label: "Locked Profiles", value: "locked" },
+                { label: "Unlocked Profiles", value: "unlocked" }
+              ],
+              value: lockFilter,
+              onChange: setLockFilter
+            }
+          ]}
+          extraFilters={extraFiltersConfig}
+          availableExtraFilters={availableExtraFilters}
+          onAddExtraFilter={(id) => setActiveExtraFilters(prev => [...prev, id])}
+          extraBadges={extraBadges}
+          sortOptions={[
+            { label: "Name (A-Z)", value: "name-asc" },
+            { label: "Name (Z-A)", value: "name-desc" },
+            { label: "Student ID (Asc)", value: "admissionId-asc" },
+            { label: "Student ID (Desc)", value: "admissionId-desc" },
+            { label: "CGPA (High-Low)", value: "cgpa-desc" },
+            { label: "CGPA (Low-High)", value: "cgpa-asc" }
+          ]}
+          selectedSort={sortBy}
+          onSortChange={setSortBy}
+          onExport={() => exportToCSV(processedStudents, "students_records", STUDENT_COLUMNS)}
+          onClear={() => {
+            setSearchQuery("")
+            setBranchFilter("all")
+            setSemesterFilter("all")
+            setYearFilter("all")
+            setStatusFilter("all")
+            setLockFilter("all")
+            setActiveExtraFilters([])
+            setCgpaMin("")
+            setCgpaMax("")
+            setAttendanceMin("")
+            setClass10Min("")
+            setClass12Min("")
+            setProfilePresence("all")
+            setGenderFilter("all")
+            setSortBy("name-asc")
+            setSelectedStudents([])
+          }}
+        />
+
+        {/* Quick Filter Presets Bar */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <span className="text-[11px] font-semibold text-muted-foreground mr-1 flex items-center gap-1">
+            <Filter className="h-3 w-3" /> Quick Presets:
+          </span>
+
+          <button
+            type="button"
+            onClick={() => { setStatusFilter("all"); setLockFilter("all"); }}
+            className={cn(
+              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              statusFilter === "all" && lockFilter === "all"
+                ? "bg-brown-900 text-white border-brown-900 dark:bg-amber-400 dark:text-brown-950 dark:border-amber-400 shadow-xs"
+                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+            )}
+          >
+            All Students
+            <span className="text-[10px] opacity-80 font-mono">({filterStats.total})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "eligible" ? "all" : "eligible")}
+            className={cn(
+              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              statusFilter === "eligible"
+                ? "bg-brown-900 text-white border-brown-900 dark:bg-amber-400 dark:text-brown-950 dark:border-amber-400 shadow-xs"
+                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <Award className="h-3 w-3 text-amber-500" /> Eligible (≥7.0 CGPA)
+            <span className="text-[10px] opacity-80 font-mono">({filterStats.eligible})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "star" ? "all" : "star")}
+            className={cn(
+              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              statusFilter === "star"
+                ? "bg-amber-600 text-white border-amber-600 dark:bg-amber-400 dark:text-brown-950 dark:border-amber-400 shadow-xs"
+                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <Sparkles className="h-3 w-3 text-amber-400" /> Star (≥8.5 CGPA)
+            <span className="text-[10px] opacity-80 font-mono">({filterStats.star})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "has-backlogs" ? "all" : "has-backlogs")}
+            className={cn(
+              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              statusFilter === "has-backlogs"
+                ? "bg-rose-700 text-white border-rose-700 dark:bg-rose-600 dark:text-white dark:border-rose-600 shadow-xs"
+                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <AlertCircle className="h-3 w-3 text-rose-500" /> Active Backlogs
+            <span className="text-[10px] opacity-80 font-mono">({filterStats.backlogs})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "placed" ? "all" : "placed")}
+            className={cn(
+              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              statusFilter === "placed"
+                ? "bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:text-white dark:border-emerald-600 shadow-xs"
+                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <CheckCircle2 className="h-3 w-3 text-emerald-500" /> Placed
+            <span className="text-[10px] opacity-80 font-mono">({filterStats.placed})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLockFilter(lockFilter === "locked" ? "all" : "locked")}
+            className={cn(
+              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              lockFilter === "locked"
+                ? "bg-amber-800 text-white border-amber-800 dark:bg-amber-500 dark:text-neutral-950 dark:border-amber-500 shadow-xs"
+                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <Lock className="h-3 w-3 text-amber-500" /> Locked Profiles
+            <span className="text-[10px] opacity-80 font-mono">({filterStats.locked})</span>
+          </button>
+
+          <div className="ml-auto text-xs text-muted-foreground font-medium flex items-center gap-1.5">
+            Showing <strong className="text-foreground font-mono">{processedStudents.length}</strong> of <span className="font-mono">{students.length}</span> students
+          </div>
+        </div>
+      </div>
 
       {loading ? (
         <LoadingTable rows={8} cols={7} />
@@ -1088,7 +1345,7 @@ export default function StudentsClient() {
                             <DropdownMenuItem onClick={() => router.push(`/admin/students/${student.id}/profile`)} className="text-xs font-bold gap-2 cursor-pointer">
                               <Eye className="h-3.5 w-3.5 text-brown-600" /> View Profile
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleEditClick(student)} className="text-xs font-bold gap-2 cursor-pointer">
+                            <DropdownMenuItem onClick={() => { setEditingStudentId(student.id); setEditOpen(true); }} className="text-xs font-bold gap-2 cursor-pointer">
                               <Edit className="h-3.5 w-3.5 text-amber-500" /> Edit Record
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => { setEditingStudentId(student.id); setManageLocksOpen(true); }} className="text-xs font-bold gap-2 cursor-pointer">
@@ -1171,672 +1428,18 @@ export default function StudentsClient() {
           </div>
         </div>
       )}
- {/* Edit Student Dialog (The Big One) */}
- <Dialog open={editOpen} onOpenChange={setEditOpen}>
- <DialogContent className="max-w-[calc(100vw-2rem)] md:max-w-4xl max-h-[95vh] overflow-hidden p-0 rounded-md border-none shadow-2xl">
- <DialogHeader>
- <DialogTitle className="text-2xl font-bold px-6 pt-6 tracking-tight">Edit Student Details</DialogTitle>
- <DialogDescription className="text-sm text-muted-foreground px-6 pb-2">
- Update student's personal and academic information.
- </DialogDescription>
- </DialogHeader>
- <form onSubmit={handleEditSubmit} className="space-y-6">
- <Tabs defaultValue="basic" className="w-full">
- <TabsList className="flex w-fit bg-muted/40 p-1 rounded-full mb-6 overflow-x-auto max-w-full hide-scrollbar mx-6">
- {[
- { value: 'basic', label: 'Basic' },
- { value: 'contact', label: 'Contact' },
- { value: 'family', label: 'Family' },
- { value: 'education', label: 'Education' },
- { value: 'semesters', label: 'Semesters' }
- ].map(tab => (
- <TabsTrigger
- key={tab.value}
- value={tab.value}
- className="px-6 py-1.5 rounded-full transition-all data-[state=active]:bg-background data-[state=active]:shadow-sm data-[state=active]:text-foreground font-bold text-xs uppercase tracking-tight"
- >
- {tab.label}
- </TabsTrigger>
- ))}
- </TabsList>
 
- <div className="h-[550px] overflow-y-auto px-6 pr-8 mt-4 pb-8">
- <TabsContent value="basic" className="space-y-4 pt-2">
- <div className="space-y-6">
- <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Full Name <span className="text-rose-500">*</span></Label>
- <Input
- value={editFormData.name}
- onChange={e => {
- setEditFormData({ ...editFormData, name: e.target.value });
- validateField("name", e.target.value);
- }}
- className={`h-10 rounded-md border-input ${errors.name ? 'border-rose-500' : ''}`}
- />
- {errors.name && <p className="text-[10px] font-bold text-rose-500">{errors.name}</p>}
- </div>
+      {/* Edit Student Dialog */}
+      <EditStudentDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        studentId={editingStudentId}
+        onSuccess={() => {
+          fetchStudents();
+        }}
+      />
 
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Official Email <span className="text-rose-500">*</span></Label>
- <Input
- value={editFormData.email}
- className="h-10 rounded-md bg-muted/30"
- disabled
- />
- </div>
-
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Admission ID <span className="text-rose-500">*</span></Label>
- <Input
- value={editFormData.admissionId}
- onChange={e => {
- const val = e.target.value.toUpperCase();
- setEditFormData({ ...editFormData, admissionId: val });
- validateField("admissionId", val);
- }}
- className={`h-10 rounded-md border-input ${errors.admissionId ? 'border-rose-500' : ''}`}
- />
- {errors.admissionId && <p className="text-[10px] font-bold text-rose-500">{errors.admissionId}</p>}
- </div>
-
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">University Roll No <span className="text-rose-500">*</span></Label>
- <Input
- value={editFormData.rollNo}
- onChange={e => {
- setEditFormData({ ...editFormData, rollNo: e.target.value });
- validateField("rollNo", e.target.value);
- }}
- placeholder="13-digit Roll Number"
- className={`h-10 rounded-md border-input ${errors.rollNo ? 'border-rose-500' : ''}`}
- />
- {errors.rollNo && <p className="text-[10px] font-bold text-rose-500">{errors.rollNo}</p>}
- </div>
-
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Student Type <span className="text-rose-500">*</span></Label>
- <Select
- value={editFormData.studentType}
- onValueChange={v => setEditFormData({ ...editFormData, studentType: v })}
- >
- <SelectTrigger className="h-10 rounded-md border-input">
- <SelectValue placeholder="Select type" />
- </SelectTrigger>
- <SelectContent>
- <SelectItem value="Regular Entry">Regular Entry</SelectItem>
- <SelectItem value="Lateral Entry">Lateral Entry</SelectItem>
- </SelectContent>
- </Select>
- </div>
-
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Branch <span className="text-rose-500">*</span></Label>
- <Select
- value={editFormData.branch}
- onValueChange={v => setEditFormData({ ...editFormData, branch: v })}
- >
- <SelectTrigger className="h-10 rounded-md border-input">
- <SelectValue placeholder="Select Branch" />
- </SelectTrigger>
- <SelectContent>
- {BRANCHES.map(b => <SelectItem key={b} value={b}>{b}</SelectItem>)}
- </SelectContent>
- </Select>
- </div>
-
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Passing Year <span className="text-rose-500">*</span></Label>
- <Select
- value={editFormData.year}
- onValueChange={v => setEditFormData({ ...editFormData, year: v })}
- >
- <SelectTrigger className="h-10 rounded-md border-input">
- <SelectValue placeholder="Select Year" />
- </SelectTrigger>
- <SelectContent>
- {getYearOptions().map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
- </SelectContent>
- </Select>
- </div>
-
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Current Semester <span className="text-rose-500">*</span></Label>
- <Select
- value={editFormData.currentSemester}
- onValueChange={v => setEditFormData({ ...editFormData, currentSemester: v })}
- >
- <SelectTrigger className="h-10 rounded-md border-input">
- <SelectValue placeholder="Select Semester" />
- </SelectTrigger>
- <SelectContent>
- {getSemesterOptions().map(s => <SelectItem key={s} value={s.toString()}>{s}</SelectItem>)}
- </SelectContent>
- </Select>
- </div>
- </div>
- <div className="flex justify-end pt-4">
- <Button type="submit" disabled={editLoading} className="rounded-md px-8 font-bold uppercase tracking-tight text-xs shadow-lg shadow-primary/20">
- {editLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
- Save Basic Changes
- </Button>
- </div>
- </div>
- </TabsContent>
-
- <TabsContent value="contact" className="space-y-4 pt-2">
- <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Personal Email</Label>
- <Input
- type="email"
- value={editFormData.personalEmail}
- onChange={e => setEditFormData({ ...editFormData, personalEmail: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="e.g. name@gmail.com"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Mobile Number</Label>
- <Input
- value={editFormData.mobileNo}
- onChange={e => setEditFormData({ ...editFormData, mobileNo: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="10-digit mobile number"
- />
- </div>
- </div>
-
-  <div className="space-y-4 mt-6">
-  <Heading variant="eyebrow" as="h3" className="text-brown-800">Present Address</Heading>
-  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-  <div className="space-y-1.5 col-span-2">
-  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">House / Flat No & Locality</Label>
-  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-  <Input
-  value={editFormData.presentHouseNo}
-  onChange={e => setEditFormData({ ...editFormData, presentHouseNo: e.target.value })}
-  className="h-10 rounded-md border-input"
-  placeholder="House No"
-  />
-  <Input
-  value={editFormData.presentLocality}
-  onChange={e => setEditFormData({ ...editFormData, presentLocality: e.target.value })}
-  className="h-10 rounded-md border-input"
-  placeholder="Locality"
-  />
-  </div>
-  </div>
-  <div className="space-y-1.5">
-  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">City</Label>
-  <Input
-  value={editFormData.presentCity}
-  onChange={e => setEditFormData({ ...editFormData, presentCity: e.target.value })}
-  className="h-10 rounded-md border-input"
-  placeholder="City"
-  />
-  </div>
-  <div className="space-y-1.5">
-  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">District</Label>
-  <Input
-  value={editFormData.presentDistrict}
-  onChange={e => setEditFormData({ ...editFormData, presentDistrict: e.target.value })}
-  className="h-10 rounded-md border-input"
-  placeholder="District"
-  />
-  </div>
-  <div className="space-y-1.5">
-  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">State</Label>
-  <Input
-  value={editFormData.presentState}
-  onChange={e => setEditFormData({ ...editFormData, presentState: e.target.value })}
-  className="h-10 rounded-md border-input"
-  placeholder="State"
-  />
-  </div>
-  <div className="space-y-1.5">
-  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Pincode</Label>
-  <Input
-  value={editFormData.presentPincode}
-  onChange={e => setEditFormData({ ...editFormData, presentPincode: e.target.value })}
-  className="h-10 rounded-md border-input"
-  placeholder="6-digit Pincode"
-  />
-  </div>
-  </div>
-  </div>
-
-  <div className="space-y-4 mt-6">
-  <Heading variant="eyebrow" as="h3" className="text-brown-800">Permanent Address</Heading>
- <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
- <div className="space-y-1.5 col-span-2">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">House / Flat No & Locality</Label>
- <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
- <Input
- value={editFormData.permanentHouseNo}
- onChange={e => setEditFormData({ ...editFormData, permanentHouseNo: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="House No"
- />
- <Input
- value={editFormData.permanentLocality}
- onChange={e => setEditFormData({ ...editFormData, permanentLocality: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="Locality"
- />
- </div>
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">City</Label>
- <Input
- value={editFormData.permanentCity}
- onChange={e => setEditFormData({ ...editFormData, permanentCity: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="City"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">District</Label>
- <Input
- value={editFormData.permanentDistrict}
- onChange={e => setEditFormData({ ...editFormData, permanentDistrict: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="District"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">State</Label>
- <Input
- value={editFormData.permanentState}
- onChange={e => setEditFormData({ ...editFormData, permanentState: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="State"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Pincode</Label>
- <Input
- value={editFormData.permanentPincode}
- onChange={e => setEditFormData({ ...editFormData, permanentPincode: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="6-digit Pincode"
- />
- </div>
- </div>
- </div>
- <div className="flex justify-end pt-4">
- <Button type="submit" disabled={editLoading} className="rounded-md px-8 font-bold uppercase tracking-tight text-xs shadow-lg shadow-primary/20">
- {editLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
- Save Contact Changes
- </Button>
- </div>
- </TabsContent>
-
- <TabsContent value="family" className="space-y-4 pt-2">
- <div className="space-y-6">
- <div className="space-y-4">
- <Heading variant="eyebrow" as="h3" className="text-brown-800">Father's Information</Heading>
- <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Father's Name</Label>
- <Input
- value={editFormData.fatherName}
- onChange={e => setEditFormData({ ...editFormData, fatherName: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="Full Name"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Mobile Number</Label>
- <Input
- value={editFormData.fatherMobile}
- onChange={e => setEditFormData({ ...editFormData, fatherMobile: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="10-digit number"
- />
- </div>
- <div className="space-y-1.5 col-span-2">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Occupation</Label>
- <Input
- value={editFormData.fatherOccupation}
- onChange={e => setEditFormData({ ...editFormData, fatherOccupation: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="e.g. Service, Business, Farmer"
- />
- </div>
- </div>
- </div>
-
- <div className="space-y-4 mt-6">
- <Heading variant="eyebrow" as="h3" className="text-brown-800">Mother's Information</Heading>
- <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Mother's Name</Label>
- <Input
- value={editFormData.motherName}
- onChange={e => setEditFormData({ ...editFormData, motherName: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="Full Name"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Mobile Number</Label>
- <Input
- value={editFormData.motherMobile}
- onChange={e => setEditFormData({ ...editFormData, motherMobile: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="10-digit number"
- />
- </div>
- <div className="space-y-1.5 col-span-2">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Occupation</Label>
- <Input
- value={editFormData.motherOccupation}
- onChange={e => setEditFormData({ ...editFormData, motherOccupation: e.target.value })}
- className="h-10 rounded-md border-input"
- placeholder="e.g. Housewife, Teacher, Doctor"
- />
- </div>
- </div>
- </div>
- </div>
- <div className="flex justify-end pt-4">
- <Button type="submit" disabled={editLoading} className="rounded-md px-8 font-bold uppercase tracking-tight text-xs shadow-lg shadow-primary/20">
- {editLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
- Save Family Changes
- </Button>
- </div>
- </TabsContent>
-
- <TabsContent value="education" className="space-y-6 pt-2">
- <div className="space-y-6">
- <div className="space-y-4">
- <Heading variant="eyebrow" as="h3" className="text-brown-800">Class 10th Details</Heading>
- <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">School Name <span className="text-rose-500">*</span></Label>
- <Input
- value={editFormData.class10School}
- onChange={e => setEditFormData({ ...editFormData, class10School: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Percentage (%) <span className="text-rose-500">*</span></Label>
- <Input
- type="number" step="0.01"
- value={editFormData.class10Percentage}
- onChange={e => setEditFormData({ ...editFormData, class10Percentage: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Year <span className="text-rose-500">*</span></Label>
- <Input
- value={editFormData.class10Year}
- onChange={e => setEditFormData({ ...editFormData, class10Year: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- </div>
- <div className="space-y-1.5 mt-4">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Board <span className="text-rose-500">*</span></Label>
- <Input
- placeholder="e.g. CBSE, ICSE, UP Board"
- value={editFormData.class10Board}
- onChange={e => setEditFormData({ ...editFormData, class10Board: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- </div>
- </div>
- </div>
-
- <div className="h-px bg-muted" />
-
- <div className="space-y-4">
- <Heading variant="eyebrow" as="h3" className="text-brown-800">
- {editFormData.studentType === 'Lateral Entry' ? 'Diploma Details' : 'Class 12th Details'}
- </Heading>
-
- {editFormData.studentType === 'Lateral Entry' ? (
- <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Institute <span className="text-rose-500">*</span></Label>
- <Input
- value={editFormData.diplomaInstitute}
- onChange={e => setEditFormData({ ...editFormData, diplomaInstitute: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Percentage (%) <span className="text-rose-500">*</span></Label>
- <Input
- type="number" step="0.01"
- value={editFormData.diplomaPercentage}
- onChange={e => setEditFormData({ ...editFormData, diplomaPercentage: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Year <span className="text-rose-500">*</span></Label>
- <Input
- value={editFormData.diplomaYear}
- onChange={e => setEditFormData({ ...editFormData, diplomaYear: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- </div>
- </div>
- ) : (
- <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">School Name <span className="text-rose-500">*</span></Label>
- <Input
- value={editFormData.class12School}
- onChange={e => setEditFormData({ ...editFormData, class12School: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Percentage (%) <span className="text-rose-500">*</span></Label>
- <Input
- type="number" step="0.01"
- value={editFormData.class12Percentage}
- onChange={e => setEditFormData({ ...editFormData, class12Percentage: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Year <span className="text-rose-500">*</span></Label>
- <Input
- value={editFormData.class12Year}
- onChange={e => setEditFormData({ ...editFormData, class12Year: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- </div>
- <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Board <span className="text-rose-500">*</span></Label>
- <Input
- placeholder="e.g. CBSE, ICSE"
- value={editFormData.class12Board}
- onChange={e => setEditFormData({ ...editFormData, class12Board: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Diploma Board (if applicable)</Label>
- <Input
- placeholder="e.g. BTE"
- value={editFormData.diplomaBoard}
- onChange={e => setEditFormData({ ...editFormData, diplomaBoard: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">PCM %</Label>
- <Input
- type="number" step="0.01"
- value={editFormData.class12PcmPercentage}
- onChange={e => setEditFormData({ ...editFormData, class12PcmPercentage: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Math %</Label>
- <Input
- type="number" step="0.01"
- value={editFormData.class12MathPercentage}
- onChange={e => setEditFormData({ ...editFormData, class12MathPercentage: e.target.value })}
- className="h-10 rounded-md border-input"
- />
- </div>
- </div>
- )}
- </div>
- <div className="flex justify-end pt-4">
- <Button type="submit" disabled={editLoading} className="rounded-md px-8 font-bold uppercase tracking-tight text-xs shadow-lg shadow-primary/20">
- {editLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
- Save Education Changes
- </Button>
- </div>
- </TabsContent>
-
- <TabsContent value="semesters" className="space-y-4 pt-2">
- <div className="p-4 rounded-md border border-brown-800/20 bg-brown-800/5 mb-6">
- <div className="flex items-center justify-between">
- <div>
- <Label className="text-[10px] font-bold uppercase tracking-[0.2em] text-brown-800">Cumulative Performance</Label>
- <p className="text-xs text-muted-foreground">Overall academic CGPA across all completed semesters</p>
- </div>
- <div className="flex items-center gap-3">
- <Label className="text-sm font-bold uppercase">CGPA</Label>
- <Input
- type="number" step="0.01" placeholder="0.00"
- value={editFormData.cgpa}
- onChange={e => setEditFormData({ ...editFormData, cgpa: e.target.value })}
- className="h-11 w-28 text-center text-lg font-black border-brown-800/30 rounded-md bg-background shadow-inner"
- />
- </div>
- </div>
- </div>
-
- <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
- {editSemesterResults.map((sem, idx) => (
- <div key={sem.semester} className="p-4 rounded-md border border-input space-y-4 bg-muted/10">
- <div className="flex items-center justify-between">
- <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Semester {sem.semester} <span className="text-rose-500">*</span></Label>
- <div className="space-y-1.5">
- <Input
- type="number" step="0.01" placeholder="SGPA"
- value={sem.sgpa}
- onChange={e => {
- const newResults = [...editSemesterResults];
- newResults[idx].sgpa = e.target.value;
- setEditSemesterResults(newResults);
- }}
- className="h-10 w-24 text-sm text-center font-bold rounded-md border-input"
- />
- </div>
- </div>
- <div className="grid grid-cols-2 gap-3 pb-2 border-b border-input/50">
- <div className="space-y-1.5">
- <Label className="text-[10px] font-bold uppercase text-muted-foreground/60">Obtained</Label>
- <Input
- type="number" placeholder="Marks"
- value={sem.obtainedMarks}
- onChange={e => {
- const newResults = [...editSemesterResults];
- newResults[idx].obtainedMarks = e.target.value;
- setEditSemesterResults(newResults);
- }}
- className="h-10 rounded-md border-input"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-[10px] font-bold uppercase text-muted-foreground/60">Total</Label>
- <Input
- type="number" placeholder="Marks"
- value={sem.totalMarks}
- onChange={e => {
- const newResults = [...editSemesterResults];
- newResults[idx].totalMarks = e.target.value;
- setEditSemesterResults(newResults);
- }}
- className="h-10 rounded-md border-input"
- />
- </div>
- </div>
- <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
- <div className="space-y-1.5">
- <Label className="text-[10px] font-bold uppercase text-muted-foreground">Backlogs</Label>
- <Input
- type="number"
- value={sem.backlogs}
- onChange={e => {
- const newResults = [...editSemesterResults];
- newResults[idx].backlogs = e.target.value;
- setEditSemesterResults(newResults);
- }}
- className="h-10 rounded-md border-input"
- />
- </div>
- <div className="space-y-1.5">
- <Label className="text-[10px] font-bold uppercase text-muted-foreground">Credits</Label>
- <Input
- type="number"
- value={sem.credits}
- onChange={e => {
- const newResults = [...editSemesterResults];
- newResults[idx].credits = e.target.value;
- setEditSemesterResults(newResults);
- }}
- className="h-10 rounded-md border-input"
- />
- </div>
- </div>
- </div>
- ))}
- </div>
- <div className="flex justify-end pt-4">
- <Button type="submit" disabled={editLoading} className="rounded-md px-8 font-bold uppercase tracking-tight text-xs shadow-lg shadow-primary/20">
- {editLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
- Save Semester Changes
- </Button>
- </div>
- </TabsContent>
- </div>
- </Tabs>
-
- <DialogFooter className="px-6 py-4 border-t bg-muted/5">
- <Button
- type="button"
- variant="outline"
- onClick={() => setEditOpen(false)}
- className="rounded-md h-10 px-6 font-bold uppercase tracking-tight text-xs"
- >
- Cancel
- </Button>
- <Button
- type="submit"
- disabled={editLoading}
- className="min-w-[140px] rounded-md h-10 font-bold uppercase tracking-tight text-xs shadow-lg shadow-primary/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
- >
- {editLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
- {editLoading ?"Updating..." :"Save Changes"}
- </Button>
- </DialogFooter>
- </form>
- </DialogContent>
- </Dialog>
-
- {/* Manage Locks Dialog */}
+      {/* Manage Locks Dialog */}
  <Dialog open={manageLocksOpen} onOpenChange={setManageLocksOpen}>
  <DialogContent className="max-w-md">
  <DialogHeader>

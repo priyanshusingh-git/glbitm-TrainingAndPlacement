@@ -90,7 +90,9 @@ function NavContent({
             const isRootPath = item.href === "/student" || item.href === "/admin" || item.href === "/trainer" || item.href === "/recruiter"
             const isActive = isRootPath
               ? activePathname === item.href
-              : activePathname === item.href || (item.items && item.items.some((subItem: any) => activePathname.startsWith(item.href) || activePathname === subItem.href))
+              : activePathname === item.href ||
+                activePathname.startsWith(`${item.href}/`) ||
+                (item.items && item.items.some((subItem: any) => activePathname.startsWith(item.href) || activePathname === subItem.href))
 
             const linkContent = (
               <Link

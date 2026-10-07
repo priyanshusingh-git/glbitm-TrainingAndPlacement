@@ -17,7 +17,7 @@ import {
   TableHeader, TableRow,
 } from "@/components/ui/table"
 import {
-  Dialog, DialogContent, DialogHeader,
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader,
   DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog"
 import {
@@ -176,35 +176,52 @@ export default function RecruitersClient() {
                 <UserPlus className="mr-2 h-4 w-4" /> Add Recruiter
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[420px]">
-              <DialogHeader>
-                <DialogTitle className="font-display">Create Recruiter Account</DialogTitle>
+            <DialogContent className="sm:max-w-lg p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+              <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 border border-brown-800/20 shrink-0">
+                    <UserPlus className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-xl font-bold font-display text-foreground">
+                      Create Recruiter Account
+                    </DialogTitle>
+                    <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                      Add a new recruiter and link them to their company.
+                    </DialogDescription>
+                  </div>
+                </div>
               </DialogHeader>
-              <div className="space-y-4 pt-2">
-                <div className="space-y-2">
-                  <Label>Full Name <span className="text-destructive">*</span></Label>
+              <div className="p-6 space-y-5">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Full Name <span className="text-destructive">*</span></Label>
                   <Input
                     value={formData.name}
                     onChange={e => setFormData(p => ({ ...p, name: e.target.value }))}
-                    placeholder="HR Manager name"
+                    placeholder="e.g. HR Manager name"
+                    className="h-10 rounded-sm bg-card border-border/80 text-sm"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
                     Work Email <span className="text-destructive">*</span>
                     <span className="ml-1 text-[10px] font-normal text-muted-foreground">
-                      must match the company's registered email
+                      must match the company&apos;s registered email
                     </span>
                   </Label>
                   <Input
                     type="email"
                     value={formData.email}
                     onChange={e => setFormData(p => ({ ...p, email: e.target.value }))}
-                    placeholder="hr@company.com"
+                    placeholder="e.g. hr@company.com"
+                    className="h-10 rounded-sm bg-card border-border/80 text-sm font-mono"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label>Link to Company</Label>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center justify-between">
+                    <span>Link to Company</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+                  </Label>
                   <Select
                     value={formData.companyId}
                     onValueChange={val => {
@@ -212,12 +229,11 @@ export default function RecruitersClient() {
                       setFormData(p => ({
                         ...p,
                         companyId: val,
-                        // Auto-fill email if company has one and email is empty
                         email: p.email || "",
                       }))
                     }}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="h-10 rounded-sm bg-card border-border/80">
                       <SelectValue placeholder="Select company (optional)" />
                     </SelectTrigger>
                     <SelectContent>
@@ -229,17 +245,22 @@ export default function RecruitersClient() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground">
                     Selecting a company updates its registered email to match. This is how the recruiter dashboard scopes data.
                   </p>
                 </div>
-                <div className="flex justify-end gap-3 pt-2">
-                  <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
-                  <Button onClick={handleCreate} disabled={submitting}>
-                    {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Create Account
+                <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
+                  <Button variant="outline" onClick={() => setCreateOpen(false)} className="cursor-pointer">Cancel</Button>
+                  <Button onClick={handleCreate} disabled={submitting} className="min-w-[140px] font-semibold cursor-pointer">
+                    {submitting ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" /> Creating...
+                      </span>
+                    ) : (
+                      "Create Account"
+                    )}
                   </Button>
-                </div>
+                </DialogFooter>
               </div>
             </DialogContent>
           </Dialog>
@@ -371,30 +392,36 @@ export default function RecruitersClient() {
 
       {/* Credentials Modal */}
       <Dialog open={credentialsOpen} onOpenChange={setCredentialsOpen}>
-        <DialogContent className="sm:max-w-[380px]">
-          <DialogHeader>
-            <DialogTitle className="font-display flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-success" />
-              Account Created
-            </DialogTitle>
+        <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+          <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shrink-0">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-xl font-bold font-display text-foreground">
+                  Account Created
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  A welcome email has been sent. Share these credentials if delivery failed.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
           {credentials && (
-            <div className="space-y-4 pt-2">
-              <p className="text-sm text-muted-foreground">
-                A welcome email has been sent. Share these credentials if email delivery failed.
-              </p>
-              <div className="rounded-md border border-border/60 bg-muted/30 p-4 space-y-3">
+            <div className="p-6 space-y-4">
+              <div className="rounded-md border border-border/60 bg-muted/20 p-4 space-y-3">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Email</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Email</p>
                   <p className="text-sm font-mono font-medium">{credentials.email}</p>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Password</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Password</p>
                   <p className="text-sm font-mono font-medium">{credentials.password}</p>
                 </div>
               </div>
               <Button
-                className="w-full"
+                className="w-full font-semibold cursor-pointer"
                 onClick={() => {
                   navigator.clipboard.writeText(
                     `Email: ${credentials.email}\nPassword: ${credentials.password}`

@@ -80,15 +80,15 @@ const studentProfileUpdateSchema = z.object({
  isClass12Locked: z.boolean().optional(),
  isDiplomaLocked: z.boolean().optional(),
 
- semesterResults: z.array(z.object({
- semester: z.number(),
- sgpa: z.number(),
- backlogs: z.number().optional(),
- credits: z.number().optional(),
- totalMarks: z.number().optional(),
- obtainedMarks: z.number().optional(),
- isLocked: z.boolean().optional()
- })).optional()
+  semesterResults: z.array(z.object({
+    semester: z.number(),
+    sgpa: z.number(),
+    backlogs: z.number().optional(),
+    totalMarks: z.number().optional(),
+    obtainedMarks: z.number().optional(),
+    percentage: z.number().optional(),
+    isLocked: z.boolean().optional()
+  })).optional()
 });
 
 export async function GET(req: NextRequest) {
@@ -109,6 +109,22 @@ export async function GET(req: NextRequest) {
  if (!student) {
  return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
  }
+
+  if (student && student.semesterResults && student.semesterResults.length > 0) {
+    const validSgpas = student.semesterResults
+      .map(s => s.sgpa)
+      .filter((s): s is number => s !== null && s !== undefined && !isNaN(Number(s)) && Number(s) > 0);
+    if (validSgpas.length > 0) {
+      const calculatedCgpa = parseFloat((validSgpas.reduce((a, b) => a + Number(b), 0) / validSgpas.length).toFixed(2));
+      if (student.cgpa !== calculatedCgpa) {
+        await prisma.studentProfile.update({
+          where: { id: student.id },
+          data: { cgpa: calculatedCgpa }
+        });
+        student.cgpa = calculatedCgpa;
+      }
+    }
+  }
 
   return NextResponse.json(student);
  } catch (error) {
@@ -181,7 +197,7 @@ export async function PUT(req: NextRequest) {
   if (photoUrl !== undefined) updateData.photoUrl = photoUrl;
   
 
-  const student = await prisma.studentProfile.update({
+  let student = await prisma.studentProfile.update({
   where: { userId: authResult.id },
   data: updateData
   });
@@ -197,25 +213,50 @@ export async function PUT(req: NextRequest) {
  }
 
  for (const result of semesterResults) {
+    let percentage: number | null = null;
+    if (result.percentage !== undefined && result.percentage !== null) {
+      percentage = result.percentage;
+    } else if (result.obtainedMarks !== undefined && result.obtainedMarks !== null && result.totalMarks && result.totalMarks > 0) {
+      percentage = parseFloat(((result.obtainedMarks / result.totalMarks) * 100).toFixed(2));
+    } else if (result.sgpa !== undefined && result.sgpa !== null) {
+      percentage = parseFloat((result.sgpa * 10).toFixed(2));
+    }
+
  await prisma.semesterResult.upsert({
  where: { studentId_semester: { studentId: student.id, semester: result.semester } },
  update: {
  sgpa: result.sgpa,
  backlogs: result.backlogs || 0,
- credits: result.credits,
  totalMarks: result.totalMarks,
- obtainedMarks: result.obtainedMarks
+ obtainedMarks: result.obtainedMarks,
+ percentage: percentage
  },
  create: {
  studentId: student.id,
  semester: result.semester,
  sgpa: result.sgpa,
  backlogs: result.backlogs || 0,
- credits: result.credits,
  totalMarks: result.totalMarks,
- obtainedMarks: result.obtainedMarks
+ obtainedMarks: result.obtainedMarks,
+ percentage: percentage
  }
  });
+ }
+
+ // Recalculate & Persist Overall Cumulative CGPA
+ const allSems = await prisma.semesterResult.findMany({
+   where: { studentId: student.id }
+ });
+ const validSgpas = allSems
+   .map(s => s.sgpa)
+   .filter((s): s is number => s !== null && s !== undefined && !isNaN(Number(s)) && Number(s) > 0);
+
+ if (validSgpas.length > 0) {
+   const calculatedCgpa = parseFloat((validSgpas.reduce((a, b) => a + Number(b), 0) / validSgpas.length).toFixed(2));
+   student = await prisma.studentProfile.update({
+     where: { id: student.id },
+     data: { cgpa: calculatedCgpa }
+   });
  }
  }
 

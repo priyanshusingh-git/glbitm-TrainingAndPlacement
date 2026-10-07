@@ -72,29 +72,61 @@ export function Header({ role, user, headerAction }: HeaderProps) {
 
   const generateBreadcrumbs = () => {
     const rawPaths = pathname.split('/').filter(Boolean)
-    // Filter out internal grouping segments like 'portfolio' from header navigation
-    const paths = rawPaths.filter((p) => p !== 'portfolio')
-    const breadcrumbs = paths.map((path, index) => {
-      const rawIndex = rawPaths.indexOf(path)
-      const href = `/${rawPaths.slice(0, rawIndex + 1).join('/')}`
+    
+    // Filter out internal grouping segments like 'portfolio' or raw ID/UUID segments
+    const isIdSegment = (segment: string) =>
+      segment.length > 20 ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment) ||
+      /^\d{5,}$/.test(segment)
 
-      // Better label formatting
-      let label = path.charAt(0).toUpperCase() + path.slice(1).replace(/-/g, ' ')
+    const filteredSegments: { segment: string; originalIndex: number }[] = []
+    rawPaths.forEach((segment, idx) => {
+      if (segment === 'portfolio') return
+      if (isIdSegment(segment)) return
+      filteredSegments.push({ segment, originalIndex: idx })
+    })
 
-      // Special cases for common ID patterns or tactical terms
-      if (path.length > 20 && (path.includes('-') || /^\d+$/.test(path))) {
-        label = "Details"
-      } else if (label.toLowerCase() === "training") {
-        label = "Training"
-      } else if (label.toLowerCase() === "personnel") {
-        label = "Students"
-      } else if (label.toLowerCase() === "mentors") {
-        label = "Trainers"
-      } else if (label.toLowerCase() === "intelligence") {
-        label = "Overview"
+    const breadcrumbs = filteredSegments.map((item, index) => {
+      const isLast = index === filteredSegments.length - 1
+      const href = isLast ? pathname : `/${rawPaths.slice(0, item.originalIndex + 1).join('/')}`
+
+      let label = item.segment.charAt(0).toUpperCase() + item.segment.slice(1).replace(/-/g, ' ')
+
+      // Custom label formatting
+      const lower = item.segment.toLowerCase()
+      if (lower === "students" || lower === "personnel") {
+        label = "Manage Students"
+      } else if (lower === "trainers" || lower === "mentors") {
+        label = "Manage Trainers"
+      } else if (lower === "training") {
+        label = "Training Groups"
+      } else if (lower === "sessions") {
+        label = "Manage Sessions"
+      } else if (lower === "bootcamps") {
+        label = "Bootcamps"
+      } else if (lower === "analytics") {
+        label = "Analytics"
+      } else if (lower === "companies") {
+        label = "Companies"
+      } else if (lower === "placements") {
+        label = "Placements"
+      } else if (lower === "recruiters") {
+        label = "Recruiters"
+      } else if (lower === "activity") {
+        label = "Activity Log"
+      } else if (lower === "settings") {
+        label = "Settings"
+      } else if (lower === "profile") {
+        if (pathname.includes("/admin/students")) {
+          label = "Student Profile"
+        } else if (pathname.includes("/trainer")) {
+          label = "Trainer Profile"
+        } else {
+          label = "My Profile"
+        }
       }
 
-      return { href, label, isLast: index === paths.length - 1 }
+      return { href, label, isLast }
     })
     return breadcrumbs
   }

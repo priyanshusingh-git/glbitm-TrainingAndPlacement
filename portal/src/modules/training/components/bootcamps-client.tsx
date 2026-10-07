@@ -162,95 +162,114 @@ export default function AdminBootcampsPage() {
       />
 
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="sm:max-w-[425px] rounded-md">
-          <DialogHeader>
-            <DialogTitle>{editingBootcamp ? "Edit Bootcamp" : "Schedule New Bootcamp"}</DialogTitle>
-            <DialogDescription>
-              {editingBootcamp ? "Update intensive training details." : "Add details for the new intensive training session."}
-            </DialogDescription>
+        <DialogContent className="sm:max-w-lg p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+          <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 border border-brown-800/20 shrink-0">
+                <CalendarIcon className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-xl font-bold font-display text-foreground">
+                  {editingBootcamp ? "Edit Bootcamp" : "Schedule New Bootcamp"}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  {editingBootcamp ? "Update intensive training details." : "Add details for the new intensive training session."}
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="title">Title</Label>
+          <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="title" className="text-xs font-bold uppercase tracking-wider text-foreground">Title <span className="text-destructive">*</span></Label>
               <Input
                 id="title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Full Stack Development"
                 required
-                className="rounded-sm"
+                className="h-10 rounded-sm bg-card border-border/80 text-sm"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="date">Start Date</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="date" className="text-xs font-bold uppercase tracking-wider text-foreground">Start Date <span className="text-destructive">*</span></Label>
                 <Input
                   id="date"
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   required
-                  className="rounded-sm"
+                  className="h-10 rounded-sm bg-card border-border/80 text-sm"
                 />
               </div>
-              <div className="space-y-2 col-span-2">
-                <Label className="flex items-center gap-2">
-                  Assigned Groups
-                  {selectedGroupIds.length > 0 && (
-                    <span className="bg-brown-800/10 text-brown-800 px-2 py-0.5 rounded-sm text-[10px] font-bold border border-brown-800/20">
-                      {selectedGroupIds.length} Selected
-                    </span>
-                  )}
-                </Label>
-                <div className="border rounded-md p-3 space-y-2 max-h-[150px] overflow-y-auto bg-muted/30">
-                  {groups.length === 0 ? (
-                    <p className="text-xs text-muted-foreground italic">No groups available</p>
-                  ) : (
-                    groups.map(g => (
-                      <div key={g.id} className="flex items-center space-x-2">
-                        <input
-                          type="checkbox"
-                          id={`group-${g.id}`}
-                          checked={selectedGroupIds.includes(g.id)}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setSelectedGroupIds(prev => [...prev, g.id]);
-                            } else {
-                              setSelectedGroupIds(prev => prev.filter(id => id !== g.id));
-                            }
-                          }}
-                          className="h-4 w-4 rounded border-border text-brown-800 focus:ring-amber-500 cursor-pointer"
-                        />
-                        <label
-                          htmlFor={`group-${g.id}`}
-                          className="text-sm font-medium leading-none cursor-pointer"
-                        >
-                          {g.name}
-                        </label>
-                      </div>
-                    ))
-                  )}
+              <div className="space-y-1.5 col-span-2">
+                <div className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-4">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-2">
+                    Assigned Groups
+                    {selectedGroupIds.length > 0 && (
+                      <span className="bg-brown-800/10 text-brown-800 px-2 py-0.5 rounded-sm text-[10px] font-bold border border-brown-800/20">
+                        {selectedGroupIds.length} Selected
+                      </span>
+                    )}
+                  </Label>
+                  <div className="border border-border/80 rounded-sm p-3 space-y-2 max-h-[150px] overflow-y-auto bg-card">
+                    {groups.length === 0 ? (
+                      <p className="text-xs text-muted-foreground italic">No groups available</p>
+                    ) : (
+                      groups.map(g => (
+                        <div key={g.id} className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            id={`group-${g.id}`}
+                            checked={selectedGroupIds.includes(g.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedGroupIds(prev => [...prev, g.id]);
+                              } else {
+                                setSelectedGroupIds(prev => prev.filter(id => id !== g.id));
+                              }
+                            }}
+                            className="h-4 w-4 rounded border-border text-brown-800 focus:ring-amber-500 cursor-pointer"
+                          />
+                          <label
+                            htmlFor={`group-${g.id}`}
+                            className="text-sm font-medium leading-none cursor-pointer"
+                          >
+                            {g.name}
+                          </label>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                    <Info className="h-3 w-3" /> Select one or more groups to link with this bootcamp.
+                  </p>
                 </div>
-                <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-                  <Info className="h-3 w-3" /> Select one or more groups to link with this bootcamp.
-                </p>
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="description" className="text-xs font-bold uppercase tracking-wider text-foreground">Description <span className="text-destructive">*</span></Label>
               <Textarea
                 id="description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Bootcamp objectives & curriculum..."
-                className="min-h-[100px] rounded-sm"
+                className="min-h-[100px] rounded-sm bg-card border-border/80 text-sm"
                 required
               />
             </div>
-            <DialogFooter>
-              <Button type="submit" disabled={isSubmitting} className="rounded-sm">
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {editingBootcamp ? "Save Changes" : "Schedule Bootcamp"}
+            <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting} className="cursor-pointer">
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting} className="min-w-[140px] font-semibold cursor-pointer">
+                {isSubmitting ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Saving...
+                  </span>
+                ) : (
+                  editingBootcamp ? "Save Changes" : "Schedule Bootcamp"
+                )}
               </Button>
             </DialogFooter>
           </form>

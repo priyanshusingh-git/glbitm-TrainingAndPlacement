@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { LoadingGrid, LoadingTable } from "@/components/ui/loading-states"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
 import {
   BriefcaseBusiness, Building2, Calendar, MapPin, SearchX,
@@ -53,6 +54,8 @@ interface DashboardData {
   }>
 }
 
+import { DriveOperationsDrawer } from "@/modules/applications/components/drive-operations-drawer"
+
 function getInitials(name: string) {
   return name.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase()
 }
@@ -61,6 +64,10 @@ export default function RecruiterDashboardClient() {
   const { toast } = useToast()
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
+
+  // Drive Operations Drawer State
+  const [activeDrive, setActiveDrive] = useState<any | null>(null)
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   useEffect(() => {
     fetchData()
@@ -111,7 +118,7 @@ export default function RecruiterDashboardClient() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6 animate-in fade-in duration-300 pb-12">
       <PageHeader 
         title={`Company Dashboard`} 
         description={`Welcome back to your recruitment workspace for ${data.company.name}.`} 
@@ -125,7 +132,7 @@ export default function RecruiterDashboardClient() {
             <BriefcaseBusiness className="h-4 w-4 text-brown-800" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{data.stats.totalDrives}</div>
+            <div className="text-2xl font-bold font-display">{data.stats.totalDrives}</div>
           </CardContent>
         </Card>
         <Card className="border-border/60">
@@ -134,7 +141,7 @@ export default function RecruiterDashboardClient() {
             <Clock className="h-4 w-4 text-amber-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{data.stats.ongoingDrives}</div>
+            <div className="text-2xl font-bold font-display">{data.stats.ongoingDrives}</div>
           </CardContent>
         </Card>
         <Card className="border-border/60">
@@ -143,7 +150,7 @@ export default function RecruiterDashboardClient() {
             <CheckCircle2 className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{data.stats.completedDrives}</div>
+            <div className="text-2xl font-bold font-display">{data.stats.completedDrives}</div>
           </CardContent>
         </Card>
         <Card className="border-border/60 bg-brown-900/5 hover:bg-brown-900/10 transition-colors">
@@ -152,15 +159,15 @@ export default function RecruiterDashboardClient() {
             <UserCheck className="h-4 w-4 text-brown-900" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-brown-900">{data.stats.totalShortlisted}</div>
+            <div className="text-2xl font-bold text-brown-900 font-display">{data.stats.totalShortlisted}</div>
           </CardContent>
         </Card>
       </div>
 
       <Tabs defaultValue="drives" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="drives">Active Drives</TabsTrigger>
-          <TabsTrigger value="candidates">Recent Shortlists</TabsTrigger>
+        <TabsList className="bg-card border border-border/70 p-1">
+          <TabsTrigger value="drives" className="font-semibold text-xs">Active Drives ({data.activeDrives.length})</TabsTrigger>
+          <TabsTrigger value="candidates" className="font-semibold text-xs">Recent Shortlists ({data.shortlistedCandidates.length})</TabsTrigger>
         </TabsList>
         
         <TabsContent value="drives" className="space-y-4 m-0">
@@ -173,49 +180,67 @@ export default function RecruiterDashboardClient() {
           ) : (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {data.activeDrives.map(drive => (
-                <Card key={drive.id} className="border-border/60 shadow-sm">
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between">
-                      <CardTitle className="text-base font-bold">{drive.role}</CardTitle>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "text-[10px] font-bold uppercase tracking-wider",
-                          drive.status === 'ongoing'
-                            ? "border-amber-500/30 bg-amber-500/10 text-amber-700"
-                            : "border-brown-800/30 bg-brown-800/10 text-brown-800"
+                <Card key={drive.id} className="border-border/70 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+                  <div>
+                    <CardHeader className="pb-3 border-b border-border/40 bg-muted/10">
+                      <div className="flex items-start justify-between gap-2">
+                        <CardTitle className="text-base font-bold font-display">{drive.role}</CardTitle>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10px] font-bold uppercase tracking-wider",
+                            drive.status === 'ongoing'
+                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 font-bold animate-pulse"
+                              : "border-brown-800/30 bg-brown-800/10 text-brown-800"
+                          )}
+                        >
+                          {drive.status}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-3 pt-3 text-xs">
+                      <div className="flex flex-col gap-2 text-muted-foreground">
+                        <span className="flex items-center gap-1.5">
+                          <Calendar className="h-3.5 w-3.5 text-brown-800" />
+                          {format(new Date(drive.date), 'dd MMM yyyy, h:mm a')}
+                        </span>
+                        {drive.location && (
+                          <span className="flex items-center gap-1.5">
+                            <MapPin className="h-3.5 w-3.5" />
+                            {drive.location}
+                          </span>
                         )}
-                      >
-                        {drive.status}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3 pt-0">
-                    <div className="flex flex-col gap-2 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5" />
-                        {format(new Date(drive.date), 'dd MMM yyyy, h:mm a')}
-                      </span>
-                      {drive.location && (
-                        <span className="flex items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5" />
-                          {drive.location}
+                        {drive.ctc && (
+                          <span className="flex items-center gap-1.5 font-bold text-foreground bg-amber-500/10 text-amber-800 px-2 py-0.5 rounded-sm border border-amber-500/20 w-fit">
+                            <IndianRupee className="h-3.5 w-3.5" />
+                            {drive.ctc}
+                          </span>
+                        )}
+                      </div>
+                      <div className="pt-2 border-t border-border/40 flex items-center justify-between">
+                        <span className="text-xs font-semibold text-foreground flex items-center gap-1">
+                          <Users className="h-3.5 w-3.5 text-brown-800" /> 
+                          {drive._count.applications} Applicants
                         </span>
-                      )}
-                      {drive.ctc && (
-                        <span className="flex items-center gap-1.5">
-                          <IndianRupee className="h-3.5 w-3.5" />
-                          {drive.ctc}
-                        </span>
-                      )}
-                    </div>
-                    <div className="pt-3 border-t border-border/40 mt-3! flex items-center justify-between">
-                      <span className="text-xs font-medium text-foreground flex items-center gap-1">
-                        <Users className="h-3.5 w-3.5" /> 
-                        {drive._count.applications} Applications
-                      </span>
-                    </div>
-                  </CardContent>
+                      </div>
+                    </CardContent>
+                  </div>
+
+                  <div className="p-4 pt-0">
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setActiveDrive({
+                          ...drive,
+                          company: data.company
+                        })
+                        setIsDrawerOpen(true)
+                      }}
+                      className="w-full h-8.5 font-semibold text-xs bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
+                    >
+                      Review &amp; Shortlist Candidates
+                    </Button>
+                  </div>
                 </Card>
               ))}
             </div>
@@ -223,10 +248,10 @@ export default function RecruiterDashboardClient() {
         </TabsContent>
         
         <TabsContent value="candidates" className="m-0">
-          <Card className="border-border/60">
+          <Card className="border-border/70">
             <CardHeader>
-              <CardTitle>Recent Shortlists & Offers</CardTitle>
-              <CardDescription>Candidates moving forward in your recruitment processes.</CardDescription>
+              <CardTitle className="text-base font-bold font-display">Recent Shortlists &amp; Offers</CardTitle>
+              <CardDescription className="text-xs">Candidates moving forward in your recruitment processes.</CardDescription>
             </CardHeader>
             <CardContent>
               {data.shortlistedCandidates.length === 0 ? (
@@ -234,9 +259,9 @@ export default function RecruiterDashboardClient() {
                   No candidates have been shortlisted yet.
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {data.shortlistedCandidates.map(app => (
-                    <div key={app.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-md border border-border/40 hover:bg-muted/10 transition-colors">
+                    <div key={app.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-md border border-border/60 hover:bg-muted/10 transition-colors">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10 border border-border/60">
                           <AvatarFallback className="bg-brown-800/10 text-brown-800 text-xs font-bold">
@@ -244,9 +269,13 @@ export default function RecruiterDashboardClient() {
                           </AvatarFallback>
                         </Avatar>
                         <div>
-                          <p className="text-sm font-semibold">{app.student.user.name}</p>
+                          <p className="text-sm font-bold text-foreground">{app.student.user.name}</p>
                           <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                            {app.student.branch} • {app.student.rollNo}
+                            <span className="font-semibold text-foreground/80">{app.student.branch}</span>
+                            <span>•</span>
+                            <span className="font-mono">{app.student.rollNo}</span>
+                            <span>•</span>
+                            <span>{app.student.user.email}</span>
                           </p>
                         </div>
                       </div>
@@ -254,15 +283,15 @@ export default function RecruiterDashboardClient() {
                         <Badge
                           variant="outline"
                           className={cn(
-                            "text-[10px] font-bold tracking-wider",
-                            app.status === 'PLACED' ? "border-success bg-success/10 text-success" :
-                            app.status === 'OFFERED' ? "border-amber-500 bg-amber-500/10 text-amber-700" :
+                            "text-[10px] font-bold tracking-wider uppercase",
+                            ['PLACED', 'placed'].includes(app.status) ? "border-emerald-500 bg-emerald-500/10 text-emerald-700" :
+                            ['OFFERED', 'offered'].includes(app.status) ? "border-amber-500 bg-amber-500/10 text-amber-700" :
                             "border-brown-800 bg-brown-800/10 text-brown-800"
                           )}
                         >
                           {app.status}
                         </Badge>
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-[10px] text-muted-foreground font-medium">
                           for {app.drive.role}
                         </span>
                       </div>
@@ -274,6 +303,20 @@ export default function RecruiterDashboardClient() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Recruiter Drive Operations Workspace */}
+      {activeDrive && (
+        <DriveOperationsDrawer
+          drive={activeDrive}
+          isOpen={isDrawerOpen}
+          onClose={() => {
+            setIsDrawerOpen(false)
+            setActiveDrive(null)
+          }}
+          onDriveUpdated={fetchData}
+        />
+      )}
     </div>
   )
 }
+

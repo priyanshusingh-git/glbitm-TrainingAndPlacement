@@ -358,24 +358,32 @@ export default function AdminTrainersPage() {
 
  {/* Create Trainer Dialog */}
  <Dialog open={createTrainerOpen} onOpenChange={setCreateTrainerOpen}>
- <DialogContent className="max-w-2xl">
- <DialogHeader>
- <DialogTitle className="flex items-center gap-2">
- <UserPlus className="h-5 w-5 text-brown-800" />
+ <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+ <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+ <div className="flex items-center gap-3">
+ <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 border border-brown-800/20 shrink-0">
+ <UserPlus className="h-5 w-5" />
+ </div>
+ <div>
+ <DialogTitle className="text-xl font-bold font-display text-foreground">
  Add New Trainer
  </DialogTitle>
- <DialogDescription>Create a new trainer account with a detailed profile.</DialogDescription>
- </DialogHeader>
- <form onSubmit={handleCreateTrainer} className="space-y-6">
- <div className="grid grid-cols-2 gap-4">
- <div className="space-y-2 col-span-2 md:col-span-1">
- <Label>Full Name</Label>
- <Input name="name" placeholder="e.g. John Doe" required />
+ <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+ Create a new trainer account with a detailed profile.
+ </DialogDescription>
  </div>
- <div className="space-y-2 col-span-2 md:col-span-1">
- <Label>Trainer Type</Label>
+ </div>
+ </DialogHeader>
+ <form onSubmit={handleCreateTrainer} className="p-6 space-y-5">
+ <div className="grid grid-cols-2 gap-4">
+ <div className="space-y-1.5 col-span-2 md:col-span-1">
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Full Name <span className="text-destructive">*</span></Label>
+ <Input name="name" placeholder="e.g. John Doe" required className="h-10 rounded-sm bg-card border-border/80 text-sm" />
+ </div>
+ <div className="space-y-1.5 col-span-2 md:col-span-1">
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Trainer Type <span className="text-destructive">*</span></Label>
  <Select name="trainerType" defaultValue="Technical">
- <SelectTrigger>
+ <SelectTrigger className="h-10 rounded-sm bg-card border-border/80">
  <SelectValue placeholder="Select type" />
  </SelectTrigger>
  <SelectContent>
@@ -386,37 +394,48 @@ export default function AdminTrainersPage() {
  </SelectContent>
  </Select>
  </div>
- <div className="space-y-2 col-span-2 md:col-span-1">
- <Label>Email</Label>
- <Input name="email" type="email" placeholder="john@example.com" required autoComplete="new-email" />
+ <div className="space-y-1.5 col-span-2 md:col-span-1">
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Email <span className="text-destructive">*</span></Label>
+ <Input name="email" type="email" placeholder="e.g. john@example.com" required autoComplete="new-email" className="h-10 rounded-sm bg-card border-border/80 text-sm font-mono" />
  </div>
- <div className="space-y-2 col-span-2 md:col-span-1">
- <Label>Mobile Number</Label>
- <Input name="mobileNo" placeholder="10-digit number" />
+ <div className="space-y-1.5 col-span-2 md:col-span-1">
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center justify-between">
+ <span>Mobile Number</span>
+ <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+ </Label>
+ <Input name="mobileNo" placeholder="10-digit number" className="h-10 rounded-sm bg-card border-border/80 text-sm" />
  </div>
- <div className="space-y-2 col-span-2 md:col-span-1">
- <Label>Specialization</Label>
- <Input name="specialization" placeholder="e.g. Java, Python, UI/UX" />
+ <div className="space-y-1.5 col-span-2 md:col-span-1">
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center justify-between">
+ <span>Specialization</span>
+ <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+ </Label>
+ <Input name="specialization" placeholder="e.g. Java, Python, UI/UX" className="h-10 rounded-sm bg-card border-border/80 text-sm" />
  </div>
- <div className="space-y-2 col-span-2 md:col-span-1">
- <Label>Department</Label>
- <Input name="department" placeholder="e.g. Engineering, Arts" />
+ <div className="space-y-1.5 col-span-2 md:col-span-1">
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center justify-between">
+ <span>Department</span>
+ <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+ </Label>
+ <Input name="department" placeholder="e.g. Engineering, Arts" className="h-10 rounded-sm bg-card border-border/80 text-sm" />
  </div>
- <div className="space-y-2 col-span-2">
- <Label>Experience</Label>
- <Input name="experience" placeholder="e.g. 5 years in backend development" />
+ <div className="space-y-1.5 col-span-2">
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center justify-between">
+ <span>Experience</span>
+ <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+ </Label>
+ <Input name="experience" placeholder="e.g. 5 years in backend development" className="h-10 rounded-sm bg-card border-border/80 text-sm" />
  </div>
  </div>
- <DialogFooter>
- <Button type="button" variant="outline" onClick={() => setCreateTrainerOpen(false)}>Cancel</Button>
- <Button type="submit" disabled={isSubmitting} className="min-w-[140px]">
+ <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
+ <Button type="button" variant="outline" onClick={() => setCreateTrainerOpen(false)} className="cursor-pointer">Cancel</Button>
+ <Button type="submit" disabled={isSubmitting} className="min-w-[140px] font-semibold cursor-pointer">
  {isSubmitting ? (
- <>
- <Loader2 className="mr-2 h-4 w-4 animate-spin" />
- Creating...
- </>
+ <span className="flex items-center gap-2">
+ <Loader2 className="h-4 w-4 animate-spin" /> Creating...
+ </span>
  ) : (
-"Create Account"
+ "Create Account"
  )}
  </Button>
  </DialogFooter>
@@ -426,27 +445,38 @@ export default function AdminTrainersPage() {
 
  {/* Edit Trainer Dialog */}
  <Dialog open={editTrainerOpen} onOpenChange={setEditTrainerOpen}>
- <DialogContent className="max-w-2xl">
- <DialogHeader className="pb-4">
- <DialogTitle className="text-xl font-bold">Edit Trainer Details</DialogTitle>
- <DialogDescription>Update trainer's personal and professional information.</DialogDescription>
+ <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+ <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+ <div className="flex items-center gap-3">
+ <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 border border-brown-800/20 shrink-0">
+ <Pencil className="h-5 w-5" />
+ </div>
+ <div>
+ <DialogTitle className="text-xl font-bold font-display text-foreground">
+ Edit Trainer Details
+ </DialogTitle>
+ <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+ Update trainer&apos;s personal and professional information.
+ </DialogDescription>
+ </div>
+ </div>
  </DialogHeader>
  {editingTrainer && (
- <form onSubmit={handleUpdateTrainer} className="space-y-6 pt-2">
+ <form onSubmit={handleUpdateTrainer} className="p-6 space-y-5">
  <div className="grid grid-cols-2 gap-x-6 gap-y-4">
  <div className="space-y-1.5">
- <Label className="text-sm font-semibold">Full Name <span className="text-rose-500">*</span></Label>
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Full Name <span className="text-destructive">*</span></Label>
  <Input
  name="name"
  defaultValue={editingTrainer.name}
  required
- className="h-10 rounded-md border-input"
+ className="h-10 rounded-sm bg-card border-border/80 text-sm"
  />
  </div>
  <div className="space-y-1.5">
- <Label className="text-sm font-semibold">Trainer Type <span className="text-rose-500">*</span></Label>
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Trainer Type <span className="text-destructive">*</span></Label>
  <Select name="trainerType" defaultValue={editingTrainer.trainerProfile?.trainerType ||"Technical"}>
- <SelectTrigger className="h-10 rounded-md border-input">
+ <SelectTrigger className="h-10 rounded-sm bg-card border-border/80">
  <SelectValue placeholder="Select type" />
  </SelectTrigger>
  <SelectContent>
@@ -458,70 +488,81 @@ export default function AdminTrainersPage() {
  </Select>
  </div>
  <div className="space-y-1.5">
- <Label className="text-sm font-semibold">Email <span className="text-rose-500">*</span></Label>
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Email <span className="text-destructive">*</span></Label>
  <Input
  name="email"
  type="email"
  defaultValue={editingTrainer.email}
  required
- className="h-10 rounded-md border-input"
+ className="h-10 rounded-sm bg-card border-border/80 text-sm font-mono"
  disabled
  />
  </div>
  <div className="space-y-1.5">
- <Label className="text-sm font-semibold">Mobile Number</Label>
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center justify-between">
+ <span>Mobile Number</span>
+ <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+ </Label>
  <Input
  name="mobileNo"
  defaultValue={editingTrainer.trainerProfile?.mobileNo ||""}
- className="h-10 rounded-md border-input"
+ className="h-10 rounded-sm bg-card border-border/80 text-sm"
  />
  </div>
  <div className="space-y-1.5">
- <Label className="text-sm font-semibold">Specialization</Label>
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center justify-between">
+ <span>Specialization</span>
+ <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+ </Label>
  <Input
  name="specialization"
  defaultValue={editingTrainer.trainerProfile?.specialization ||""}
- className="h-10 rounded-md border-input"
+ className="h-10 rounded-sm bg-card border-border/80 text-sm"
  />
  </div>
  <div className="space-y-1.5">
- <Label className="text-sm font-semibold">Department</Label>
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center justify-between">
+ <span>Department</span>
+ <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+ </Label>
  <Input
  name="department"
  defaultValue={editingTrainer.trainerProfile?.department ||""}
- className="h-10 rounded-md border-input"
+ className="h-10 rounded-sm bg-card border-border/80 text-sm"
  />
  </div>
  <div className="space-y-1.5 col-span-2">
- <Label className="text-sm font-semibold">Experience</Label>
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center justify-between">
+ <span>Experience</span>
+ <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+ </Label>
  <Input
  name="experience"
  defaultValue={editingTrainer.trainerProfile?.experience ||""}
- className="h-10 rounded-md border-input"
+ className="h-10 rounded-sm bg-card border-border/80 text-sm"
  />
  </div>
  </div>
- <DialogFooter className="pt-6 border-t mt-6">
+ <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
  <Button
  type="button"
  variant="outline"
  onClick={() => setEditTrainerOpen(false)}
- className="rounded-md h-10 px-6 font-medium"
+ className="cursor-pointer"
  >
  Cancel
  </Button>
  <Button
  type="submit"
  disabled={isSubmitting}
- className="min-w-[140px] rounded-md h-10 font-medium"
+ className="min-w-[140px] font-semibold cursor-pointer"
  >
  {isSubmitting ? (
- <>
- <Loader2 className="mr-2 h-4 w-4 animate-spin" />
- Updating...
- </>
+ <span className="flex items-center gap-2">
+ <Loader2 className="h-4 w-4 animate-spin" /> Updating...
+ </span>
  ) : (
-"Save Changes"
+ "Save Changes"
  )}
  </Button>
  </DialogFooter>
@@ -533,40 +574,51 @@ export default function AdminTrainersPage() {
 
  {/* Success/Credentials Dialog */}
  <Dialog open={credentialsOpen} onOpenChange={setCredentialsOpen}>
- <DialogContent>
- <DialogHeader>
- <DialogTitle className="text-success">Trainer Created Successfully</DialogTitle>
- <DialogDescription>
+ <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+ <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+ <div className="flex items-center gap-3">
+ <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shrink-0">
+ <CheckCircle2 className="h-5 w-5" />
+ </div>
+ <div>
+ <DialogTitle className="text-xl font-bold font-display text-foreground">
+ Trainer Created Successfully
+ </DialogTitle>
+ <DialogDescription className="text-xs text-muted-foreground mt-0.5">
  Please share these credentials with the trainer. They have also been sent via email (if configured).
  </DialogDescription>
+ </div>
+ </div>
  </DialogHeader>
 
  {newTrainerCredentials && (
- <div className="space-y-4 p-4 bg-muted/50 rounded-md border">
+ <div className="p-6 space-y-4">
+ <div className="space-y-3 rounded-md border border-border/60 bg-muted/20 p-4">
  <div className="space-y-1">
- <Label className="text-xs text-muted-foreground uppercase">Email</Label>
- <div className="flex items-center justify-between gap-2 p-2 bg-background border rounded">
+ <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Email</Label>
+ <div className="flex items-center justify-between gap-2 p-2.5 bg-card border border-border/80 rounded-sm">
  <span className="font-mono text-sm">{newTrainerCredentials.email}</span>
- <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(newTrainerCredentials.email)}>
+ <Button variant="ghost" size="icon" className="h-6 w-6 cursor-pointer" onClick={() => copyToClipboard(newTrainerCredentials.email)}>
  <Copy className="h-3 w-3" />
  </Button>
  </div>
  </div>
  <div className="space-y-1">
- <Label className="text-xs text-muted-foreground uppercase">Password</Label>
- <div className="flex items-center justify-between gap-2 p-2 bg-background border rounded">
+ <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Password</Label>
+ <div className="flex items-center justify-between gap-2 p-2.5 bg-card border border-border/80 rounded-sm">
  <span className="font-mono text-sm">{newTrainerCredentials.password}</span>
- <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => copyToClipboard(newTrainerCredentials.password)}>
+ <Button variant="ghost" size="icon" className="h-6 w-6 cursor-pointer" onClick={() => copyToClipboard(newTrainerCredentials.password)}>
  <Copy className="h-3 w-3" />
  </Button>
+ </div>
  </div>
  </div>
  </div>
  )}
 
- <DialogFooter>
- <Button onClick={() => setCredentialsOpen(false)}>Done</Button>
- </DialogFooter>
+ <div className="px-6 pb-6">
+ <Button onClick={() => setCredentialsOpen(false)} className="w-full font-semibold cursor-pointer">Done</Button>
+ </div>
  </DialogContent>
  </Dialog>
 

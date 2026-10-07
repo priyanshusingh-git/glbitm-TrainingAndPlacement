@@ -143,27 +143,32 @@ export async function DELETE(
 
  const { id } = await params;
 
- try {
- await prisma.placementDrive.delete({
- where: { id }
- });
+  try {
+    // Delete all associated applications first
+    await prisma.application.deleteMany({
+      where: { driveId: id }
+    });
 
- // Audit Log
- const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
- const userAgent = req.headers.get('user-agent') || undefined;
- await logAudit({
- action: 'DELETE',
- entityType: 'PLACEMENT_DRIVE',
- entityId: id,
- performedById: authResult.id,
- details: { deletedDriveId: id },
- ipAddress,
- userAgent
- });
+    await prisma.placementDrive.delete({
+      where: { id }
+    });
 
- return NextResponse.json({ message: 'Placement drive deleted successfully' });
- } catch (error) {
- logger.error('DELETE Placement Drive Error:', error);
- return NextResponse.json({ error: 'Failed to delete placement drive' }, { status: 500 });
- }
+    // Audit Log
+    const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
+    const userAgent = req.headers.get('user-agent') || undefined;
+    await logAudit({
+      action: 'DELETE',
+      entityType: 'PLACEMENT_DRIVE',
+      entityId: id,
+      performedById: authResult.id,
+      details: { deletedDriveId: id },
+      ipAddress,
+      userAgent
+    });
+
+    return NextResponse.json({ message: 'Placement drive deleted successfully' });
+  } catch (error) {
+    logger.error('DELETE Placement Drive Error:', error);
+    return NextResponse.json({ error: 'Failed to delete placement drive' }, { status: 500 });
+  }
 }

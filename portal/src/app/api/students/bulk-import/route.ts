@@ -144,13 +144,18 @@ export async function POST(req: NextRequest) {
         const magicToken = randomUUID();
         const magicTokenExpires = new Date(Date.now() + 48 * 60 * 60 * 1000); // 48 hours
 
+        const localPart = row.email.split('@')[0];
+        const studentName = localPart
+          .replace(/[._-]+/g, ' ')
+          .replace(/\b\w/g, (c: string) => c.toUpperCase());
+
         usersToInsert.push({
             id: userId,
             email: row.email,
             password: hashedPassword,
             role: 'STUDENT',
             mustChangePassword: true,
-            name: 'Student',
+            name: studentName,
             magicToken,
             magicTokenExpires
         });
@@ -158,7 +163,7 @@ export async function POST(req: NextRequest) {
         profilesToInsert.push({
             userId: userId,
             admissionId: row.admissionId,
-            name: 'Student',
+            name: studentName,
             skills: []
         });
 
@@ -167,7 +172,7 @@ export async function POST(req: NextRequest) {
             to: row.email,
             subject: "Welcome to GL Bajaj Training & Placement Portal",
             payload: JSON.stringify({ 
-                name: 'Student', 
+                name: studentName, 
                 email: row.email, 
                 magicToken 
             }),

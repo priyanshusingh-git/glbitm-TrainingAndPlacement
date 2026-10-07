@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { api } from "@/lib/api";
 import { cn, getImageUrl } from "@/lib/utils";
@@ -117,7 +117,6 @@ type StudentProfile = {
     semester: number;
     sgpa: number | null;
     backlogs: number;
-    credits?: number | null;
     totalMarks?: number | null;
     obtainedMarks?: number | null;
     percentage?: number | null;
@@ -126,7 +125,29 @@ type StudentProfile = {
 };
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const BRANCHES = ["CSE", "CSAI", "CSDS", "CSAIML", "AIML", "AIDS", "IT", "ECE", "EEE", "ME"];
+const BRANCH_OPTIONS = [
+  { value: "CSE", label: "CSE - Computer Science & Engineering" },
+  { value: "CS", label: "CS - Computer Science" },
+  { value: "CSAI", label: "CSAI - Computer Science & AI" },
+  { value: "CSDS", label: "CSDS - Computer Science & Data Science" },
+  { value: "CSAIML", label: "CSAIML - Computer Science (AI & ML)" },
+  { value: "AIML", label: "AIML - Artificial Intelligence & ML" },
+  { value: "AIDS", label: "AIDS - AI & Data Science" },
+  { value: "IT", label: "IT - Information Technology" },
+  { value: "ECE", label: "ECE - Electronics & Communication Engineering" },
+  { value: "EEE", label: "EEE - Electrical & Electronics Engineering" },
+  { value: "ME", label: "ME - Mechanical Engineering" },
+  { value: "CE", label: "CE - Civil Engineering" },
+  { value: "MCA", label: "MCA - Master of Computer Applications" },
+  { value: "MBA", label: "MBA - Master of Business Administration" },
+  { value: "Computer Science and Engineering", label: "Computer Science and Engineering" },
+  { value: "Information Technology", label: "Information Technology" },
+  { value: "Electronics and Communication Engineering", label: "Electronics and Communication Engineering" },
+  { value: "Mechanical Engineering", label: "Mechanical Engineering" },
+  { value: "Civil Engineering", label: "Civil Engineering" },
+  { value: "Electrical Engineering", label: "Electrical Engineering" }
+];
+const BRANCHES = BRANCH_OPTIONS.map(b => b.value);
 const CURRENT_YEAR = new Date().getFullYear();
 const PASSING_YEARS = Array.from({ length: 11 }, (_, i) => (CURRENT_YEAR - i).toString());
 const getYearOptions = () => Array.from({ length: 4 }, (_, i) => (CURRENT_YEAR + i).toString());
@@ -282,6 +303,34 @@ export default function StudentProfilePage() {
 
   const [confirmDialog, setConfirmDialog] = useState<{ open: boolean; title: string; onConfirm: () => void } | null>(null);
 
+  // Dynamic branch list including current student's branch if unlisted
+  const activeBranchOptions = useMemo(() => {
+    const list = [...BRANCH_OPTIONS];
+    const current = (formData.branch || profile?.branch || "").trim();
+    if (current && !list.some(b => b.value.toLowerCase() === current.toLowerCase())) {
+      list.unshift({ value: current, label: current });
+    }
+    return list;
+  }, [formData.branch, profile?.branch]);
+
+  // Overall CGPA calculated as average of all valid semester SGPAs
+  const validSemesterResults = useMemo(() => {
+    return (semesterResults || []).filter(
+      r => r.sgpa !== null && r.sgpa !== undefined && !isNaN(Number(r.sgpa)) && Number(r.sgpa) > 0
+    );
+  }, [semesterResults]);
+
+  const computedOverallCgpa = useMemo(() => {
+    if (validSemesterResults.length > 0) {
+      return parseFloat((validSemesterResults.reduce((acc, curr) => acc + Number(curr.sgpa), 0) / validSemesterResults.length).toFixed(2));
+    }
+    return profile?.cgpa ? Number(profile.cgpa) : 0;
+  }, [validSemesterResults, profile?.cgpa]);
+
+  const totalBacklogsCount = useMemo(() => {
+    return (semesterResults || []).reduce((acc, curr) => acc + (Number(curr.backlogs) || 0), 0);
+  }, [semesterResults]);
+
   const clearFieldError = (fieldName: string) => {
     if (errors[fieldName]) {
       const newErrors = { ...errors };
@@ -336,7 +385,7 @@ export default function StudentProfilePage() {
       const initialResults = Array.from({ length: 8 }, (_, i) => {
         const ex = data.semesterResults?.find((r: any) => r.semester === i + 1);
         return { semester: i+1, sgpa: ex?.sgpa || null, backlogs: ex?.backlogs || 0,
-          credits: ex?.credits || null, totalMarks: ex?.totalMarks || null,
+          totalMarks: ex?.totalMarks || null,
           obtainedMarks: ex?.obtainedMarks || null, percentage: ex?.percentage || null,
           isLocked: ex?.isLocked || false };
       });
@@ -627,11 +676,22 @@ export default function StudentProfilePage() {
     }
     setSaving(`sem-${sem.semester}`);
     try {
-      await api.put("/students/profile", { semesterResults: [{ semester: sem.semester, sgpa: sem.sgpa, backlogs: sem.backlogs || 0, totalMarks: sem.totalMarks, obtainedMarks: sem.obtainedMarks }] });
+      const percentage = sem.percentage || (sem.obtainedMarks && sem.totalMarks ? parseFloat(((Number(sem.obtainedMarks) / Number(sem.totalMarks)) * 100).toFixed(2)) : (sem.sgpa ? parseFloat((Number(sem.sgpa) * 10).toFixed(2)) : null));
+      await api.put("/students/profile", {
+        semesterResults: [{
+          semester: sem.semester,
+          sgpa: sem.sgpa,
+          backlogs: sem.backlogs || 0,
+          totalMarks: sem.totalMarks,
+          obtainedMarks: sem.obtainedMarks,
+          percentage: percentage
+        }]
+      });
       await api.post(`/students/${profile?.id}/lock-semester`, { semester: sem.semester });
       const updated = [...semesterResults];
       updated[idx].isLocked = true;
       setSemesterResults(updated);
+      await fetchProfile(true);
       toast({ title: `Semester ${sem.semester} locked ✓` });
     } catch (err: any) { 
       const msg = err.response?.data?.error || err.message || "Failed to save";
@@ -888,11 +948,17 @@ export default function StudentProfilePage() {
                 )}
                 <span className="opacity-40">•</span>
                 <span>Class of {formData.year || profile?.year || "2027"}</span>
-                {!!profile?.cgpa && Number(profile.cgpa) > 0 && (
+                {computedOverallCgpa > 0 && (
                   <>
                     <span className="opacity-40">•</span>
-                    <span className="font-bold text-amber-800 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/20 font-mono text-xs">
-                      CGPA {Number(profile.cgpa).toFixed(2)}
+                    <span className="inline-flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/20 font-mono text-xs shadow-xs">
+                      <Sparkles className="h-3 w-3 text-amber-600" />
+                      <span>CGPA {computedOverallCgpa.toFixed(2)}</span>
+                      {validSemesterResults.length > 0 && (
+                        <span className="text-[10px] text-muted-foreground font-normal">
+                          ({validSemesterResults.length} Sem{validSemesterResults.length !== 1 ? "s" : ""} Avg)
+                        </span>
+                      )}
                     </span>
                   </>
                 )}
@@ -1190,10 +1256,10 @@ export default function StudentProfilePage() {
                     >
                       <SelectValue placeholder="Select Branch" />
                     </SelectTrigger>
-                    <SelectContent>
-                      {BRANCHES.map(b => (
-                        <SelectItem key={b} value={b}>
-                          {b}
+                    <SelectContent className="max-h-60">
+                      {activeBranchOptions.map(b => (
+                        <SelectItem key={b.value} value={b.value}>
+                          {b.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1685,7 +1751,41 @@ export default function StudentProfilePage() {
                 return null;
               })()}
             </CardHeader>
-            <CardContent className="pt-6 space-y-4">
+            <CardContent className="pt-6 space-y-5">
+              {/* Comprehensive CGPA & Academic Performance Matrix */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-sm bg-muted/20 border border-border/50">
+                <div className="space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground">Cumulative CGPA</span>
+                  <p className="text-xl font-black font-mono text-amber-800 dark:text-amber-300">
+                    {computedOverallCgpa > 0 ? computedOverallCgpa.toFixed(2) : "0.00"}
+                  </p>
+                  <span className="text-[10px] text-muted-foreground">
+                    {validSemesterResults.length > 0 ? `Average of ${validSemesterResults.length} Sems` : "No SGPAs logged"}
+                  </span>
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground">Completed Sems</span>
+                  <p className="text-xl font-black font-mono text-foreground">
+                    {validSemesterResults.length} <span className="text-xs font-normal text-muted-foreground">/ 8</span>
+                  </p>
+                  <span className="text-[10px] text-muted-foreground">Progression tracked</span>
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground">Total Backlogs</span>
+                  <p className={cn("text-xl font-black font-mono", totalBacklogsCount > 0 ? "text-destructive" : "text-emerald-600")}>
+                    {totalBacklogsCount}
+                  </p>
+                  <span className="text-[10px] text-muted-foreground">{totalBacklogsCount === 0 ? "Clean academic record" : "Pending clear"}</span>
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground">Standing</span>
+                  <p className="text-xl font-black font-mono text-foreground">
+                    Sem {formData.currentSemester || profile?.currentSemester || "—"}
+                  </p>
+                  <span className="text-[10px] text-muted-foreground">Current semester</span>
+                </div>
+              </div>
+
               {semesterResults
                 .filter(r => {
                   const min = formData.studentType === "Lateral Entry" ? 3 : 1;

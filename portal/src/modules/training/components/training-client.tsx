@@ -9,7 +9,7 @@ import { Button } from"@/components/ui/button"
 import { Input } from"@/components/ui/input"
 import { Textarea } from"@/components/ui/textarea"
 import { Progress } from"@/components/ui/progress"
-import { Plus, Search, Filter, MoreHorizontal, Users, BookOpen, Calendar, ArrowRight, CheckCircle, Clock, XCircle, UserPlus, MapPin, Pencil, Trash2, Presentation, AlertCircle, ChevronUp, ChevronDown, CheckSquare } from"lucide-react"
+import { Plus, Search, Filter, MoreHorizontal, Users, BookOpen, Calendar, ArrowRight, CheckCircle, Clock, XCircle, UserPlus, MapPin, Pencil, Trash2, Presentation, AlertCircle, ChevronUp, ChevronDown, CheckSquare, Loader2 } from"lucide-react"
 import {
  DropdownMenu,
  DropdownMenuContent,
@@ -931,24 +931,32 @@ export default function AdminTrainingPage() {
 
  {/* Create Group Dialog */}
  <Dialog open={createGroupOpen} onOpenChange={setCreateGroupOpen}>
- <DialogContent className="sm:max-w-[500px] rounded-md border-border bg-card p-0 overflow-hidden">
- <DialogHeader className="p-8 bg-muted border-b border-border">
- <div className="p-3 w-fit rounded-md bg-brown-800/10 border border-brown-800/20 mb-4">
- <Plus className="h-6 w-6 text-brown-800" />
+ <DialogContent className="sm:max-w-[500px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+ <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+ <div className="flex items-center gap-3">
+ <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 border border-brown-800/20 shrink-0">
+ <Plus className="h-5 w-5" />
  </div>
- <DialogTitle className="text-2xl font-semibold">Instantiate <span className="text-brown-800 italic">Cohort</span></DialogTitle>
- <DialogDescription className="text-sm font-medium">Define a new operational training group.</DialogDescription>
+ <div>
+ <DialogTitle className="text-xl font-bold font-display text-foreground">
+ Create Training Group
+ </DialogTitle>
+ <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+ Define a new operational training cohort.
+ </DialogDescription>
+ </div>
+ </div>
  </DialogHeader>
- <form onSubmit={handleCreateGroup} className="p-8 space-y-6">
+ <form onSubmit={handleCreateGroup} className="p-6 space-y-5">
  <div className="space-y-4">
  {/* 1. Batch Class (First as requested) */}
- <div className="space-y-2">
- <Label className="text-sm font-semibold text-sm font-medium text-muted-foreground">Batch Class</Label>
+ <div className="space-y-1.5">
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Batch Class <span className="text-destructive">*</span></Label>
  <Select name="year" required value={createGroupYear} onValueChange={setCreateGroupYear}>
- <SelectTrigger className="h-10 rounded-md bg-background border-border font-bold"><SelectValue placeholder="Select Year" /></SelectTrigger>
- <SelectContent className="rounded-md border-border shadow-md">
+ <SelectTrigger className="h-10 rounded-sm bg-card border-border/80"><SelectValue placeholder="Select Year" /></SelectTrigger>
+ <SelectContent>
  {getYearOptions().map(year => (
- <SelectItem key={year} value={year} className="rounded-md py-2.5 font-bold text-sm font-medium">{year}</SelectItem>
+ <SelectItem key={year} value={year} className="py-2.5 font-medium text-sm">{year}</SelectItem>
  ))}
  </SelectContent>
  </Select>
@@ -957,7 +965,7 @@ export default function AdminTrainingPage() {
  {/* 2. Identity Selection */}
  <div className="space-y-2">
  <div className="flex items-center justify-between">
- <Label className="text-sm font-semibold text-sm font-medium text-muted-foreground">Registry Name</Label>
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Registry Name</Label>
  <Button
  type="button"
  variant="link"
@@ -982,7 +990,7 @@ export default function AdminTrainingPage() {
 
  {/* 3. Branch Selection (Multi-Select Dropdown) */}
  <div className="space-y-2">
- <Label className="text-sm font-semibold text-sm font-medium text-muted-foreground">Operational Branches</Label>
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Operational Branches</Label>
  <Popover>
  <PopoverTrigger asChild>
  <Button
@@ -1063,23 +1071,23 @@ export default function AdminTrainingPage() {
 
  {/* 4. Description */}
  <div className="space-y-2">
- <Label className="text-sm font-semibold text-sm font-medium text-muted-foreground">Abstract</Label>
+ <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Abstract</Label>
  <Textarea name="description" placeholder="Briefly describe the purpose of this group..." className="rounded-md bg-background border-border min-h-[100px] font-medium" />
  </div>
  </div>
 
- <div className="pt-4 flex gap-3">
- <Button type="button" variant="ghost" onClick={() => setCreateGroupOpen(false)} disabled={isSubmitting} className="flex-1 h-10 rounded-md font-bold text-sm font-medium">Abandon</Button>
- <Button type="submit" disabled={isSubmitting} className="flex-[2] h-10 rounded-md shadow-sm font-bold text-sm font-medium">
+ <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
+ <Button type="button" variant="outline" onClick={() => setCreateGroupOpen(false)} disabled={isSubmitting} className="cursor-pointer">Cancel</Button>
+ <Button type="submit" disabled={isSubmitting} className="min-w-[140px] font-semibold cursor-pointer">
  {isSubmitting ? (
- <>
- <Clock className="mr-2 h-3.5 w-3.5 animate-spin" /> Initializes...
- </>
+ <span className="flex items-center gap-2">
+ <Loader2 className="h-4 w-4 animate-spin" /> Creating...
+ </span>
  ) : (
-"Confirm Redline"
+ "Create Group"
  )}
  </Button>
- </div>
+ </DialogFooter>
  </form>
  </DialogContent>
  </Dialog>

@@ -247,12 +247,19 @@ export default function CompaniesPage() {
  <Plus className="mr-2 h-4 w-4" /> Add Company
  </Button>
  </DialogTrigger>
- <DialogContent>
- <DialogHeader className="p-6 pb-0">
- <DialogTitle className="text-xl font-bold">Add New Company</DialogTitle>
- <DialogDescription className="text-sm text-muted-foreground">
+ <DialogContent className="p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+ <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+ <div className="flex items-center gap-3">
+ <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 border border-brown-800/20 shrink-0">
+ <Plus className="h-5 w-5" />
+ </div>
+ <div>
+ <DialogTitle className="text-xl font-bold font-display text-foreground">Add New Company</DialogTitle>
+ <DialogDescription className="text-xs text-muted-foreground mt-0.5">
  Enter company details and registration info to create a new profile.
  </DialogDescription>
+ </div>
+ </div>
  </DialogHeader>
  <FormWizard
  steps={addCompanySteps}

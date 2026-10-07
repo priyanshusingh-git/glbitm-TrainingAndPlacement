@@ -43,13 +43,21 @@ export const createPlacementDrive = async (data: {
 };
 
 export const getPlacementStats = async () => {
- const [totalDrives, placedCount] = await Promise.all([
- prisma.placementDrive.count(),
- prisma.application.count({ where: { status: 'placed' } })
- ]);
+  const [totalDrives, scheduledCount, ongoingCount, completedCount, totalApplications, placedCount] = await Promise.all([
+    prisma.placementDrive.count(),
+    prisma.placementDrive.count({ where: { status: 'scheduled' } }),
+    prisma.placementDrive.count({ where: { status: 'ongoing' } }),
+    prisma.placementDrive.count({ where: { status: 'completed' } }),
+    prisma.application.count(),
+    prisma.application.count({ where: { status: { in: ['placed', 'offered', 'PLACED', 'OFFERED'] } } })
+  ]);
 
- return {
- totalDrives,
- placedCount
- };
+  return {
+    totalDrives,
+    scheduledCount,
+    ongoingCount,
+    completedCount,
+    totalApplications,
+    placedCount
+  };
 };
