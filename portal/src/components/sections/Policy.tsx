@@ -45,21 +45,23 @@ export default function Policy() {
                 key={group.title}
                 className="rounded-md border border-border bg-white p-5 md:p-6 shadow-[0_2px_12px_rgba(81,41,18,0.07)]"
               >
-                <button 
-                  onClick={() => {
-                    if (typeof window !== "undefined" && window.innerWidth >= 768) return;
-                    setExpandedId(isExpanded ? null : group.title);
-                  }}
-                  className="flex w-full items-center justify-between text-left cursor-pointer md:cursor-default"
+                <button
+                  type="button"
+                  onClick={() => setExpandedId(isExpanded ? null : group.title)}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 text-left cursor-pointer md:hidden"
                   aria-expanded={isExpanded}
                 >
-                  <h3 className="font-display text-[18px] md:text-[21px] font-bold tracking-[-0.02em] text-brown-900">
+                  <h3 className="font-display text-[18px] font-bold tracking-[-0.02em] text-brown-900">
                     {group.icon} {group.title}
                   </h3>
-                  <div className={cn("text-amber-600 text-[12px] transition-transform md:hidden", isExpanded && "rotate-90")}>
+                  <div aria-hidden="true" className={cn("text-amber-600 text-[12px] transition-transform", isExpanded && "rotate-90")}>
                     ▸
                   </div>
                 </button>
+
+                <h3 className="hidden font-display text-[21px] font-bold tracking-[-0.02em] text-brown-900 md:block">
+                  {group.icon} {group.title}
+                </h3>
 
                 <div className={cn(
                   "overflow-hidden transition-all duration-300",

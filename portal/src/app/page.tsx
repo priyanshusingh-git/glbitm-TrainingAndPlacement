@@ -54,7 +54,7 @@ export default function Home() {
           </div>
 
           <div className="relative animate-in fade-in slide-in-from-bottom-3 duration-700 overflow-hidden rounded-[24px] border border-white/10 bg-white/6 backdrop-blur-[10px] lg:block">
-            <div className="px-4 pb-2 pt-4 text-[9px] font-bold uppercase tracking-[0.25em] text-white/45 lg:px-6 lg:pb-0 lg:pt-6 lg:text-white/30">
+            <div className="px-4 pb-2 pt-4 text-[9px] font-bold uppercase tracking-[0.25em] text-white/70 lg:px-6 lg:pb-0 lg:pt-6">
               Placement Highlights 2024
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:block">
@@ -70,11 +70,11 @@ export default function Home() {
                   </div>
                   <div>
                     <div className="font-display text-[22px] font-bold leading-none tracking-[-0.02em] text-white lg:text-[26px]">
-                      {item.prefix && <span className="mr-0.5 text-[0.52em] text-white/45">{item.prefix}</span>}
+                      {item.prefix && <span className="mr-0.5 text-[0.52em] text-white/70">{item.prefix}</span>}
                       {item.value}
                       {item.suffix && <span className="ml-0.5 text-[0.44em] font-bold text-amber-400">{item.suffix}</span>}
                     </div>
-                    <div className="mt-1 text-[10px] tracking-[0.03em] text-white/42">{item.label}</div>
+                    <div className="mt-1 text-[10px] tracking-[0.03em] text-white/70">{item.label}</div>
                   </div>
                 </div>
               ))}

@@ -44,7 +44,7 @@ import { FloatingNavActions } from "@/components/layout/floating-nav-actions"
 
 const fraunces = Fraunces({
  subsets: ["latin"],
- weight: ["400","600","700"],
+ weight: ["400","600","700","800"],
  style: ["normal","italic"],
  variable: '--font-display',
  display: 'swap',

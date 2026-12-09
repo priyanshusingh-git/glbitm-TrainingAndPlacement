@@ -68,7 +68,7 @@ export default function Navbar() {
           value={progress}
         />
 
-        <Link href="/" className="inline-flex items-center gap-3 no-underline">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-3 no-underline">
           <div className="relative h-10 w-[52px] overflow-hidden rounded-[10px] border border-white/10 bg-white/5 shadow-[0_4px_16px_rgba(0,0,0,0.18)]">
             <Image
               src="/glbitm-logo.png"

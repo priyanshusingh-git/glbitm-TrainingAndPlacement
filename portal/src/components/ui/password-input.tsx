@@ -105,7 +105,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
  <div className="relative">
  <Input
  type={showPassword ?"text" :"password"}
- className={cn("pr-10", className)}
+ className={cn("pr-12", className)}
  ref={ref}
  value={value}
  onChange={handleChange}
@@ -113,7 +113,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
  />
 	 <button
 	 type="button"
-	 className="absolute right-0 top-0 flex h-full items-center justify-center rounded-r-lg border-0 bg-transparent px-3 text-brown-400 shadow-none transition-colors hover:bg-transparent hover:text-brown-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-inset"
+	 className="absolute right-0 top-0 flex h-full w-11 items-center justify-center rounded-r-lg border-0 bg-transparent text-brown-500 shadow-none transition-colors hover:bg-transparent hover:text-brown-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-inset"
 	 onClick={() => setShowPassword(!showPassword)}
 	 aria-label={showPassword ? "Hide password" : "Show password"}
 	 aria-pressed={showPassword}

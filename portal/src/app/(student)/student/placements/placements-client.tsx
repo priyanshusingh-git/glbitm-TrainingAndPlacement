@@ -43,7 +43,7 @@ import { LoadingGrid } from "@/components/ui/loading-states"
 import { PlacementPipeline, Stage } from "@/modules/students/components/placement-pipeline"
 import { useNotifications } from "@/contexts/notification-context"
 import { cn } from "@/lib/utils"
-import { evaluateStudentEligibility } from "@/lib/eligibility"
+import { evaluateStudentEligibility, parseEligibilityCriteria } from "@/lib/eligibility"
 
 export default function PlacementsPage() {
   const [drives, setDrives] = useState<any[]>([])
@@ -211,38 +211,38 @@ export default function PlacementsPage() {
       />
 
       {/* Search Bar */}
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-md">
+      <div className="flex items-center gap-3">
+        <div className="relative w-full sm:max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search company, role, or location..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9 text-xs bg-card border-border/70"
+            className="pl-9 h-10 text-xs sm:text-sm bg-card border-border/70"
           />
         </div>
       </div>
 
       <Tabs defaultValue="all" className="w-full space-y-6">
-        <TabsList className="w-full sm:w-auto h-auto justify-start rounded-md border border-border/70 bg-card p-1 flex gap-1 shadow-xs">
+        <TabsList className="grid w-full grid-cols-2 h-auto rounded-md border border-border/70 bg-card p-1 gap-1 shadow-xs sm:inline-flex sm:w-auto">
           <TabsTrigger
             value="all"
-            className="group h-auto rounded-sm px-4 py-2 text-xs font-semibold text-muted-foreground data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center gap-2 cursor-pointer"
+            className="group h-auto min-h-10 rounded-sm px-2.5 py-2 sm:px-4 text-xs font-semibold text-muted-foreground data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
           >
-            <Briefcase className="h-4 w-4" />
-            <span>Active Drives</span>
-            <span className="ml-1 rounded-full bg-muted/80 px-2 py-0.5 text-[10px] font-bold font-mono group-data-[state=active]:bg-amber-500/20 group-data-[state=active]:text-amber-200">
+            <Briefcase className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span className="truncate">Active Drives</span>
+            <span className="shrink-0 rounded-full bg-muted/80 px-1.5 py-0.5 text-[10px] font-bold font-mono group-data-[state=active]:bg-amber-500/20 group-data-[state=active]:text-amber-200">
               {activeDrives.length}
             </span>
           </TabsTrigger>
 
           <TabsTrigger
             value="applied"
-            className="group h-auto rounded-sm px-4 py-2 text-xs font-semibold text-muted-foreground data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center gap-2 cursor-pointer"
+            className="group h-auto min-h-10 rounded-sm px-2.5 py-2 sm:px-4 text-xs font-semibold text-muted-foreground data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
           >
-            <Clock className="h-4 w-4" />
-            <span>My Applications &amp; Pipeline</span>
-            <span className="ml-1 rounded-full bg-muted/80 px-2 py-0.5 text-[10px] font-bold font-mono group-data-[state=active]:bg-amber-500/20 group-data-[state=active]:text-amber-200">
+            <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span className="truncate">My Applications</span>
+            <span className="shrink-0 rounded-full bg-muted/80 px-1.5 py-0.5 text-[10px] font-bold font-mono group-data-[state=active]:bg-amber-500/20 group-data-[state=active]:text-amber-200">
               {appliedDrives.length}
             </span>
           </TabsTrigger>
@@ -334,19 +334,23 @@ export default function PlacementsPage() {
                               ))}
                             </ul>
                           </div>
-                        ) : drive.eligibilityCriteria ? (
-                          <div className="p-2 rounded-sm bg-muted/30 border border-border/50 text-[11px] text-muted-foreground line-clamp-2">
-                            <span className="font-bold text-foreground">Eligibility: </span>
-                            {drive.eligibilityCriteria.startsWith("{") ? (
-                              <span>
-                                Min CGPA: {JSON.parse(drive.eligibilityCriteria).minCgpa || "N/A"} •{" "}
-                                {(JSON.parse(drive.eligibilityCriteria).allowedBranches || []).join(", ")}
-                              </span>
-                            ) : (
-                              drive.eligibilityCriteria
-                            )}
-                          </div>
-                        ) : null}
+                        ) : drive.eligibilityCriteria ? (() => {
+                          const parsed = parseEligibilityCriteria(drive.eligibilityCriteria)
+                          const isStructured = drive.eligibilityCriteria.trim().startsWith("{")
+                          return (
+                            <div className="p-2 rounded-sm bg-muted/30 border border-border/50 text-[11px] text-muted-foreground line-clamp-2">
+                              <span className="font-bold text-foreground">Eligibility: </span>
+                              {isStructured && (parsed.minCgpa !== undefined || parsed.allowedBranches) ? (
+                                <span>
+                                  Min CGPA: {parsed.minCgpa ?? "N/A"}
+                                  {parsed.allowedBranches?.length ? ` • ${parsed.allowedBranches.join(", ")}` : ""}
+                                </span>
+                              ) : (
+                                drive.eligibilityCriteria
+                              )}
+                            </div>
+                          )
+                        })() : null}
                       </CardContent>
                     </div>
 
@@ -355,13 +359,13 @@ export default function PlacementsPage() {
                         size="sm"
                         variant="outline"
                         onClick={() => setSelectedDetailDrive(drive)}
-                        className="h-8 text-xs font-semibold gap-1 border-border/80 hover:bg-muted/50 cursor-pointer"
+                        className="h-10 sm:h-9 flex-1 sm:flex-none text-xs font-semibold gap-1 border-border/80 hover:bg-muted/50 cursor-pointer"
                       >
                         <FileText className="h-3.5 w-3.5 text-brown-800" /> Details &amp; JD
                       </Button>
 
                       {isApplied ? (
-                        <Button size="sm" variant="outline" disabled className="h-8 text-xs font-semibold bg-emerald-50 text-emerald-800 border-emerald-200">
+                        <Button size="sm" variant="outline" disabled className="h-10 sm:h-9 flex-1 sm:flex-none text-xs font-semibold bg-emerald-50 text-emerald-800 border-emerald-200">
                           Applied ✅
                         </Button>
                       ) : (
@@ -369,7 +373,7 @@ export default function PlacementsPage() {
                           size="sm"
                           onClick={() => handleApply(drive.id)}
                           disabled={applyingId === drive.id || !isEligible}
-                          className="h-8 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
+                          className="h-10 sm:h-9 flex-1 sm:flex-none text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
                         >
                           {applyingId === drive.id ? (
                             <span className="flex items-center gap-1.5">
@@ -460,17 +464,17 @@ export default function PlacementsPage() {
       {/* ════════════════════════════════════════════════════════════════════ */}
       {selectedDetailDrive && (
         <Dialog open={!!selectedDetailDrive} onOpenChange={() => setSelectedDetailDrive(null)}>
-          <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto p-0 gap-0 border-border/80">
-            <DialogHeader className="p-6 pb-4 border-b border-border/60 bg-muted/20">
+          <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-[620px] max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80">
+            <DialogHeader className="p-4 sm:p-6 pb-4 border-b border-border/60 bg-muted/20 text-left">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-md bg-brown-800/10 text-brown-900 border border-brown-800/20 font-bold font-display text-lg">
-                  <Building2 className="h-6 w-6" />
+                <div className="flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-md bg-brown-800/10 text-brown-900 border border-brown-800/20 font-bold font-display text-lg">
+                  <Building2 className="h-5 w-5 sm:h-6 sm:w-6" />
                 </div>
-                <div>
-                  <DialogTitle className="text-xl font-bold font-display text-foreground">
+                <div className="min-w-0">
+                  <DialogTitle className="text-lg sm:text-xl font-bold font-display text-foreground">
                     {selectedDetailDrive.role}
                   </DialogTitle>
-                  <DialogDescription className="text-xs font-semibold text-foreground/80 flex items-center gap-2 mt-0.5">
+                  <DialogDescription className="text-xs font-semibold text-foreground/80 flex flex-wrap items-center gap-2 mt-0.5">
                     <span>{selectedDetailDrive.company?.name}</span>
                     {selectedDetailDrive.company?.website && (
                       <a
@@ -487,7 +491,7 @@ export default function PlacementsPage() {
               </div>
             </DialogHeader>
 
-            <div className="p-6 space-y-5 text-xs">
+            <div className="p-4 sm:p-6 space-y-5 text-xs">
               {/* Highlights & Metadata Rail */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3 rounded-md bg-muted/20 border border-border/60">
                 <div>
@@ -499,13 +503,13 @@ export default function PlacementsPage() {
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Location</span>
                   <span className="text-xs font-semibold text-foreground flex items-center gap-1 mt-0.5">
-                    <MapPin className="h-3.5 w-3.5 text-brown-800" /> {selectedDetailDrive.location || "TBA"}
+                    <MapPin className="h-3.5 w-3.5 text-brown-800 shrink-0" /> {selectedDetailDrive.location || "TBA"}
                   </span>
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Drive Date</span>
                   <span className="text-xs font-semibold text-foreground flex items-center gap-1 mt-0.5">
-                    <Calendar className="h-3.5 w-3.5 text-brown-800" />
+                    <Calendar className="h-3.5 w-3.5 text-brown-800 shrink-0" />
                     {selectedDetailDrive.date ? format(new Date(selectedDetailDrive.date), "dd MMM yyyy") : "TBA"}
                   </span>
                 </div>
@@ -513,7 +517,7 @@ export default function PlacementsPage() {
 
               {/* Application Deadline alert */}
               {selectedDetailDrive.deadline && (
-                <div className="p-3 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-900 flex items-center justify-between">
+                <div className="p-3 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-900 flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold flex items-center gap-1.5">
                     <Clock className="h-4 w-4 text-amber-700" /> Application Deadline:
                   </span>
@@ -562,24 +566,28 @@ export default function PlacementsPage() {
               )}
 
               {/* Eligibility Verification */}
-              {selectedDetailDrive.eligibilityCriteria && (
-                <div className="space-y-1.5">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                    <GraduationCap className="h-4 w-4 text-brown-800" /> Eligibility Cutoff Rules
-                  </h4>
-                  <div className="p-3 rounded-md bg-muted/20 border border-border/70 space-y-1">
-                    {selectedDetailDrive.eligibilityCriteria.startsWith("{") ? (
-                      <div>
-                        <div><span className="font-bold text-foreground">Min CGPA: </span>{JSON.parse(selectedDetailDrive.eligibilityCriteria).minCgpa || "N/A"}</div>
-                        <div><span className="font-bold text-foreground">Allowed Branches: </span>{(JSON.parse(selectedDetailDrive.eligibilityCriteria).allowedBranches || []).join(", ")}</div>
-                        <div><span className="font-bold text-foreground">Max Backlogs: </span>{JSON.parse(selectedDetailDrive.eligibilityCriteria).maxBacklogs ?? 0}</div>
-                      </div>
-                    ) : (
-                      <div>{selectedDetailDrive.eligibilityCriteria}</div>
-                    )}
+              {selectedDetailDrive.eligibilityCriteria && (() => {
+                const parsed = parseEligibilityCriteria(selectedDetailDrive.eligibilityCriteria)
+                const isStructured = selectedDetailDrive.eligibilityCriteria.trim().startsWith("{")
+                return (
+                  <div className="space-y-1.5">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                      <GraduationCap className="h-4 w-4 text-brown-800" /> Eligibility Cutoff Rules
+                    </h4>
+                    <div className="p-3 rounded-md bg-muted/20 border border-border/70 space-y-1">
+                      {isStructured && (parsed.minCgpa !== undefined || parsed.allowedBranches || parsed.maxBacklogs !== undefined) ? (
+                        <div>
+                          <div><span className="font-bold text-foreground">Min CGPA: </span>{parsed.minCgpa ?? "N/A"}</div>
+                          <div><span className="font-bold text-foreground">Allowed Branches: </span>{parsed.allowedBranches?.join(", ") || "All"}</div>
+                          <div><span className="font-bold text-foreground">Max Backlogs: </span>{parsed.maxBacklogs ?? 0}</div>
+                        </div>
+                      ) : (
+                        <div>{selectedDetailDrive.eligibilityCriteria}</div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )
+              })()}
 
               {/* Attachment File Link */}
               {selectedDetailDrive.attachmentUrl && (
@@ -599,12 +607,12 @@ export default function PlacementsPage() {
               )}
             </div>
 
-            <DialogFooter className="p-4 border-t border-border/60 flex items-center justify-between">
-              <Button variant="outline" size="sm" onClick={() => setSelectedDetailDrive(null)}>
+            <DialogFooter className="p-4 border-t border-border/60 flex-row items-center justify-between gap-2">
+              <Button variant="outline" size="sm" className="h-10 sm:h-9 flex-1 sm:flex-none" onClick={() => setSelectedDetailDrive(null)}>
                 Close
               </Button>
               {selectedDetailDrive.applications && selectedDetailDrive.applications.length > 0 ? (
-                <Button size="sm" variant="outline" disabled className="bg-emerald-50 text-emerald-800 border-emerald-200">
+                <Button size="sm" variant="outline" disabled className="h-10 sm:h-9 flex-1 sm:flex-none bg-emerald-50 text-emerald-800 border-emerald-200">
                   Applied ✅
                 </Button>
               ) : (
@@ -615,7 +623,7 @@ export default function PlacementsPage() {
                     setSelectedDetailDrive(null)
                   }}
                   disabled={applyingId === selectedDetailDrive.id || !evaluateEligibility(selectedDetailDrive).isEligible}
-                  className="bg-brown-800 hover:bg-brown-900 text-cream"
+                  className="h-10 sm:h-9 flex-1 sm:flex-none bg-brown-800 hover:bg-brown-900 text-cream"
                 >
                   Apply Now
                 </Button>

@@ -58,19 +58,20 @@ export default function TrustStrip() {
           >
             <div className="grid h-10 w-10 md:h-11 md:w-11 shrink-0 place-items-center rounded-[10px] bg-amber-500/20 text-[15px] md:text-lg">📍</div>
             <div className="flex-1">
-              <div className="mb-0.5 text-[8.5px] md:text-[9px] font-bold uppercase tracking-[0.12em] text-amber-400/70">{campusCard.role}</div>
+              <div className="mb-0.5 text-[8.5px] md:text-[9px] font-bold uppercase tracking-[0.12em] text-amber-400/85">{campusCard.role}</div>
               <div className="font-display text-[14px] md:text-[19px] font-bold leading-[1.1] tracking-[-0.02em] text-white">{campusCard.name}</div>
-              <div className="mt-1 text-[10px] md:text-[11px] leading-[1.7] text-white/48">
+              <div className="mt-1 text-[10px] md:text-[11px] leading-[1.7] text-white/70">
                 {campusCard.description}
-                <br />
-                <a
-                  href={campusCard.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-amber-400/75 transition-colors hover:text-amber-300"
-                >
-                  www.glbitm.org →
-                </a>
+                <div>
+                  <a
+                    href={campusCard.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center text-amber-400 transition-colors hover:text-amber-300"
+                  >
+                    www.glbitm.org →
+                  </a>
+                </div>
               </div>
             </div>
           </article>

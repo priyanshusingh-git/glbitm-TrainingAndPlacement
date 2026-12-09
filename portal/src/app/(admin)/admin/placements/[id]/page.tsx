@@ -573,21 +573,21 @@ export default function AdminDrivePipelinePage() {
 
       {/* ── MAIN WEBPAGE TABS ── */}
       <Tabs defaultValue="candidates" className="w-full space-y-6">
-        <TabsList className="w-full sm:w-auto h-auto justify-start border border-border/70 bg-card p-1 rounded-md flex gap-1 shadow-xs">
+        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto h-auto border border-border/70 bg-card p-1 rounded-md gap-1 shadow-xs">
           <TabsTrigger
             value="candidates"
-            className="h-auto rounded-sm px-4 py-2 text-xs font-bold data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center gap-2 cursor-pointer"
+            className="h-auto min-h-10 rounded-sm px-2.5 sm:px-4 py-2 text-xs font-bold data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
           >
-            <Users className="h-4 w-4" />
-            <span>Candidates &amp; Applications ({filteredApplications.length})</span>
+            <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span className="truncate">Candidates ({filteredApplications.length})</span>
           </TabsTrigger>
 
           <TabsTrigger
             value="jd"
-            className="h-auto rounded-sm px-4 py-2 text-xs font-bold data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center gap-2 cursor-pointer"
+            className="h-auto min-h-10 rounded-sm px-2.5 sm:px-4 py-2 text-xs font-bold data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
           >
-            <FileText className="h-4 w-4" />
-            <span>Job Description &amp; Specifications</span>
+            <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span className="truncate">Job Description</span>
           </TabsTrigger>
         </TabsList>
 
@@ -597,7 +597,7 @@ export default function AdminDrivePipelinePage() {
         <TabsContent value="candidates" className="m-0 space-y-4 focus-visible:outline-none">
           {/* SEARCH, STAGE & FACETED FILTERS */}
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-card rounded-lg border border-border/70 shadow-xs">
-            <div className="relative flex-1 min-w-[260px] max-w-md">
+            <div className="relative w-full sm:flex-1 sm:min-w-[260px] sm:max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search candidate name, email, roll no, or admission ID..."

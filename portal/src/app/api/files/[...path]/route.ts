@@ -15,6 +15,10 @@ export async function GET(
         return new NextResponse('No path provided', { status: 400 });
     }
 
+    if (pathSegments.some((seg) => !seg || seg === '.' || seg === '..' || seg.includes('\\'))) {
+        return new NextResponse('Invalid path', { status: 400 });
+    }
+
     const path = pathSegments.join('/');
     console.log(`[R2 Proxy] Fetching: ${path}`);
     
@@ -54,7 +58,8 @@ export async function GET(
         return new NextResponse(stream, {
             headers: {
                 'Content-Type': response.ContentType || 'application/octet-stream',
-                'Cache-Control': 'public, max-age=31536000, immutable',
+                'Cache-Control': isPublic ? 'public, max-age=31536000, immutable' : 'private, no-store',
+                'X-Content-Type-Options': 'nosniff',
                 'Content-Length': response.ContentLength?.toString() || '',
             },
         });

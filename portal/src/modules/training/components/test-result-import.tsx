@@ -74,7 +74,7 @@ export function TestResultImport({ testId, testTitle, isOpen, onClose, onSuccess
     
     setLoading(true)
     try {
-      const response = await api.post(`/api/tests/${testId}/results/import`, { results: data })
+      const response = await api.post(`/tests/${testId}/results/import`, { results: data })
       toast({ 
         title: "Import Complete", 
         description: `Successfully imported ${response.processed} results. ${response.skipped > 0 ? `Skipped ${response.skipped} unknown students.` : ""}` 

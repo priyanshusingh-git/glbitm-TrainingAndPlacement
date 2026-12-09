@@ -100,7 +100,12 @@ export function StudentPortfolioView({ studentId }: StudentPortfolioViewProps) {
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {data.codingProfiles.map((p: any) => {
-                const stats = JSON.parse(p.statsJSON || '{}');
+                let stats: Record<string, any> = {};
+                try {
+                  stats = typeof p.statsJSON === 'string' ? JSON.parse(p.statsJSON || '{}') : (p.statsJSON || {});
+                } catch {
+                  stats = {};
+                }
                 return (
                   <Card key={p.id}>
                     <CardHeader className="pb-2">

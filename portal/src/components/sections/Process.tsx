@@ -32,37 +32,47 @@ export default function Process() {
           {processSteps.map((step) => {
             const isExpanded = expandedId === step.n;
             return (
-              <div
+              <article
                 key={step.n}
-                onClick={() => {
-                  if (typeof window !== "undefined" && window.innerWidth >= 768) return;
-                  setExpandedId(isExpanded ? null : step.n);
-                }}
-                role="button"
-                tabIndex={0}
-                className="group relative overflow-hidden rounded-md border border-border bg-white px-4 py-4 md:px-5 md:py-6 shadow-[0_2px_12px_rgba(81,41,18,0.07)] transition hover:-translate-y-1 hover:shadow-[0_6px_32px_rgba(81,41,18,0.11)] cursor-pointer md:cursor-default"
+                className="group relative overflow-hidden rounded-md border border-border bg-white px-4 py-4 md:px-5 md:py-6 shadow-[0_2px_12px_rgba(81,41,18,0.07)] transition hover:-translate-y-1 hover:shadow-[0_6px_32px_rgba(81,41,18,0.11)]"
               >
                 <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-brown-800 to-amber-500" />
-                
-                <div className="flex items-start justify-between">
-                  <div className="mb-3 grid h-8 w-8 md:mb-4 md:h-9 md:w-9 place-items-center rounded-lg bg-gradient-to-br from-brown-800 to-brown-700 font-display text-[15px] md:text-[17px] font-bold text-white shrink-0">
+
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  onClick={() => setExpandedId(isExpanded ? null : step.n)}
+                  className="flex min-h-11 w-full flex-col text-left cursor-pointer md:hidden"
+                >
+                  <div className="flex w-full items-start justify-between">
+                    <div className="mb-3 grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-brown-800 to-brown-700 font-display text-[15px] font-bold text-white shrink-0">
+                      {step.n}
+                    </div>
+                    <div aria-hidden="true" className={cn("text-amber-600 text-[11px] transition-transform", isExpanded && "rotate-90")}>
+                      ▸
+                    </div>
+                  </div>
+                  <h3 className="font-display text-[16px] font-bold leading-[1.12] tracking-[-0.02em] text-brown-900">
+                    {step.t}
+                  </h3>
+                </button>
+
+                <div className="hidden md:block">
+                  <div className="mb-4 grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-brown-800 to-brown-700 font-display text-[17px] font-bold text-white shrink-0">
                     {step.n}
                   </div>
-                  <div className={cn("text-amber-600 text-[11px] transition-transform md:hidden", isExpanded && "rotate-90")}>
-                    ▸
-                  </div>
+                  <h3 className="font-display text-[20px] font-bold leading-[1.12] tracking-[-0.02em] text-brown-900">
+                    {step.t}
+                  </h3>
                 </div>
 
-                <h3 className="font-display text-[16px] md:text-[20px] font-bold leading-[1.12] tracking-[-0.02em] text-brown-900">
-                  {step.t}
-                </h3>
                 <p className={cn(
                   "mt-2 text-[11.5px] md:text-[12.5px] leading-[1.72] text-muted-foreground",
                   isExpanded ? "block" : "hidden md:block"
                 )}>
                   {step.d}
                 </p>
-              </div>
+              </article>
             )
           })}
         </AnimatedSection>

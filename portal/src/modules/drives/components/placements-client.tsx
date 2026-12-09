@@ -75,6 +75,18 @@ import { DriveOperationsDrawer } from "@/modules/applications/components/drive-o
 
 const BRANCH_OPTIONS = ["CSE", "IT", "ECE", "AI/DS", "ME", "CE", "EEE"]
 
+function formatEligibilityCriteria(raw: string): string {
+  if (!raw.trim().startsWith("{")) return raw
+  try {
+    const parsed = JSON.parse(raw)
+    const cgpa = parsed.minCgpa || "N/A"
+    const branches = Array.isArray(parsed.allowedBranches) ? parsed.allowedBranches.join(", ") : ""
+    return branches ? `CGPA ≥ ${cgpa} • ${branches}` : `CGPA ≥ ${cgpa}`
+  } catch {
+    return raw
+  }
+}
+
 export default function AdminPlacementsPage() {
   const [drives, setDrives] = useState<any[]>([])
   const [companies, setCompanies] = useState<any[]>([])
@@ -126,11 +138,11 @@ export default function AdminPlacementsPage() {
       setFetchError(false)
       const [drivesData, companiesData, statsData] = await Promise.all([
         api.get("/placements"),
-        api.get("/companies"),
-        api.get("/placements/stats"),
+        api.get("/companies").catch(() => []),
+        api.get("/placements/stats").catch(() => null),
       ])
-      setDrives(drivesData)
-      setCompanies(companiesData)
+      setDrives(Array.isArray(drivesData) ? drivesData : [])
+      setCompanies(Array.isArray(companiesData) ? companiesData : [])
       setStats(statsData)
     } catch (error) {
       console.error("Failed to fetch data:", error)
@@ -429,13 +441,13 @@ export default function AdminPlacementsPage() {
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
           </CardHeader>
           <CardContent className="px-4 pb-4">
-            <div className="text-2xl font-bold font-display text-foreground">{stats?.placedCount ?? 0}</div>
+            <div className="text-2xl font-bold font-display text-foreground">{stats?.placedCount ?? stats?.totalOffers ?? 0}</div>
             <p className="text-[10px] text-muted-foreground mt-0.5">Offers issued to date</p>
           </CardContent>
         </Card>
 
         {/* Total Applications */}
-        <Card className="border-border/70 bg-card">
+        <Card className="col-span-2 md:col-span-1 border-border/70 bg-card">
           <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4 space-y-0">
             <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Applications</CardTitle>
             <Users className="h-4 w-4 text-brown-800" />
@@ -470,10 +482,10 @@ export default function AdminPlacementsPage() {
                   <Plus className="h-4 w-4" /> Schedule Campus Drive
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[580px] max-h-[90vh] overflow-y-auto p-0 gap-0 border-border/80 shadow-2xl">
-                <DialogHeader className="p-6 pb-4 border-b border-border/60 bg-muted/20">
+              <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-[580px] max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-2xl">
+                <DialogHeader className="p-4 sm:p-6 pb-4 border-b border-border/60 bg-muted/20 text-left">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-md bg-brown-800/10 text-brown-900 border border-brown-800/20">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-brown-800/10 text-brown-900 border border-brown-800/20">
                       <Building2 className="h-6 w-6" />
                     </div>
                     <div>
@@ -487,7 +499,7 @@ export default function AdminPlacementsPage() {
                   </div>
                 </DialogHeader>
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-5 text-xs">
+                <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 text-xs">
                   {/* Company & Role */}
                   <div className="space-y-3.5">
                     <div className="space-y-1.5">
@@ -773,26 +785,26 @@ export default function AdminPlacementsPage() {
       {/* ════════════════════════════════════════════════════════════════════════ */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-card rounded-md border border-border/70 shadow-xs">
         {/* Search */}
-        <div className="relative flex-1 min-w-[240px] max-w-md">
+        <div className="relative w-full sm:flex-1 sm:min-w-[240px] sm:max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search company, role, or location..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-9 text-xs bg-muted/20 border-border/70"
+            className="pl-9 h-10 sm:h-9 text-xs bg-muted/20 border-border/70"
           />
         </div>
 
         {/* Filter Pills & View Toggles */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex w-full sm:w-auto items-center gap-2 flex-wrap">
           {/* Status Pills */}
-          <div className="flex items-center rounded-md border border-border/70 bg-muted/30 p-0.5">
+          <div className="grid w-full grid-cols-4 sm:inline-flex sm:w-auto items-center rounded-md border border-border/70 bg-muted/30 p-0.5">
             {["all", "scheduled", "ongoing", "completed"].map((st) => (
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
                 className={cn(
-                  "px-3 py-1 rounded-sm text-xs font-bold uppercase tracking-wider transition-all cursor-pointer",
+                  "px-1.5 sm:px-3 py-1.5 sm:py-1 rounded-sm text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer truncate",
                   statusFilter === st
                     ? "bg-background text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -805,7 +817,7 @@ export default function AdminPlacementsPage() {
 
           {/* Package Tier Dropdown */}
           <Select value={tierFilter} onValueChange={setTierFilter}>
-            <SelectTrigger className="h-8.5 text-xs w-[140px] border-border/70 bg-card">
+            <SelectTrigger className="h-9 flex-1 sm:flex-none sm:w-[140px] text-xs border-border/70 bg-card">
               <SelectValue placeholder="Package Tier" />
             </SelectTrigger>
             <SelectContent>
@@ -848,6 +860,19 @@ export default function AdminPlacementsPage() {
       {/* ════════════════════════════════════════════════════════════════════════ */}
       {loading ? (
         <LoadingGrid items={6} />
+      ) : fetchError ? (
+        <Card className="border-destructive/30 bg-destructive/5">
+          <CardContent className="flex flex-col items-center justify-center p-8 sm:p-12 text-center">
+            <AlertTriangle className="h-8 w-8 text-destructive mb-3" />
+            <h4 className="text-base font-bold text-foreground">Failed to Load Placement Drives</h4>
+            <p className="text-xs text-muted-foreground max-w-sm mt-1">
+              There was a problem loading the drives list. Please try again.
+            </p>
+            <Button variant="outline" size="sm" onClick={fetchData} className="mt-4 gap-1.5 text-xs font-semibold">
+              <RotateCcw className="h-3.5 w-3.5" /> Retry
+            </Button>
+          </CardContent>
+        </Card>
       ) : filteredDrives.length === 0 ? (
         <Card className="border-border/60">
           <CardContent className="flex flex-col items-center justify-center p-12 text-center">
@@ -947,25 +972,18 @@ export default function AdminPlacementsPage() {
                     {drive.eligibilityCriteria && (
                       <div className="text-[11px] text-muted-foreground border-t border-border/40 pt-2.5 line-clamp-2">
                         <span className="font-bold text-foreground">Criteria: </span>
-                        {drive.eligibilityCriteria.startsWith("{") ? (
-                          <span>
-                            CGPA ≥ {JSON.parse(drive.eligibilityCriteria).minCgpa || "N/A"} •{" "}
-                            {(JSON.parse(drive.eligibilityCriteria).allowedBranches || []).join(", ")}
-                          </span>
-                        ) : (
-                          drive.eligibilityCriteria
-                        )}
+                        <span>{formatEligibilityCriteria(drive.eligibilityCriteria)}</span>
                       </div>
                     )}
                   </CardContent>
                 </div>
 
                 {/* Card Actions */}
-                <div className="p-4 pt-0 border-t border-border/40 mt-3 pt-3 flex items-center justify-between gap-2">
+                <div className="p-4 pt-3 border-t border-border/40 mt-3 flex items-center justify-between gap-2">
                   <Link href={`/admin/placements/${drive.id}`} className="flex-1">
                     <Button
                       size="sm"
-                      className="w-full h-8.5 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer gap-1.5"
+                      className="w-full h-10 sm:h-9 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer gap-1.5"
                     >
                       <Layers className="h-3.5 w-3.5" /> Manage Pipeline ({applicantCount})
                     </Button>
@@ -973,7 +991,7 @@ export default function AdminPlacementsPage() {
 
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button size="sm" variant="ghost" className="h-8.5 w-8.5 p-0 cursor-pointer">
+                      <Button size="sm" variant="ghost" className="h-10 w-10 sm:h-9 sm:w-9 p-0 cursor-pointer">
                         <MoreHorizontal className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>

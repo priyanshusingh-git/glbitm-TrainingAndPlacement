@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate } from '@/lib/auth-middleware';
+import { authenticate, authorize } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -40,7 +40,7 @@ export async function DELETE(
  req: NextRequest,
  { params }: { params: Promise<{ id: string }> }
 ) {
- const authResult = await authenticate(req);
+ const authResult = await authorize(req, ['ADMIN', 'TRAINER']);
  if (authResult instanceof NextResponse) return authResult;
 
  const { id } = await params;

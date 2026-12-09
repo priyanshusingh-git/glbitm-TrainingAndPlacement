@@ -50,8 +50,8 @@ export default function NumbersBar() {
                   {stat.value}
                   {stat.suffix && <span className="ml-0.5 text-[0.46em] font-bold text-amber-400">{stat.suffix}</span>}
                 </div>
-                <div className="mt-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/48">{stat.label}</div>
-                <div className="mt-1 text-[10px] italic text-white/22 lg:block">{stat.note}</div>
+                <div className="mt-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-white/70">{stat.label}</div>
+                <div className="mt-1 text-[10px] italic text-white/60 lg:block">{stat.note}</div>
               </div>
             ))}
           </AnimatedSection>
@@ -103,7 +103,7 @@ export default function NumbersBar() {
                   {["Batch", "Highest Package", "Average Package", "Median Package", "Students Placed", "Recruiters", "Status"].map((heading) => (
                     <th
                       key={heading}
-                      className="px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-white/35 lg:px-4"
+                      className="px-2 py-3 text-left text-[9.5px] font-semibold uppercase tracking-[0.1em] text-white/65 lg:px-4 lg:text-[10px] lg:tracking-[0.14em]"
                     >
                       {heading}
                     </th>
@@ -113,20 +113,20 @@ export default function NumbersBar() {
               <tbody>
                 {placementTable.map((row) => (
                   <tr key={row.batch} className="border-b border-white/4 last:border-b-0 hover:bg-white/[0.025]">
-                    <td className="px-3 py-3 text-[12.5px] text-white/66 lg:px-4">
-                      <span className="font-display text-xl font-bold text-white">{row.batch}</span>
+                    <td className="whitespace-nowrap px-2 py-3 text-[11.5px] text-white/80 lg:px-4 lg:text-[12.5px]">
+                      <span className="font-display text-base font-bold text-white lg:text-xl">{row.batch}</span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-white/66 lg:px-4">
-                      <span className="font-display text-xl font-bold text-amber-400">{row.highest}</span>
+                    <td className="whitespace-nowrap px-2 py-3 text-[11.5px] text-white/80 lg:px-4 lg:text-[12.5px]">
+                      <span className="font-display text-base font-bold text-amber-400 lg:text-xl">{row.highest}</span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-white/66 lg:px-4">
-                      <span className="font-display text-xl font-bold text-white">{row.average}</span>
+                    <td className="whitespace-nowrap px-2 py-3 text-[11.5px] text-white/80 lg:px-4 lg:text-[12.5px]">
+                      <span className="font-display text-base font-bold text-white lg:text-xl">{row.average}</span>
                     </td>
-                    <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-white/66 tabular-nums lg:px-4">{row.median}</td>
-                    <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-white/66 lg:px-4">{row.placed}</td>
-                    <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-white/66 lg:px-4">{row.recruiters}</td>
-                    <td className="px-3 py-3 text-[12.5px] text-white/66 lg:px-4">
-                      <span className="inline-flex whitespace-nowrap rounded-full border border-amber-500/15 bg-amber-500/13 px-3 py-1 text-[9.5px] font-bold uppercase tracking-[0.05em] text-amber-300">
+                    <td className="whitespace-nowrap px-2 py-3 text-[11.5px] text-white/75 tabular-nums lg:px-4 lg:text-[12.5px]">{row.median}</td>
+                    <td className="whitespace-nowrap px-2 py-3 text-[11.5px] text-white/75 lg:px-4 lg:text-[12.5px]">{row.placed}</td>
+                    <td className="whitespace-nowrap px-2 py-3 text-[11.5px] text-white/75 lg:px-4 lg:text-[12.5px]">{row.recruiters}</td>
+                    <td className="px-2 py-3 text-[11.5px] text-white/75 lg:px-4 lg:text-[12.5px]">
+                      <span className="inline-flex whitespace-nowrap rounded-full border border-amber-500/15 bg-amber-500/13 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.04em] text-amber-300 lg:px-3 lg:py-1 lg:text-[9.5px] lg:tracking-[0.05em]">
                         {row.status}
                       </span>
                     </td>
@@ -136,13 +136,13 @@ export default function NumbersBar() {
             </table>
           </div>
 
-          <p className="mt-2 text-[10.5px] text-white/35">
+          <p className="mt-2 text-[10.5px] text-white/60">
             *2025 season ongoing. Source: published institute placement record.{" "}
             <a
               href="https://www.glbitm.org/placements"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center text-amber-400/75 transition-colors hover:text-amber-300"
+              className="inline-flex min-h-11 items-center text-amber-400 transition-colors hover:text-amber-300"
             >
               Full data at glbitm.org →
             </a>
@@ -158,7 +158,7 @@ export default function NumbersBar() {
               <div className="space-y-3">
                 {packageDistribution.map((item) => (
                   <div key={item.label} className="flex items-center gap-3">
-                    <span className="w-20 shrink-0 text-[11.5px] text-white/50">{item.label}</span>
+                    <span className="w-20 shrink-0 text-[11.5px] text-white/75">{item.label}</span>
                     <progress
                       aria-label={`${item.label} ${item.value}%`}
                       className={cn("numbers-progress h-1.5 flex-1 overflow-hidden rounded-full", item.accent && "numbers-progress-accent")}
@@ -180,7 +180,7 @@ export default function NumbersBar() {
                     {stat.value}
                     <span className="ml-0.5 text-[0.46em]">{stat.suffix}</span>
                   </div>
-                  <div className="mt-1.5 text-[9px] sm:text-[10px] uppercase tracking-[0.08em] text-white/38">{stat.label}</div>
+                  <div className="mt-1.5 text-[9px] sm:text-[10px] uppercase tracking-[0.08em] text-white/60">{stat.label}</div>
                 </div>
               ))}
             </div>

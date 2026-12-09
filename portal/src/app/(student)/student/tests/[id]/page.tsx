@@ -136,29 +136,53 @@ export default function TestPage() {
  return (
  <div className="min-h-screen bg-muted/30 flex flex-col">
  {/* Header */}
- <header className="bg-background border-b h-16 sticky top-0 z-50 px-6 flex items-center justify-between shadow-sm">
- <div className="flex items-center gap-4">
- <div className="bg-brown-800/10 p-2 rounded-lg">
- <CheckCircle2 className="h-5 w-5 text-brown-800" />
+ <header className="bg-background border-b h-16 sticky top-0 z-50 px-3 sm:px-6 flex items-center justify-between gap-2 shadow-sm">
+ <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
+ <div className="bg-brown-800/10 p-2 rounded-lg shrink-0">
+ <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5 text-brown-800" />
  </div>
- <div>
- <Heading variant="eyebrow" as="h1">{test.title}</Heading>
- <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest">{test.type}</p>
+ <div className="min-w-0">
+ <Heading variant="eyebrow" as="h1" className="truncate">{test.title}</Heading>
+ <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest truncate">{test.type}</p>
  </div>
  </div>
 
- <div className="flex items-center gap-6">
- <div className="flex items-center gap-2 bg-muted px-4 py-1.5 rounded-full border">
- <Clock className={`h-4 w-4 ${timeLeft < 300 ? 'text-destructive animate-pulse' : 'text-brown-800'}`} />
- <span className={`font-mono font-bold text-sm ${timeLeft < 300 ? 'text-destructive' : 'text-foreground'}`}>
+ <div className="flex shrink-0 items-center gap-2 sm:gap-6">
+ <div className="flex items-center gap-1.5 sm:gap-2 bg-muted px-2.5 sm:px-4 py-1.5 rounded-full border">
+ <Clock className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${timeLeft < 300 ? 'text-destructive animate-pulse' : 'text-brown-800'}`} />
+ <span className={`font-mono font-bold text-xs sm:text-sm ${timeLeft < 300 ? 'text-destructive' : 'text-foreground'}`}>
  {formatTime(timeLeft)}
  </span>
  </div>
- <Button variant="default" size="sm" onClick={() => setIsConfirmOpen(true)} className="font-bold px-6 shadow-lg shadow-primary/20">
- Finish Test
+ <Button variant="default" size="sm" onClick={() => setIsConfirmOpen(true)} className="font-bold px-3 sm:px-6 shadow-lg shadow-primary/20">
+ Finish<span className="hidden sm:inline">&nbsp;Test</span>
  </Button>
  </div>
  </header>
+
+ {/* Mobile Question Strip (< 768px) */}
+ <div className="md:hidden border-b bg-background px-3 py-2.5 space-y-2">
+ <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
+ <span className="uppercase tracking-wider">Progress</span>
+ <span className="text-brown-800">{answeredCount}/{questions.length} answered</span>
+ </div>
+ <Progress value={(answeredCount / questions.length) * 100} className="h-1.5" />
+ <div className="flex items-center gap-1.5 overflow-x-auto pb-1 hide-scrollbar">
+ {questions.map((q, idx) => (
+ <button
+ key={q.id}
+ onClick={() => setCurrentQuestionIdx(idx)}
+ className={`h-9 w-9 shrink-0 rounded-lg flex items-center justify-center text-xs font-bold transition-all border-2 
+ ${currentQuestionIdx === idx ? 'border-brown-800 bg-brown-800 text-brown-800-foreground shadow-sm' :
+ answers[q.id] ? 'border-amber-500 bg-amber-50 text-amber-600' :
+ 'border-muted bg-background text-muted-foreground'}
+ `}
+ >
+ {idx + 1}
+ </button>
+ ))}
+ </div>
+ </div>
 
  <main className="flex-1 flex overflow-hidden">
  {/* Side Navigation */}
@@ -196,7 +220,7 @@ export default function TestPage() {
  </aside>
 
  {/* Question Area */}
- <section className="flex-1 overflow-y-auto p-8 lg:p-12 flex justify-center">
+ <section className="flex-1 overflow-y-auto p-4 sm:p-8 lg:p-12 flex justify-center">
  <div className="max-w-3xl w-full space-y-8 animate-in slide-in-from-bottom-4 duration-500">
  <div className="space-y-2">
  <Badge variant="outline" className="text-[10px] uppercase font-bold text-brown-800 border-brown-800/20">
@@ -258,29 +282,32 @@ export default function TestPage() {
  )}
  </div>
 
- <div className="pt-8 flex items-center justify-between border-t border-dashed">
+ <div className="pt-6 sm:pt-8 flex items-center justify-between gap-3 border-t border-dashed">
  <Button
  variant="outline"
  disabled={currentQuestionIdx === 0}
  onClick={() => setCurrentQuestionIdx(prev => prev - 1)}
- className="h-11 px-6 rounded-md hover:bg-background"
+ className="h-11 flex-1 sm:flex-none px-4 sm:px-6 rounded-md hover:bg-background"
  >
- <ChevronLeft className="mr-2 h-4 w-4" /> Previous Question
+ <ChevronLeft className="mr-1.5 sm:mr-2 h-4 w-4 shrink-0" />
+ <span>Previous<span className="hidden sm:inline"> Question</span></span>
  </Button>
 
  {currentQuestionIdx < questions.length - 1 ? (
  <Button
  onClick={() => setCurrentQuestionIdx(prev => prev + 1)}
- className="h-11 px-6 rounded-md shadow-md"
+ className="h-11 flex-1 sm:flex-none px-4 sm:px-6 rounded-md shadow-md"
  >
- Next Question <ChevronRight className="ml-2 h-4 w-4" />
+ <span>Next<span className="hidden sm:inline"> Question</span></span>
+ <ChevronRight className="ml-1.5 sm:ml-2 h-4 w-4 shrink-0" />
  </Button>
  ) : (
  <Button
  onClick={() => setIsConfirmOpen(true)}
- className="h-11 px-8 rounded-md bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-200"
+ className="h-11 flex-1 sm:flex-none px-4 sm:px-8 rounded-md bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-200"
  >
- Submit Final Answers <Save className="ml-2 h-4 w-4" />
+ <span>Submit<span className="hidden sm:inline"> Final Answers</span></span>
+ <Save className="ml-1.5 sm:ml-2 h-4 w-4 shrink-0" />
  </Button>
  )}
  </div>

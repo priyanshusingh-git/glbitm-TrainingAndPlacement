@@ -34,22 +34,27 @@ export default function Guidance() {
             return (
               <article
                 key={feature.title}
-                onClick={() => {
-                  if (typeof window !== "undefined" && window.innerWidth >= 768) return;
-                  setExpandedId(isExpanded ? null : feature.title);
-                }}
-                role="button"
-                tabIndex={0}
-                className="group relative rounded-md border border-border bg-white px-4 py-4 md:px-5 md:py-6 shadow-[0_2px_12px_rgba(81,41,18,0.07)] transition hover:-translate-y-1 hover:border-brown-400/35 hover:shadow-[0_6px_32px_rgba(81,41,18,0.11)] cursor-pointer md:cursor-default"
+                className="group relative rounded-md border border-border bg-white px-4 py-4 md:px-5 md:py-6 shadow-[0_2px_12px_rgba(81,41,18,0.07)] transition hover:-translate-y-1 hover:border-brown-400/35 hover:shadow-[0_6px_32px_rgba(81,41,18,0.11)]"
               >
-                <div className="flex items-start justify-between">
-                  <div className="mb-2 md:mb-3 text-[20px] md:text-2xl shrink-0">{feature.icon}</div>
-                  <div className={cn("text-amber-600 text-[11px] transition-transform md:hidden", isExpanded && "rotate-90")}>
-                    ▸
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  onClick={() => setExpandedId(isExpanded ? null : feature.title)}
+                  className="flex min-h-11 w-full flex-col text-left cursor-pointer md:hidden"
+                >
+                  <div className="flex w-full items-start justify-between">
+                    <div className="mb-2 text-[20px] shrink-0" aria-hidden="true">{feature.icon}</div>
+                    <div aria-hidden="true" className={cn("text-amber-600 text-[11px] transition-transform", isExpanded && "rotate-90")}>
+                      ▸
+                    </div>
                   </div>
+                  <h3 className="font-display text-[16px] font-bold tracking-[-0.02em] text-brown-900">{feature.title}</h3>
+                </button>
+
+                <div className="hidden md:block">
+                  <div className="mb-3 text-2xl shrink-0" aria-hidden="true">{feature.icon}</div>
+                  <h3 className="font-display text-[22px] font-bold tracking-[-0.02em] text-brown-900">{feature.title}</h3>
                 </div>
-                
-                <h3 className="font-display text-[16px] md:text-[22px] font-bold tracking-[-0.02em] text-brown-900">{feature.title}</h3>
                 
                 <p className={cn(
                   "mt-2 text-[11.5px] md:text-[12.5px] leading-[1.72] text-muted-foreground transition-all duration-300",

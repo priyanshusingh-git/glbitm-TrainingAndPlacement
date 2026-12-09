@@ -329,7 +329,7 @@ function LoginContent() {
 
             {/* ── Heading ── */}
             <div className="mb-6 animate-fade-up stagger-1 lg:mb-8 lg:mt-0">
-            <Heading variant="display-section" as="h1" className="mb-2">
+            <Heading variant="page-title" as="h1" className="mb-2 text-4xl sm:text-[2.625rem] font-extrabold leading-[1.06] text-brown-900">
               Welcome <span className="text-amber-700 italic">back</span>
             </Heading>
             <p className="text-[15px] font-medium text-muted-foreground/80 leading-relaxed">
@@ -458,7 +458,7 @@ function LoginContent() {
                     checked={rememberMe}
                     disabled={loading}
                     onChange={(event) => setRememberMe(event.target.checked)}
-                    className="peer appearance-none h-4.5 w-4.5 cursor-pointer rounded border border-brown-200 bg-white shadow-sm transition-all checked:bg-brown-800 checked:border-brown-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="peer relative appearance-none h-4.5 w-4.5 cursor-pointer rounded border border-brown-200 bg-white shadow-sm transition-all before:absolute before:-inset-3 before:content-[''] checked:bg-brown-800 checked:border-brown-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                   />
                   <ShieldCheck className="absolute h-3 w-3 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none" />
                 </div>
@@ -467,7 +467,7 @@ function LoginContent() {
 
               <Link
                 href={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-                className="text-[13px] font-bold text-brown-800 transition-all hover:text-amber-700 hover:tracking-tight"
+                className="inline-flex min-h-11 items-center px-1 text-[13px] font-bold text-brown-800 transition-all hover:text-amber-700 hover:tracking-tight"
                 tabIndex={0}
               >
                 Reset Access
@@ -505,7 +505,7 @@ function LoginContent() {
                   ? "bg-emerald-600 text-white"
                   : isFormFilled
                     ? "bg-brown-800 text-brown-50 hover:bg-brown-900 shadow-lg shadow-amber-900/15 hover:shadow-amber-500/20 hover:-translate-y-0.5"
-                    : "bg-brown-100/50 text-brown-400 border border-brown-200/60 cursor-not-allowed shadow-none"
+                    : "bg-brown-100/85 text-brown-700/80 border border-brown-300/70 cursor-not-allowed shadow-none"
               )}
               disabled={loading || !!success || (captchaRequired && !!hcaptchaSiteKey && !captchaToken) || !hasInputs}
               aria-describedby={submitBlockReason ? "login-submit-help" : undefined}
@@ -539,9 +539,9 @@ function LoginContent() {
             )}
           </form>
 
-          <div className="mt-8 text-center text-[13px] font-medium text-muted-foreground/60 animate-fade-up stagger-6">
+          <div className="mt-6 text-center text-[13px] font-medium text-muted-foreground animate-fade-up stagger-6">
             Authorized access only.{" "}
-            <a href="mailto:tnp@glbitm.org" className="text-brown-800 transition-colors hover:text-amber-700 border-b border-brown-200 hover:border-amber-700 pb-0.5">
+            <a href="mailto:tnp@glbitm.org" className="inline-flex min-h-11 items-center text-brown-800 underline decoration-brown-300 underline-offset-4 transition-colors hover:text-amber-700 hover:decoration-amber-700">
               T&amp;P Support Desk
             </a>
           </div>

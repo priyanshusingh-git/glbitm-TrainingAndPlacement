@@ -319,11 +319,11 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
 
  <Tabs defaultValue="overview" className="space-y-6">
  <div className="flex items-center justify-between border-b border-border pb-1">
- <TabsList className="mb-2 h-11">
- <TabsTrigger value="overview" className="px-6 text-sm font-semibold">Overview</TabsTrigger>
- <TabsTrigger value="students" className="px-6 text-sm font-semibold">Students ({group._count.students})</TabsTrigger>
- <TabsTrigger value="sessions" className="px-6 text-sm font-semibold">Sessions ({sessions.length})</TabsTrigger>
- <TabsTrigger value="trainers" className="px-6 text-sm font-semibold">Trainers ({group.trainers.length})</TabsTrigger>
+ <TabsList className="mb-2 grid w-full grid-cols-2 h-auto p-1 sm:inline-flex sm:w-auto">
+ <TabsTrigger value="overview" className="px-3 py-2 sm:px-6 text-xs sm:text-sm font-semibold">Overview</TabsTrigger>
+ <TabsTrigger value="students" className="px-3 py-2 sm:px-6 text-xs sm:text-sm font-semibold">Students ({group._count.students})</TabsTrigger>
+ <TabsTrigger value="sessions" className="px-3 py-2 sm:px-6 text-xs sm:text-sm font-semibold">Sessions ({sessions.length})</TabsTrigger>
+ <TabsTrigger value="trainers" className="px-3 py-2 sm:px-6 text-xs sm:text-sm font-semibold">Trainers ({group.trainers.length})</TabsTrigger>
  </TabsList>
  </div>
 

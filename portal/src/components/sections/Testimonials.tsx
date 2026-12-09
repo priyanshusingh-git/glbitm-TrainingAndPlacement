@@ -48,7 +48,7 @@ export default function Testimonials() {
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="min-w-12 text-center text-sm font-semibold text-white/36">
+            <span className="min-w-12 text-center text-sm font-semibold text-white/65">
               {page + 1} / {totalPages}
             </span>
             <button
@@ -80,13 +80,13 @@ export default function Testimonials() {
                       <span className="ml-auto rounded-full border border-amber-500/15 bg-amber-500/9 px-2.5 py-1 text-[9px] font-bold text-amber-300">
                         {testimonial.company}
                       </span>
-                      <span className="rounded-full bg-white/6 px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.04em] text-white/34">
+                      <span className="rounded-full bg-white/8 px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.04em] text-white/65">
                         {testimonial.tag}
                       </span>
                     </div>
 
                     <div className="mb-2 font-display text-[32px] leading-[0.6] text-amber-500/20">"</div>
-                    <p className="flex-1 text-[12px] italic leading-[1.74] text-white/60">{testimonial.quote}</p>
+                    <p className="flex-1 text-[12px] italic leading-[1.74] text-white/75">{testimonial.quote}</p>
 
                     <div className="mt-4 flex items-center gap-2.5">
                       <div
@@ -99,7 +99,7 @@ export default function Testimonials() {
                       </div>
                       <div>
                         <div className="text-xs font-bold text-white">{testimonial.name}</div>
-                        <div className="text-[10px] text-white/34">{testimonial.meta}</div>
+                        <div className="text-[10px] text-white/65">{testimonial.meta}</div>
                       </div>
                     </div>
               </article>
@@ -114,7 +114,7 @@ export default function Testimonials() {
               type="button"
               aria-label={`Go to testimonial page ${index + 1}`}
               onClick={() => setPage(index)}
-              className="flex min-h-11 min-w-8 items-center justify-center px-1.5"
+              className="flex min-h-11 min-w-11 items-center justify-center px-1.5"
             >
               <span
                 className={cn(

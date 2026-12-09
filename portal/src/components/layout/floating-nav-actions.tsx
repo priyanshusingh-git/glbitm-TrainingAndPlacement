@@ -59,17 +59,20 @@ export function FloatingNavActions() {
       {!isHomePage && (
         <Link
           href="/"
-          aria-label="Go to first page"
+          aria-label="Go to home page"
           className="grid h-12 w-12 place-items-center rounded-full border border-amber-500/20 bg-brown-900/92 text-amber-400 shadow-[0_10px_28px_rgba(14,8,3,0.28)] backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-brown-800 hover:text-amber-300"
         >
           <House className="h-5 w-5" />
-          <span className="sr-only">Go to first page</span>
+          <span className="sr-only">Go to home page</span>
         </Link>
       )}
 
       <button
         type="button"
         aria-label="Go to top"
+        aria-hidden={!isTopVisible}
+        tabIndex={isTopVisible ? 0 : -1}
+        disabled={!isTopVisible}
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
         className={cn(
           "grid h-11 w-11 place-items-center rounded-full border border-amber-500/20 bg-gradient-to-br from-amber-500 to-amber-700 text-brown-900 shadow-[0_12px_32px_rgba(232,160,32,0.35)] transition duration-200 hover:-translate-y-0.5 hover:brightness-110 sm:h-12 sm:w-12",

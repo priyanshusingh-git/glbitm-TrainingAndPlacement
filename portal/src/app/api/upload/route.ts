@@ -4,13 +4,22 @@ import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { r2 } from "@/lib/r2";
 
 const ALLOWED_TYPES = [
-  'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml',
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp',
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ];
+const ALLOWED_UPLOAD_FOLDERS = new Set([
+  'uploads',
+  'profile-images',
+  'resumes',
+  'company-logos',
+  'certifications',
+  'projects',
+  'hackathons',
+]);
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 export async function POST(req: NextRequest) {
@@ -21,7 +30,12 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const file = formData.get('file') as File;
-    const type = formData.get('type') as string || 'uploads'; // profile-images, resumes, company-logos, etc.
+    const rawType = String(formData.get('type') || 'uploads').trim();
+    const type = ALLOWED_UPLOAD_FOLDERS.has(rawType) ? rawType : null;
+
+    if (!type) {
+      return NextResponse.json({ error: 'Invalid upload category.' }, { status: 400 });
+    }
 
     if (!file) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
@@ -44,7 +58,8 @@ export async function POST(req: NextRequest) {
     }
 
     // 4. Determine key structure
-    const fileExt = file.name.split('.').pop();
+    const rawExt = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const fileExt = rawExt || 'bin';
     const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
 
     let key = `${type}/${fileName}`;

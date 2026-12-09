@@ -426,7 +426,7 @@ function ForgotPasswordContent() {
                     "group relative w-full h-[54px] rounded-md overflow-hidden font-bold transition-all duration-400 active:scale-[0.98]",
                     isEmailValid
                       ? "bg-brown-800 text-brown-50 hover:bg-brown-900 shadow-lg shadow-amber-900/15 hover:shadow-amber-500/20 hover:-translate-y-0.5"
-                      : "bg-brown-100/50 text-brown-400 border border-brown-200/60 cursor-not-allowed shadow-none"
+                      : "bg-brown-100/85 text-brown-700/80 border border-brown-300/70 cursor-not-allowed shadow-none"
                   )}
                   disabled={loading || !isEmailValid}
                 >
@@ -443,7 +443,7 @@ function ForgotPasswordContent() {
 
               <Link 
                 href={email ? `/login?email=${encodeURIComponent(email)}` : "/login"} 
-                className="mt-6 inline-flex items-center gap-2 text-[13px] font-medium text-muted-foreground transition-colors hover:text-brown-800"
+                className="mt-4 inline-flex min-h-11 items-center gap-2 text-[13px] font-medium text-muted-foreground transition-colors hover:text-brown-800"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Back to Login
@@ -480,7 +480,7 @@ function ForgotPasswordContent() {
                     "group relative w-full h-[54px] rounded-md overflow-hidden font-bold transition-all duration-400 active:scale-[0.98]",
                     otpValue.length === 6
                       ? "bg-brown-800 text-brown-50 hover:bg-brown-900 shadow-lg shadow-amber-900/15 hover:shadow-amber-500/20 hover:-translate-y-0.5"
-                      : "bg-brown-100/50 text-brown-400 border border-brown-200/60 cursor-not-allowed shadow-none"
+                      : "bg-brown-100/85 text-brown-700/80 border border-brown-300/70 cursor-not-allowed shadow-none"
                   )}
                   disabled={loading || otpValue.length !== 6}
                 >
@@ -499,7 +499,7 @@ function ForgotPasswordContent() {
                   type="button"
                   onClick={handleResend}
                   disabled={loading || resendCooldown > 0 || resendCount >= 3}
-                  className="font-semibold text-amber-700 transition-colors hover:text-brown-800 disabled:opacity-50"
+                  className="min-h-11 px-2 font-semibold text-amber-700 transition-colors hover:text-brown-800 disabled:opacity-50"
                 >
                   {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend Code"}
                 </button>
@@ -551,7 +551,7 @@ function ForgotPasswordContent() {
                     "group relative w-full h-[54px] rounded-md overflow-hidden font-bold transition-all duration-400 active:scale-[0.98]",
                     (newPassword && confirmPassword && !pwErrors.new && !pwErrors.confirm)
                       ? "bg-brown-800 text-brown-50 hover:bg-brown-900 shadow-lg shadow-amber-900/15 hover:shadow-amber-500/20 hover:-translate-y-0.5"
-                      : "bg-brown-100/50 text-brown-400 border border-brown-200/60 cursor-not-allowed shadow-none"
+                      : "bg-brown-100/85 text-brown-700/80 border border-brown-300/70 cursor-not-allowed shadow-none"
                   )}
                   disabled={loading || !newPassword || !confirmPassword || !!validateNewPw(newPassword) || !!validateConfirmPw(newPassword, confirmPassword)}
                 >

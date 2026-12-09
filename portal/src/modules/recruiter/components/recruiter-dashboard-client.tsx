@@ -165,9 +165,9 @@ export default function RecruiterDashboardClient() {
       </div>
 
       <Tabs defaultValue="drives" className="space-y-4">
-        <TabsList className="bg-card border border-border/70 p-1">
-          <TabsTrigger value="drives" className="font-semibold text-xs">Active Drives ({data.activeDrives.length})</TabsTrigger>
-          <TabsTrigger value="candidates" className="font-semibold text-xs">Recent Shortlists ({data.shortlistedCandidates.length})</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto bg-card border border-border/70 p-1">
+          <TabsTrigger value="drives" className="truncate font-semibold text-xs">Active Drives ({data.activeDrives.length})</TabsTrigger>
+          <TabsTrigger value="candidates" className="truncate font-semibold text-xs">Recent Shortlists ({data.shortlistedCandidates.length})</TabsTrigger>
         </TabsList>
         
         <TabsContent value="drives" className="space-y-4 m-0">

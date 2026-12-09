@@ -5,7 +5,7 @@
   "scripts": {
     "build": "prisma generate && next build",
     "dev": "next dev",
-    "lint": "next lint",
+    "lint": "eslint src",
     "start": "next start",
     "test": "jest",
     "load-test": "node load-tests/run.js",
