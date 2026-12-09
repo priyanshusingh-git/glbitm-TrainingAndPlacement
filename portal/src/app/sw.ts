@@ -1,10 +1,16 @@
 import { defaultCache } from '@serwist/next/worker'
-// @ts-expect-error - missing type definition in serwist
-import { installSerwist } from 'serwist'
+import {
+  CacheFirst,
+  ExpirationPlugin,
+  NetworkFirst,
+  NetworkOnly,
+  Serwist,
+  StaleWhileRevalidate,
+} from 'serwist'
 
-declare const self: any;
+declare const self: any
 
-installSerwist({
+const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   skipWaiting: true,
   clientsClaim: true,
@@ -12,47 +18,58 @@ installSerwist({
   runtimeCaching: [
     {
       matcher: /^\/(?:student|admin|recruiter|trainer)(?:\/|$)/,
-      handler: 'NetworkFirst',
-      options: {
+      handler: new NetworkFirst({
         cacheName: 'portal-pages',
         networkTimeoutSeconds: 5,
-        expiration: { maxAgeSeconds: 30 * 60 },
-      },
+        plugins: [
+          new ExpirationPlugin({ maxAgeSeconds: 30 * 60 }),
+        ],
+      }),
     },
     {
       matcher: /^\/api\/(?:placements|students|training|dashboard|notifications)/,
-      handler: 'StaleWhileRevalidate',
-      options: {
+      handler: new StaleWhileRevalidate({
         cacheName: 'api-data',
-        expiration: { maxAgeSeconds: 30 * 60 },
-      },
+        plugins: [
+          new ExpirationPlugin({ maxAgeSeconds: 30 * 60 }),
+        ],
+      }),
     },
     {
       matcher: /^\/api\/(?:auth|upload)/,
-      handler: 'NetworkOnly',
+      handler: new NetworkOnly(),
     },
     {
       matcher: /\.(?:js|css|woff2|woff|ttf)$/,
-      handler: 'CacheFirst',
-      options: {
+      handler: new CacheFirst({
         cacheName: 'static-assets',
-        expiration: { maxAgeSeconds: 365 * 24 * 60 * 60 },
-      },
+        plugins: [
+          new ExpirationPlugin({ maxAgeSeconds: 365 * 24 * 60 * 60 }),
+        ],
+      }),
     },
     {
       matcher: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/,
-      handler: 'CacheFirst',
-      options: {
+      handler: new CacheFirst({
         cacheName: 'images',
-        expiration: { maxAgeSeconds: 30 * 24 * 60 * 60 },
-      },
+        plugins: [
+          new ExpirationPlugin({ maxAgeSeconds: 30 * 24 * 60 * 60 }),
+        ],
+      }),
     },
     ...defaultCache,
   ],
   fallbacks: {
-    entries: [{ url: '/offline', matcher: /\.(html|json)$/ }],
+    entries: [
+      {
+        url: '/offline',
+        matcher: ({ request }) => request.destination === 'document',
+      },
+    ],
   },
 })
+
+serwist.addEventListeners()
 
 self.addEventListener('push', (event: any) => {
   const data = event.data?.json()
@@ -69,5 +86,5 @@ self.addEventListener('push', (event: any) => {
 
 self.addEventListener('notificationclick', (event: any) => {
   event.notification.close()
-  event.waitUntil((self as any).clients.openWindow(event.notification.data?.url || '/student'))
+  event.waitUntil(self.clients.openWindow(event.notification.data?.url || '/student'))
 })
