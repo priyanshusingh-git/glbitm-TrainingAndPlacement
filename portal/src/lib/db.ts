@@ -8,7 +8,7 @@ function getPrismaClientOptions(): ConstructorParameters<typeof PrismaClient>[0]
     return { accelerateUrl }
   }
 
-  const connectionString = process.env.DIRECT_URL || process.env.DATABASE_URL
+  const connectionString = process.env.DATABASE_URL || process.env.DIRECT_URL
 
   if (!connectionString) {
     throw new Error("Prisma connection string is not configured.")

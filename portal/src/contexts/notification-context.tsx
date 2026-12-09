@@ -4,7 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/auth-context";
 import { useToast } from "@/hooks/use-toast";
-import { getAblyClient } from "@/contexts/ably-context";
+import { useRealtime } from "@/contexts/ably-context";
 
 export type Notification = {
   id: string;
@@ -37,6 +37,7 @@ export const useNotifications = () => useContext(NotificationContext);
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user } = useAuth();
+  const { client: ablyClient } = useRealtime();
   const { toast } = useToast();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -85,10 +86,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   // Subscribe to user-specific Ably channel for real-time notifications
   useEffect(() => {
-    if (!isAuthenticated || !user?.id) return;
-
-    const ablyClient = getAblyClient();
-    if (!ablyClient) return;
+    if (!isAuthenticated || !user?.id || !ablyClient) return;
 
     const channel = ablyClient.channels.get(`user-${user.id}`);
 
@@ -109,7 +107,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     return () => {
       channel.unsubscribe("notification", onNotification);
     };
-  }, [isAuthenticated, user?.id, fetchNotifications]);
+  }, [isAuthenticated, user?.id, ablyClient, fetchNotifications]);
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
 

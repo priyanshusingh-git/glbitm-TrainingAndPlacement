@@ -10,7 +10,8 @@ export async function GET(req: NextRequest) {
   try {
     const notifications = await prisma.notification.findMany({
       where: { userId: authResult.id },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc' },
+      take: 50,
     });
     return NextResponse.json(notifications);
   } catch (error) {

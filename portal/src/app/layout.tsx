@@ -17,11 +17,13 @@ export const metadata: Metadata = {
  icons: {
  icon: [
  {
- url: '/glbitm-logo.png',
- href: '/glbitm-logo.png',
+ url: '/icons/icon-192x192.png',
+ href: '/icons/icon-192x192.png',
+ sizes: '192x192',
+ type: 'image/png',
  }
  ],
- apple: '/glbitm-logo.png',
+ apple: '/icons/apple-icon-180.png',
  },
 }
 
@@ -34,7 +36,7 @@ import { FloatingNavActions } from "@/components/layout/floating-nav-actions"
 
 const fraunces = Fraunces({
  subsets: ["latin"],
- weight: ["400","600","700","800"],
+ weight: ["400","600","700"],
  style: ["normal","italic"],
  variable: '--font-display',
  display: 'swap',
@@ -42,7 +44,7 @@ const fraunces = Fraunces({
 
 const inter = Inter({
  subsets: ["latin"],
- weight: ["300","400","500","600","700"],
+ weight: ["400","500","600","700"],
  variable: '--font-body',
  display: 'swap',
 })

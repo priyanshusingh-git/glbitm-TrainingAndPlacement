@@ -7,6 +7,14 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   Briefcase,
   Building2,
   MapPin,
@@ -21,7 +29,10 @@ import {
   Calendar,
   Layers,
   GraduationCap,
-  AlertTriangle
+  AlertTriangle,
+  FileText,
+  ExternalLink,
+  ShieldCheck
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { api } from "@/lib/api"
@@ -86,9 +97,31 @@ export default function PlacementsPage() {
     }
   }
 
+  const [selectedDetailDrive, setSelectedDetailDrive] = useState<any | null>(null)
+
   const handleApply = async (driveId: string) => {
     try {
       setApplyingId(driveId)
+
+      // Optimistically mark drive as applied in local state
+      setDrives((prevDrives) =>
+        prevDrives.map((d) =>
+          d.id === driveId
+            ? {
+                ...d,
+                applications: [
+                  {
+                    id: "temp-app-id",
+                    driveId,
+                    status: "applied",
+                    appliedAt: new Date().toISOString(),
+                  },
+                ],
+              }
+            : d
+        )
+      )
+
       await api.post("/placements/apply", { driveId })
       toast({
         title: "Application Submitted 🎉",
@@ -101,6 +134,7 @@ export default function PlacementsPage() {
         description: error.message || "Failed to apply for this placement drive.",
         variant: "destructive",
       })
+      fetchInitialData()
     } finally {
       setApplyingId(null)
     }
@@ -350,14 +384,18 @@ export default function PlacementsPage() {
                       </CardContent>
                     </div>
 
-                    <CardFooter className="border-t border-border/40 pt-3 flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-1 text-muted-foreground">
-                        <Calendar className="h-3.5 w-3.5" />
-                        <span>{drive.date ? format(new Date(drive.date), "dd MMM yyyy") : "TBA"}</span>
-                      </div>
+                    <CardFooter className="border-t border-border/40 pt-3 flex items-center justify-between gap-2 text-xs">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSelectedDetailDrive(drive)}
+                        className="h-8 text-xs font-semibold gap-1 border-border/80 hover:bg-muted/50 cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-brown-800" /> Details &amp; JD
+                      </Button>
 
                       {isApplied ? (
-                        <Button size="sm" variant="outline" disabled className="h-8 text-xs font-semibold">
+                        <Button size="sm" variant="outline" disabled className="h-8 text-xs font-semibold bg-emerald-50 text-emerald-800 border-emerald-200">
                           Applied ✅
                         </Button>
                       ) : (
@@ -450,6 +488,176 @@ export default function PlacementsPage() {
           )}
         </TabsContent>
       </Tabs>
+
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {/* 📜 DRIVE DETAILS & FULL JOB DESCRIPTION MODAL                       */}
+      {/* ════════════════════════════════════════════════════════════════════ */}
+      {selectedDetailDrive && (
+        <Dialog open={!!selectedDetailDrive} onOpenChange={() => setSelectedDetailDrive(null)}>
+          <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto p-0 gap-0 border-border/80">
+            <DialogHeader className="p-6 pb-4 border-b border-border/60 bg-muted/20">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-md bg-brown-800/10 text-brown-900 border border-brown-800/20 font-bold font-display text-lg">
+                  <Building2 className="h-6 w-6" />
+                </div>
+                <div>
+                  <DialogTitle className="text-xl font-bold font-display text-foreground">
+                    {selectedDetailDrive.role}
+                  </DialogTitle>
+                  <DialogDescription className="text-xs font-semibold text-foreground/80 flex items-center gap-2 mt-0.5">
+                    <span>{selectedDetailDrive.company?.name}</span>
+                    {selectedDetailDrive.company?.website && (
+                      <a
+                        href={selectedDetailDrive.company.website.startsWith("http") ? selectedDetailDrive.company.website : `https://${selectedDetailDrive.company.website}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-amber-700 hover:underline flex items-center gap-0.5"
+                      >
+                        Official Website <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <div className="p-6 space-y-5 text-xs">
+              {/* Highlights & Metadata Rail */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 p-3 rounded-md bg-muted/20 border border-border/60">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Package (CTC)</span>
+                  <span className="text-sm font-bold font-mono text-amber-800 flex items-center gap-0.5 mt-0.5">
+                    <IndianRupee className="h-3.5 w-3.5" /> {selectedDetailDrive.ctc || "N/A"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Location</span>
+                  <span className="text-xs font-semibold text-foreground flex items-center gap-1 mt-0.5">
+                    <MapPin className="h-3.5 w-3.5 text-brown-800" /> {selectedDetailDrive.location || "TBA"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Drive Date</span>
+                  <span className="text-xs font-semibold text-foreground flex items-center gap-1 mt-0.5">
+                    <Calendar className="h-3.5 w-3.5 text-brown-800" />
+                    {selectedDetailDrive.date ? format(new Date(selectedDetailDrive.date), "dd MMM yyyy") : "TBA"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Application Deadline alert */}
+              {selectedDetailDrive.deadline && (
+                <div className="p-3 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-900 flex items-center justify-between">
+                  <span className="font-bold flex items-center gap-1.5">
+                    <Clock className="h-4 w-4 text-amber-700" /> Application Deadline:
+                  </span>
+                  <span className="font-mono font-bold">
+                    {format(new Date(selectedDetailDrive.deadline), "dd MMM yyyy, hh:mm a")}
+                  </span>
+                </div>
+              )}
+
+              {/* Full Job Description */}
+              <div className="space-y-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                  <FileText className="h-4 w-4 text-brown-800" /> Job Description &amp; Responsibilities
+                </h4>
+                <div className="p-3.5 rounded-md bg-card border border-border/70 leading-relaxed text-foreground/90 whitespace-pre-wrap">
+                  {selectedDetailDrive.jobDescription || "No detailed job description uploaded for this drive. Contact T&P cell for queries."}
+                </div>
+              </div>
+
+              {/* CTC Breakdown & Bond Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">CTC Breakup</h4>
+                  <div className="p-3 rounded-md bg-card border border-border/70 text-muted-foreground leading-normal whitespace-pre-wrap">
+                    {selectedDetailDrive.ctcBreakup || "Not specified."}
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">Bond / Service Agreement</h4>
+                  <div className="p-3 rounded-md bg-card border border-border/70 text-muted-foreground leading-normal whitespace-pre-wrap">
+                    {selectedDetailDrive.bondDetails || "No bond mentioned."}
+                  </div>
+                </div>
+              </div>
+
+              {/* Selection Process */}
+              {selectedDetailDrive.selectionProcess && (
+                <div className="space-y-1.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                    <Layers className="h-4 w-4 text-brown-800" /> Selection Process &amp; Rounds
+                  </h4>
+                  <div className="p-3 rounded-md bg-card border border-border/70 text-muted-foreground leading-normal whitespace-pre-wrap">
+                    {selectedDetailDrive.selectionProcess}
+                  </div>
+                </div>
+              )}
+
+              {/* Eligibility Verification */}
+              {selectedDetailDrive.eligibilityCriteria && (
+                <div className="space-y-1.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                    <GraduationCap className="h-4 w-4 text-brown-800" /> Eligibility Cutoff Rules
+                  </h4>
+                  <div className="p-3 rounded-md bg-muted/20 border border-border/70 space-y-1">
+                    {selectedDetailDrive.eligibilityCriteria.startsWith("{") ? (
+                      <div>
+                        <div><span className="font-bold text-foreground">Min CGPA: </span>{JSON.parse(selectedDetailDrive.eligibilityCriteria).minCgpa || "N/A"}</div>
+                        <div><span className="font-bold text-foreground">Allowed Branches: </span>{(JSON.parse(selectedDetailDrive.eligibilityCriteria).allowedBranches || []).join(", ")}</div>
+                        <div><span className="font-bold text-foreground">Max Backlogs: </span>{JSON.parse(selectedDetailDrive.eligibilityCriteria).maxBacklogs ?? 0}</div>
+                      </div>
+                    ) : (
+                      <div>{selectedDetailDrive.eligibilityCriteria}</div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Attachment File Link */}
+              {selectedDetailDrive.attachmentUrl && (
+                <div className="p-3 rounded-md bg-card border border-border/70">
+                  <a
+                    href={selectedDetailDrive.attachmentUrl.startsWith("http") ? selectedDetailDrive.attachmentUrl : `https://${selectedDetailDrive.attachmentUrl}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between font-bold text-brown-800 hover:text-amber-700"
+                  >
+                    <span className="flex items-center gap-2">
+                      <FileText className="h-4 w-4" /> Download Official Job Specification Document
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <DialogFooter className="p-4 border-t border-border/60 flex items-center justify-between">
+              <Button variant="outline" size="sm" onClick={() => setSelectedDetailDrive(null)}>
+                Close
+              </Button>
+              {selectedDetailDrive.applications && selectedDetailDrive.applications.length > 0 ? (
+                <Button size="sm" variant="outline" disabled className="bg-emerald-50 text-emerald-800 border-emerald-200">
+                  Applied ✅
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    handleApply(selectedDetailDrive.id)
+                    setSelectedDetailDrive(null)
+                  }}
+                  disabled={applyingId === selectedDetailDrive.id || !evaluateEligibility(selectedDetailDrive).isEligible}
+                  className="bg-brown-800 hover:bg-brown-900 text-cream"
+                >
+                  Apply Now
+                </Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

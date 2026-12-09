@@ -1,22 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorize } from '@/lib/auth-middleware';
 import { logger } from '@/lib/logger';
+import prisma from '@/lib/db';
 import { getPlacementDrives, createPlacementDrive } from '@/services/placement.service';
 
 /**
  * GET /api/placements - Fetch all placement drives
  */
 export async function GET(req: NextRequest) {
- const authResult = await authorize(req, ['ADMIN', 'STUDENT', 'RECRUITER', 'TRAINER']);
- if (authResult instanceof NextResponse) return authResult;
+  const authResult = await authorize(req, ['ADMIN', 'STUDENT', 'RECRUITER', 'TRAINER']);
+  if (authResult instanceof NextResponse) return authResult;
 
- try {
- const drives = await getPlacementDrives();
- return NextResponse.json(drives);
- } catch (error) {
- logger.error("GET Placements Error:", error);
- return NextResponse.json({ error: 'Failed to fetch placement drives' }, { status: 500 });
- }
+  try {
+    let studentId: string | undefined = undefined;
+    if (authResult.role === 'STUDENT' && authResult.id) {
+      const profile = await prisma.studentProfile.findUnique({
+        where: { userId: authResult.id },
+        select: { id: true },
+      });
+      studentId = profile?.id;
+    }
+
+    const drives = await getPlacementDrives(studentId);
+    return NextResponse.json(drives);
+  } catch (error) {
+    logger.error("GET Placements Error:", error);
+    return NextResponse.json({ error: 'Failed to fetch placement drives' }, { status: 500 });
+  }
 }
 
 /**

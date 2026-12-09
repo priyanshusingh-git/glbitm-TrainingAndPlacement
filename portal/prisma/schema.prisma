@@ -63,6 +63,9 @@ model Company {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   placementDrives PlacementDrive[]
+
+  @@index([status])
+  @@index([createdAt])
 }
 
 model CodingProfile {
@@ -255,6 +258,7 @@ model StudentProfile {
   workExperience        WorkExperience[]
 
   @@index([userId])
+  @@index([branch])
 }
 
 model SemesterResult {
@@ -459,11 +463,21 @@ model PlacementDrive {
   ctc                 String
   location            String
   date                DateTime
+  deadline            DateTime?
+  jobDescription      String?
+  ctcBreakup          String?
+  bondDetails         String?
+  selectionProcess    String?
+  attachmentUrl       String?
   eligibilityCriteria String?
   status              String        @default("scheduled")
   companyId           String
   applications        Application[]
   company             Company       @relation(fields: [companyId], references: [id])
+
+  @@index([status])
+  @@index([date])
+  @@index([companyId])
 }
 
 model Application {
@@ -477,6 +491,9 @@ model Application {
 
   @@unique([driveId, studentId])
   @@index([studentId])
+  @@index([driveId])
+  @@index([status])
+  @@index([appliedAt])
 }
 
 model Notification {
@@ -490,6 +507,7 @@ model Notification {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, createdAt])
 }
 
 model Bootcamp {

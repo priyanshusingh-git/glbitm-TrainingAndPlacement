@@ -15,6 +15,23 @@ export type AuthUser = {
  sessionVersion: number
 }
 
+type CachedDbUser = {
+  id: string
+  email: string
+  role: string
+  mustChangePassword: boolean
+  sessionVersion: number
+  isSuspended: boolean
+  suspendedReason: string | null
+}
+
+const AUTH_USER_CACHE_TTL_MS = 10_000
+const authUserCache = new Map<string, { user: CachedDbUser; expiresAt: number }>()
+
+export function invalidateAuthUserCache(userId: string) {
+  authUserCache.delete(userId)
+}
+
 export async function authenticate(req: NextRequest): Promise<AuthUser | NextResponse> {
   const sessionCookie = req.cookies.get(SESSION_COOKIE_NAME)?.value
 
@@ -50,10 +67,24 @@ export async function authenticate(req: NextRequest): Promise<AuthUser | NextRes
       })
     }
 
-    const dbUser = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, email: true, role: true, mustChangePassword: true, sessionVersion: true, isSuspended: true, suspendedReason: true },
-    })
+    const now = Date.now()
+    const cached = authUserCache.get(userId)
+    let dbUser: CachedDbUser | null = null
+
+    if (cached && cached.expiresAt > now && cached.user.sessionVersion === decodedToken.sessionVersion) {
+      dbUser = cached.user
+    } else {
+      dbUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, role: true, mustChangePassword: true, sessionVersion: true, isSuspended: true, suspendedReason: true },
+      })
+      if (dbUser) {
+        if (authUserCache.size > 1000) {
+          authUserCache.clear()
+        }
+        authUserCache.set(userId, { user: dbUser, expiresAt: now + AUTH_USER_CACHE_TTL_MS })
+      }
+    }
 
     if (!dbUser) {
       logger.warn("Rejected session for missing database user", {

@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { api } from "@/lib/api";
 import { cn, getImageUrl } from "@/lib/utils";
-import { getAblyClient } from "@/contexts/ably-context";
+import { useRealtime } from "@/contexts/ably-context";
 import { Heading } from "@/components/ui/heading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -398,15 +398,15 @@ export default function StudentProfilePage() {
 
   useEffect(() => { fetchProfile(); }, []);
 
+  const { client } = useRealtime();
+
   useEffect(() => {
-    if (!user?.id) return;
-    const client = getAblyClient();
-    if (!client) return;
+    if (!user?.id || !client) return;
     const channel = client.channels.get(`student-${user.id}`);
     const onUpdate = () => fetchProfile(true);
     channel.subscribe("data-update", onUpdate);
     return () => { channel.unsubscribe("data-update", onUpdate); };
-  }, [user?.id, fetchProfile]);
+  }, [user?.id, client, fetchProfile]);
 
   // ─── Validation ───────────────────────────────────────────────────────────
   const validateBasicInfo = () => {

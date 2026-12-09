@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
-import * as Ably from "ably";
+import type * as Ably from "ably";
 import { useAuth } from "@/contexts/auth-context";
 
 interface RealtimeContextType {
@@ -15,22 +15,32 @@ export const useRealtime = () => useContext(RealtimeContext);
 
 /**
  * A lazily-accessed reference to the singleton Ably client.
- * This is NOT created at module load time to avoid SSR failures and auth races.
- * Access it via `getAblyClient()` only inside browser-side `useEffect` hooks.
+ * The Ably SDK is dynamically imported only when a user is authenticated,
+ * keeping public routes (/ and /login) free of the Ably bundle.
  */
 let _ablyClientInstance: Ably.Realtime | null = null;
+let _ablyLoadingPromise: Promise<Ably.Realtime | null> | null = null;
 
 export function getAblyClient(): Ably.Realtime | null {
-  // Guard: never run on the server
-  if (typeof window === "undefined") return null;
+  return _ablyClientInstance;
+}
 
-  if (!_ablyClientInstance) {
-    _ablyClientInstance = new Ably.Realtime({
-      authUrl: "/api/ably/auth",
-      autoConnect: false, // We explicitly call .connect() after auth
+async function loadAblyClient(): Promise<Ably.Realtime | null> {
+  if (typeof window === "undefined") return null;
+  if (_ablyClientInstance) return _ablyClientInstance;
+  if (!_ablyLoadingPromise) {
+    _ablyLoadingPromise = import("ably").then((AblyModule) => {
+      if (!_ablyClientInstance) {
+        const RealtimeCtor = AblyModule.Realtime ?? AblyModule.default?.Realtime;
+        _ablyClientInstance = new RealtimeCtor({
+          authUrl: "/api/ably/auth",
+          autoConnect: false,
+        });
+      }
+      return _ablyClientInstance;
     });
   }
-  return _ablyClientInstance;
+  return _ablyLoadingPromise;
 }
 
 export function AblyRealtimeProvider({ children }: { children: React.ReactNode }) {
@@ -40,12 +50,15 @@ export function AblyRealtimeProvider({ children }: { children: React.ReactNode }
   const initialized = useRef(false);
 
   useEffect(() => {
+    let cancelled = false;
+
     // Only connect when user is authenticated in the browser
     if (!isAuthenticated) {
       // If user logs out, close existing connection gracefully
       if (_ablyClientInstance && _ablyClientInstance.connection.state === "connected") {
         _ablyClientInstance.close();
         _ablyClientInstance = null;
+        _ablyLoadingPromise = null;
         setClient(null);
         setIsConnected(false);
         initialized.current = false;
@@ -57,48 +70,57 @@ export function AblyRealtimeProvider({ children }: { children: React.ReactNode }
     if (initialized.current) return;
     initialized.current = true;
 
-    const ablyClient = getAblyClient();
-    if (!ablyClient) return;
+    let cleanupListeners: (() => void) | undefined;
 
-    setClient(ablyClient);
+    void loadAblyClient().then((ablyClient) => {
+      if (cancelled || !ablyClient) {
+        initialized.current = false;
+        return;
+      }
 
-    // Handlers
-    const onConnected = () => {
-      setIsConnected(true);
-      console.log("[Ably] Secure real-time connection established.");
-    };
-    const onDisconnected = () => {
-      setIsConnected(false);
-      console.warn("[Ably] Disconnected. Will retry automatically.");
-    };
-    const onSuspended = () => {
-      setIsConnected(false);
-      console.warn("[Ably] Connection suspended (likely a transient auth/network issue). Retrying...");
-      // Re-authenticate and reconnect
-      ablyClient.connect();
-    };
-    const onFailed = () => {
-      console.error("[Ably] Connection permanently failed.");
-      setIsConnected(false);
-    };
+      setClient(ablyClient);
 
-    ablyClient.connection.on("connected", onConnected);
-    ablyClient.connection.on("disconnected", onDisconnected);
-    ablyClient.connection.on("suspended", onSuspended);
-    ablyClient.connection.on("failed", onFailed);
+      // Handlers
+      const onConnected = () => {
+        setIsConnected(true);
+        console.log("[Ably] Secure real-time connection established.");
+      };
+      const onDisconnected = () => {
+        setIsConnected(false);
+        console.warn("[Ably] Disconnected. Will retry automatically.");
+      };
+      const onSuspended = () => {
+        setIsConnected(false);
+        console.warn("[Ably] Connection suspended (likely a transient auth/network issue). Retrying...");
+        ablyClient.connect();
+      };
+      const onFailed = () => {
+        console.error("[Ably] Connection permanently failed.");
+        setIsConnected(false);
+      };
 
-    // Only connect if not already connecting/connected
-    const state = ablyClient.connection.state;
-    if (state === "initialized" || state === "closed" || state === "suspended") {
-      ablyClient.connect();
-    }
+      ablyClient.connection.on("connected", onConnected);
+      ablyClient.connection.on("disconnected", onDisconnected);
+      ablyClient.connection.on("suspended", onSuspended);
+      ablyClient.connection.on("failed", onFailed);
+
+      // Only connect if not already connecting/connected
+      const state = ablyClient.connection.state;
+      if (state === "initialized" || state === "closed" || state === "suspended") {
+        ablyClient.connect();
+      }
+
+      cleanupListeners = () => {
+        ablyClient.connection.off("connected", onConnected);
+        ablyClient.connection.off("disconnected", onDisconnected);
+        ablyClient.connection.off("suspended", onSuspended);
+        ablyClient.connection.off("failed", onFailed);
+      };
+    });
 
     return () => {
-      // Clean up only the listeners we added, never kill the singleton
-      ablyClient.connection.off("connected", onConnected);
-      ablyClient.connection.off("disconnected", onDisconnected);
-      ablyClient.connection.off("suspended", onSuspended);
-      ablyClient.connection.off("failed", onFailed);
+      cancelled = true;
+      cleanupListeners?.();
     };
   }, [isAuthenticated]);
 

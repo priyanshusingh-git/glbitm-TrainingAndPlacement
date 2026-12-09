@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect, useState, useMemo } from "react"
+import Link from "next/link"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -101,6 +102,12 @@ export default function AdminPlacementsPage() {
     tier: "Dream",
     location: "",
     date: "",
+    deadline: "",
+    jobDescription: "",
+    ctcBreakup: "",
+    bondDetails: "",
+    selectionProcess: "",
+    attachmentUrl: "",
     minCgpa: "7.0",
     maxBacklogs: "0",
     selectedBranches: ["CSE", "IT", "ECE"],
@@ -161,7 +168,25 @@ export default function AdminPlacementsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const { companyId, role, date, ctc, location, minCgpa, maxBacklogs, selectedBranches, status, tier } = formData
+    const {
+      companyId,
+      role,
+      date,
+      deadline,
+      ctc,
+      location,
+      jobDescription,
+      ctcBreakup,
+      bondDetails,
+      selectionProcess,
+      attachmentUrl,
+      minCgpa,
+      maxBacklogs,
+      selectedBranches,
+      status,
+      tier,
+    } = formData
+
     if (!companyId || !role.trim() || !date) {
       toast({
         title: "Missing required fields",
@@ -187,6 +212,12 @@ export default function AdminPlacementsPage() {
         ctc: ctc ? `${ctc} LPA` : "",
         location,
         date,
+        deadline: deadline || null,
+        jobDescription,
+        ctcBreakup,
+        bondDetails,
+        selectionProcess,
+        attachmentUrl,
         eligibilityCriteria,
         status,
       })
@@ -204,6 +235,12 @@ export default function AdminPlacementsPage() {
         tier: "Dream",
         location: "",
         date: "",
+        deadline: "",
+        jobDescription: "",
+        ctcBreakup: "",
+        bondDetails: "",
+        selectionProcess: "",
+        attachmentUrl: "",
         minCgpa: "7.0",
         maxBacklogs: "0",
         selectedBranches: ["CSE", "IT", "ECE"],
@@ -538,19 +575,104 @@ export default function AdminPlacementsPage() {
                     </div>
                   </div>
 
-                  {/* Drive Date & Time */}
+                  {/* Drive Date & Deadline */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Drive Date &amp; Time <span className="text-destructive">*</span>
+                      </Label>
+                      <Input
+                        name="date"
+                        type="datetime-local"
+                        value={formData.date}
+                        onChange={handleInputChange}
+                        required
+                        className="h-10 bg-card border-border/80"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Application Deadline
+                      </Label>
+                      <Input
+                        name="deadline"
+                        type="datetime-local"
+                        value={formData.deadline}
+                        onChange={handleInputChange}
+                        className="h-10 bg-card border-border/80"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Job Description & Specs */}
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
-                      Drive Date &amp; Time <span className="text-destructive">*</span>
+                      Job Description &amp; Responsibilities
                     </Label>
-                    <Input
-                      name="date"
-                      type="datetime-local"
-                      value={formData.date}
+                    <textarea
+                      name="jobDescription"
+                      value={formData.jobDescription}
                       onChange={handleInputChange}
-                      required
-                      className="h-10 bg-card border-border/80"
+                      rows={3}
+                      placeholder="Describe key responsibilities, technical skill requirements, and job specs..."
+                      className="w-full rounded-md border border-border/80 bg-card p-3 text-xs focus:outline-none focus:ring-2 focus:ring-brown-800/20"
                     />
+                  </div>
+
+                  {/* CTC Breakup & Bond */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        CTC Breakup
+                      </Label>
+                      <Input
+                        name="ctcBreakup"
+                        value={formData.ctcBreakup}
+                        onChange={handleInputChange}
+                        placeholder="e.g. Base: 10 LPA + Bonus: 2 LPA"
+                        className="h-9 bg-card border-border/80"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Service Bond / Agreement
+                      </Label>
+                      <Input
+                        name="bondDetails"
+                        value={formData.bondDetails}
+                        onChange={handleInputChange}
+                        placeholder="e.g. 2 Years service bond or No Bond"
+                        className="h-9 bg-card border-border/80"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Selection Process & Document Link */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Selection Rounds
+                      </Label>
+                      <Input
+                        name="selectionProcess"
+                        value={formData.selectionProcess}
+                        onChange={handleInputChange}
+                        placeholder="e.g. Online Test -> Tech 1 -> HR"
+                        className="h-9 bg-card border-border/80"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Attachment / Document URL
+                      </Label>
+                      <Input
+                        name="attachmentUrl"
+                        value={formData.attachmentUrl}
+                        onChange={handleInputChange}
+                        placeholder="https://drive.google.com/... (PDF JD)"
+                        className="h-9 bg-card border-border/80"
+                      />
+                    </div>
                   </div>
 
                   {/* Institutional Cutoffs & Eligibility */}
@@ -840,16 +962,14 @@ export default function AdminPlacementsPage() {
 
                 {/* Card Actions */}
                 <div className="p-4 pt-0 border-t border-border/40 mt-3 pt-3 flex items-center justify-between gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setActiveDrive(drive)
-                      setIsDrawerOpen(true)
-                    }}
-                    className="flex-1 h-8.5 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer gap-1.5"
-                  >
-                    <Layers className="h-3.5 w-3.5" /> Manage Pipeline ({applicantCount})
-                  </Button>
+                  <Link href={`/admin/placements/${drive.id}`} className="flex-1">
+                    <Button
+                      size="sm"
+                      className="w-full h-8.5 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer gap-1.5"
+                    >
+                      <Layers className="h-3.5 w-3.5" /> Manage Pipeline ({applicantCount})
+                    </Button>
+                  </Link>
 
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -943,16 +1063,14 @@ export default function AdminPlacementsPage() {
                   </TableCell>
                   <TableCell className="text-right pr-6">
                     <div className="flex items-center justify-end gap-1.5">
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setActiveDrive(drive)
-                          setIsDrawerOpen(true)
-                        }}
-                        className="h-8 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
-                      >
-                        Manage Pipeline
-                      </Button>
+                      <Link href={`/admin/placements/${drive.id}`}>
+                        <Button
+                          size="sm"
+                          className="h-8 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
+                        >
+                          Manage Pipeline
+                        </Button>
+                      </Link>
                       <Button
                         size="sm"
                         variant="ghost"

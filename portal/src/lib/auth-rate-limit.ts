@@ -41,10 +41,13 @@ export const inductionResendLimiter = new Ratelimit({
   prefix: "rl:ip:induction-resend",
 })
 
+const generalApiEphemeralCache = new Map()
+
 export const generalApiLimiter = new Ratelimit({
   redis,
   limiter: Ratelimit.slidingWindow(200, "1 m"),
   prefix: "rl:ip:api",
+  ephemeralCache: generalApiEphemeralCache,
 })
 
 function getIpFailureKey(ip: string) {

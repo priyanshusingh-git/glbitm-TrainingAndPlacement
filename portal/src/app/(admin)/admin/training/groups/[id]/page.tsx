@@ -45,7 +45,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from"@/components/ui/tabs"
 import { api } from"@/lib/api"
 import { useToast } from"@/components/ui/use-toast"
 import { useAuth } from"@/contexts/auth-context"
-import * as XLSX from"xlsx"
 import { DetailHeaderSkeleton } from "@/components/ui/loading-states"
 import { AttendanceDialog } from"@/modules/training/components/attendance-dialog"
 import {
@@ -262,8 +261,9 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  if (!file) return;
 
  const reader = new FileReader();
- reader.onload = (evt) => {
+ reader.onload = async (evt) => {
  try {
+ const XLSX = await import("xlsx");
  const bstr = evt.target?.result;
  const wb = XLSX.read(bstr, { type: 'array' });
  const wsname = wb.SheetNames[0];
@@ -733,8 +733,9 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  // Small timeout to allow React to render the loading state
  setTimeout(() => {
  const reader = new FileReader();
- reader.onload = (evt) => {
+ reader.onload = async (evt) => {
  try {
+ const XLSX = await import("xlsx");
  const buffer = evt.target?.result;
  const wb = XLSX.read(buffer, { type: 'array' });
  const wsname = wb.SheetNames[0];

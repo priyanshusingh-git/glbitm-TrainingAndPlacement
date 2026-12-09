@@ -11,7 +11,12 @@ const nextConfig = {
   devIndicators: false,
   turbopack: {},
   images: {
-    unoptimized: true,
+    formats: ['image/avif', 'image/webp'],
+    remotePatterns: [
+      { protocol: 'https', hostname: 'res.cloudinary.com' },
+      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
+      { protocol: 'https', hostname: '**.amazonaws.com' },
+    ],
   },
   serverExternalPackages: ['xlsx'],
   webpack: (config) => {

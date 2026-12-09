@@ -4,15 +4,19 @@ import { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/layout/page-header"
 import { Users, Building2, UserPlus, FileSpreadsheet, Send, Search } from "lucide-react";
 import { getAdminDashboardStats, AdminDashboardData } from "@/services/dashboard.service";
+import dynamic from "next/dynamic";
 import { AdminOverview } from "@/modules/analytics/components/admin-overview";
-import { PlacementAnalytics } from "@/modules/analytics/components/placement-analytics";
+const PlacementAnalytics = dynamic(
+  () => import("@/modules/analytics/components/placement-analytics").then((m) => m.PlacementAnalytics),
+  { ssr: false }
+);
 import { RecentActivity } from "@/modules/analytics/components/recent-activity";
 import { StudentTable } from "@/modules/students/components/student-table";
 import { CompanySection } from "@/modules/companies/components/company-section";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { adminQuickActions } from "@/data/dashboard";
-import { getAblyClient } from "@/contexts/ably-context";
+import { useRealtime } from "@/contexts/ably-context";
 import { LoadingGrid } from "@/components/ui/loading-states";
 import Link from "next/link";
 
@@ -21,6 +25,7 @@ const iconMap: Record<string, any> = { UserPlus, Building2, FileSpreadsheet, Sen
 export default function AdminDashboardPage() {
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const { client } = useRealtime();
 
   const fetchData = useCallback(async () => {
     try {
@@ -39,7 +44,6 @@ export default function AdminDashboardPage() {
 
   // Listen for real-time student updates to refresh data instantly
   useEffect(() => {
-    const client = getAblyClient();
     if (!client) return;
     const channel = client.channels.get("admin-activity");
 
@@ -47,7 +51,7 @@ export default function AdminDashboardPage() {
     return () => {
       channel.unsubscribe("student-update", fetchData);
     };
-  }, [fetchData]);
+  }, [client, fetchData]);
 
   return (
     <div className="flex flex-col gap-6 pb-10">

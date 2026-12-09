@@ -72,11 +72,16 @@ function finalizeResponse(response: NextResponse, requestId: string) {
   return response
 }
 
+let authSecretsValidated = false
+
 export async function proxy(request: NextRequest) {
-  try {
-    validateAuthSecrets()
-  } catch (err) {
-    console.error("[proxy] Auth secrets validation warning:", err)
+  if (!authSecretsValidated) {
+    try {
+      validateAuthSecrets()
+      authSecretsValidated = true
+    } catch (err) {
+      console.error("[proxy] Auth secrets validation warning:", err)
+    }
   }
 
   const url = request.nextUrl.clone()
@@ -226,6 +231,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|icons/|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|ttf|css|map)$).*)",
   ],
 }

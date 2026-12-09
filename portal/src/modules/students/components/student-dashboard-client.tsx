@@ -11,13 +11,14 @@ import { api } from "@/lib/api";
 import { PlacementPipeline } from "./placement-pipeline";
 import { cn } from "@/lib/utils";
 import { getStudentGreeting, dashboardBanner, statCards } from "@/data/dashboard";
-import { getAblyClient } from "@/contexts/ably-context";
+import { useRealtime } from "@/contexts/ably-context";
 import { Heading } from "@/components/ui/heading";
 import { LoadingGrid, HeroBannerSkeleton } from "@/components/ui/loading-states";
 
 export default function StudentDashboard() {
   const router = useRouter();
   const { user } = useAuth();
+  const { client: ablyClient } = useRealtime();
   const [loading, setLoading] = useState(true);
   const [dashboardData, setDashboardData] = useState<any>(null);
 
@@ -39,10 +40,7 @@ export default function StudentDashboard() {
 
   // Listen for real-time updates for this specific student
   useEffect(() => {
-    if (!user?.id) return;
-
-    const ablyClient = getAblyClient();
-    if (!ablyClient) return;
+    if (!user?.id || !ablyClient) return;
 
     const channel = ablyClient.channels.get(`student-${user.id}`);
     const onUpdate = () => fetchData(true);
@@ -51,7 +49,7 @@ export default function StudentDashboard() {
     return () => {
       channel.unsubscribe("data-update", onUpdate);
     };
-  }, [user?.id, fetchData]);
+  }, [user?.id, ablyClient, fetchData]);
 
   if (loading) {
     return (

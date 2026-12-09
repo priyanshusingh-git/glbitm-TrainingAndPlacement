@@ -57,7 +57,21 @@ export async function PUT(
 
  try {
  const body = await req.json();
- const { companyId, role, ctc, location, date, eligibilityCriteria, status } = body;
+ const {
+ companyId,
+ role,
+ ctc,
+ location,
+ date,
+ deadline,
+ jobDescription,
+ ctcBreakup,
+ bondDetails,
+ selectionProcess,
+ attachmentUrl,
+ eligibilityCriteria,
+ status,
+ } = body;
 
  const updatedDrive = await prisma.placementDrive.update({
  where: { id },
@@ -67,12 +81,18 @@ export async function PUT(
  ctc,
  location,
  date: date ? new Date(date) : undefined,
+ deadline: deadline ? new Date(deadline) : null,
+ jobDescription,
+ ctcBreakup,
+ bondDetails,
+ selectionProcess,
+ attachmentUrl,
  eligibilityCriteria,
- status
+ status,
  },
  include: {
- company: true
- }
+ company: true,
+ },
  });
 
  // Audit Log

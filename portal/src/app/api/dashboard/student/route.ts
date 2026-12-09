@@ -84,21 +84,22 @@ export async function GET(req: NextRequest) {
  // Use separate queries for complex relations if direct include fails or feels heavy
  // But Prisma include is fine.
 
- // Re-fetching relations that might be complex nested
- const results = await prisma.testResult.findMany({
- where: { studentId: student.id },
- include: { test: true }
- });
-
- const applications = await prisma.application.findMany({
- where: { studentId: student.id },
- include: { drive: { include: { company: true } } }
- });
-
- const trainingBatches = await prisma.trainingBatch.findMany({
- where: { students: { some: { id: student.id } } },
- include: { instructor: true }
- });
+ // Parallelize independent student relation & cached global queries
+ const [results, applications, trainingBatches, eligibleDrivesCount] = await Promise.all([
+   prisma.testResult.findMany({
+     where: { studentId: student.id },
+     include: { test: true }
+   }),
+   prisma.application.findMany({
+     where: { studentId: student.id },
+     include: { drive: { include: { company: true } } }
+   }),
+   prisma.trainingBatch.findMany({
+     where: { students: { some: { id: student.id } } },
+     include: { instructor: true }
+   }),
+   getCachedEligibleDrivesCount(),
+ ]);
 
     // 1. Overview Stats
     // 1.1 CGPA Calculation (Profile CGPA or Semester Results Average)
@@ -154,8 +155,6 @@ export async function GET(req: NextRequest) {
     if (student.codingProfiles && student.codingProfiles.length > 0) completedPoints++;
     if ((student as any).skills && (student as any).skills.length > 0) completedPoints++;
     const profileCompleteness = Math.round((completedPoints / totalPoints) * 100);
-
-    const eligibleDrivesCount = await getCachedEligibleDrivesCount();
 
  // 2. Training Section Data
  const trainingData = trainingBatches.map((batch: any) => {
