@@ -5,6 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from"@/comp
 import { Badge } from"@/components/ui/badge"
 import { Button } from"@/components/ui/button"
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
   Activity,
   User as UserIcon,
   Search,
@@ -103,72 +111,70 @@ export default function ActivityClient() {
  </div>
  </CardHeader>
  <CardContent className="p-0">
- <div className="relative w-full overflow-auto">
- <table className="w-full caption-bottom text-sm">
- <thead className="[&_tr]:border-b bg-muted/10">
- <tr className="border-b border-border/70 transition-colors hover:bg-muted/30 data-[state=selected]:bg-muted/30">
- <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Action</th>
- <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Performed By</th>
- <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Entity</th>
- <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Details</th>
- <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">Date & Time</th>
- </tr>
- </thead>
- <tbody className="[&_tr:last-child]:border-0">
+ <Table className="border-0 shadow-none rounded-none">
+ <TableHeader>
+ <TableRow className="hover:bg-transparent">
+ <TableHead>Action</TableHead>
+ <TableHead>Performed By</TableHead>
+ <TableHead>Entity</TableHead>
+ <TableHead>Details</TableHead>
+ <TableHead>Date & Time</TableHead>
+ </TableRow>
+ </TableHeader>
+ <TableBody>
  {loading ? (
- <tr>
- <td colSpan={5} className="p-0">
+ <TableRow>
+ <TableCell colSpan={5} className="p-0">
  <LoadingTable rows={10} cols={5} />
- </td>
- </tr>
+ </TableCell>
+ </TableRow>
  ) : logs.length === 0 ? (
- <tr>
- <td colSpan={5} className="h-24 text-center">
-            <EnhancedEmpty
-              icon={Search}
-              title="No activity found"
+ <TableRow>
+ <TableCell colSpan={5} className="h-24 text-center">
+ <EnhancedEmpty
+ icon={Search}
+ title="No activity found"
  description="No administrative actions have been logged yet."
  variant="minimal"
  />
- </td>
- </tr>
+ </TableCell>
+ </TableRow>
  ) : (
  logs.map((log) => (
- <tr key={log.id} className="border-b border-border/70 transition-colors hover:bg-muted/30 data-[state=selected]:bg-muted/30">
- <td className="p-4 align-middle">
+ <TableRow key={log.id}>
+ <TableCell>
  <div className="flex items-center gap-2">
  {getActionIcon(log.action)}
  <span className="font-medium">{log.action}</span>
  </div>
- </td>
- <td className="p-4 align-middle">
+ </TableCell>
+ <TableCell>
  <div className="flex flex-col">
  <span className="font-medium text-foreground">{log.performedBy?.name ||"System"}</span>
  <span className="text-xs text-muted-foreground">{log.performedBy?.email}</span>
  </div>
- </td>
- <td className="p-4 align-middle">
+ </TableCell>
+ <TableCell>
  <Badge variant="outline" className={cn("font-medium", getEntityColor(log.entityType))}>
  {log.entityType}
  </Badge>
- </td>
- <td className="p-4 align-middle">
+ </TableCell>
+ <TableCell>
  <span className="text-muted-foreground text-xs font-mono truncate max-w-[200px] block">
  {JSON.stringify(log.details)}
  </span>
- </td>
- <td className="p-4 align-middle whitespace-nowrap">
+ </TableCell>
+ <TableCell className="whitespace-nowrap">
  <div className="flex flex-col">
  <span className="font-medium text-foreground">{format(new Date(log.createdAt),"MMM d, yyyy")}</span>
  <span className="text-xs text-muted-foreground font-mono">{format(new Date(log.createdAt),"HH:mm:ss")}</span>
  </div>
- </td>
- </tr>
+ </TableCell>
+ </TableRow>
  ))
  )}
- </tbody>
- </table>
- </div>
+ </TableBody>
+ </Table>
 
  {/* Pagination */}
  <div className="flex items-center justify-between px-4 py-4 border-t border-border/50">

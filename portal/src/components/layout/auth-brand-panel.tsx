@@ -35,7 +35,7 @@ export function AuthBrandPanel({
       </div>
 
       {/* Header / Logo */}
-      <div className="relative z-10 animate-fade-in stagger-1">
+      <div className="relative z-10">
         <Link href="/" className="group inline-flex items-center gap-4 no-underline">
           <div className="relative h-12 w-[60px] overflow-hidden rounded-md border border-white/10 bg-white/5 shadow-2xl transition-transform duration-500 group-hover:scale-105">
             <Image
@@ -57,19 +57,17 @@ export function AuthBrandPanel({
 
       {/* Hero Content */}
       <div className="relative z-10 max-w-[27rem]">
-
-        
-        <Heading as="h1" className="mb-4 animate-fade-up stagger-3 font-display text-[2.5rem] lg:text-[3.25rem] font-bold leading-[1.08] tracking-tight text-white">
+        <Heading as="div" className="mb-4 font-display text-[2.5rem] lg:text-[3.25rem] font-bold leading-[1.08] tracking-tight !text-white">
           {title}
         </Heading>
         
-        <p className="max-w-[22.5rem] animate-fade-up stagger-4 text-[16px] font-light leading-relaxed text-white/50">
+        <p className="max-w-[22.5rem] text-[16px] font-light leading-relaxed text-white/75">
           {description}
         </p>
       </div>
 
       {/* Stats / Footer Area */}
-      <div className="relative z-10 animate-fade-up stagger-5">
+      <div className="relative z-10">
         {bottom}
       </div>
     </aside>

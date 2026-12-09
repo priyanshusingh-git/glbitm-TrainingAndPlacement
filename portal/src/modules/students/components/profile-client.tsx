@@ -849,14 +849,14 @@ export default function StudentProfilePage() {
                 <DropdownMenuTrigger asChild disabled={!!isLocked || !!uploading}>
                   <div
                     className={cn(
-                      "relative h-20 w-20 sm:h-22 sm:w-22 rounded-2xl ring-2 ring-amber-500/30 shadow-md bg-brown-900 overflow-hidden select-none transition-all",
+                      "relative h-20 w-20 sm:h-22 sm:w-22 rounded-md ring-2 ring-amber-500/30 shadow-md bg-brown-900 overflow-hidden select-none transition-all",
                       !isLocked && !uploading ? "cursor-pointer group-hover:ring-amber-500/60" : "cursor-default"
                     )}
                     title={!isLocked ? "Click to manage photo" : undefined}
                   >
-                    <Avatar className="h-full w-full rounded-2xl">
+                    <Avatar className="h-full w-full rounded-md">
                       <AvatarImage src={fullPhotoUrl} className="object-cover" />
-                      <AvatarFallback className="rounded-2xl bg-gradient-to-br from-brown-900 to-brown-950 text-cream font-display font-bold text-2xl text-amber-100">
+                      <AvatarFallback className="rounded-md bg-gradient-to-br from-brown-800 to-brown-900 text-cream font-display font-bold text-2xl text-amber-100">
                         {formData.name
                           ?.split(" ")
                           .map((n: string) => n[0])
@@ -876,7 +876,7 @@ export default function StudentProfilePage() {
 
                     {/* Uploading / Removing State Overlay */}
                     {(uploading || isDeletingPhoto) && (
-                      <div className="absolute inset-0 z-20 bg-brown-950/85 backdrop-blur-[2px] flex flex-col items-center justify-center text-cream animate-in fade-in duration-200">
+                      <div className="absolute inset-0 z-20 bg-brown-900/90 backdrop-blur-[2px] flex flex-col items-center justify-center text-cream animate-in fade-in duration-200">
                         <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
                         <span className="text-[9px] font-bold tracking-wider uppercase text-amber-200 mt-1">
                           {isDeletingPhoto ? "Removing..." : "Uploading..."}
@@ -913,9 +913,9 @@ export default function StudentProfilePage() {
             {/* Name, Verified Status & Enrolment Credentials */}
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight leading-tight">
+                <Heading variant="page-title" className="text-2xl sm:text-3xl font-extrabold leading-tight">
                   {profile?.name || formData.name || <span className="text-muted-foreground italic font-normal">Student Name</span>}
-                </h1>
+                </Heading>
                 {profile?.isBasicInfoLocked ? (
                   <Badge variant="outline" className="gap-1 bg-emerald-500/10 text-emerald-700 border-emerald-500/30 text-xs font-bold py-0.5 px-2.5">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />

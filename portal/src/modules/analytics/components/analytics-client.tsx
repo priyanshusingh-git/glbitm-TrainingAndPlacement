@@ -63,33 +63,48 @@ export default function AnalyticsPage() {
     );
   }
 
- if (!data) return <div>No data available</div>
+ if (!data) {
+   return (
+     <div className="space-y-6">
+       <PageHeader
+         title="Analytics & Reports"
+         description="Data-driven insights into placement performance and student progress."
+       />
+       <Card className="p-6 text-center">
+         <p className="text-sm text-muted-foreground">No analytics data available right now.</p>
+         <Button variant="outline" size="sm" className="mt-4" onClick={fetchAnalytics}>
+           Retry
+         </Button>
+       </Card>
+     </div>
+   )
+ }
 
  return (
- <div className="space-y-6">
+ <div className="space-y-6 min-w-0">
  <PageHeader
  title="Analytics & Reports"
  description="Data-driven insights into placement performance and student progress."
  action={
- <div className="flex items-center gap-2">
- <Select defaultValue="2025-26">
- <SelectTrigger className="w-[180px]">
+ <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+ <Select value={selectedYear} onValueChange={setSelectedYear}>
+ <SelectTrigger className="w-full sm:w-[180px]">
  <SelectValue placeholder="Select Year" />
  </SelectTrigger>
  <SelectContent>
- <SelectItem value="2025-26">Academic Year 2025-26</SelectItem>
- <SelectItem value="2024-25">Academic Year 2024-25</SelectItem>
- <SelectItem value="2023-24">Academic Year 2023-24</SelectItem>
+ <SelectItem value="2026">Academic Year 2025-26</SelectItem>
+ <SelectItem value="2025">Academic Year 2024-25</SelectItem>
+ <SelectItem value="2024">Academic Year 2023-24</SelectItem>
  </SelectContent>
  </Select>
- <Button variant="outline">
+ <Button variant="outline" className="w-full sm:w-auto">
  <Download className="mr-2 h-4 w-4" /> Export Report
  </Button>
  </div>
  }
  />
 
- <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+ <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
  <Card>
  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
  <CardTitle className="text-sm font-medium">Total Placed</CardTitle>
@@ -142,27 +157,27 @@ export default function AnalyticsPage() {
  </Card>
  </div>
 
- <Tabs defaultValue="placements" className="w-full">
- <TabsList>
- <TabsTrigger value="placements">Placement Stats</TabsTrigger>
- <TabsTrigger value="departments">Department Wise</TabsTrigger>
- <TabsTrigger value="skills">Skill Analysis</TabsTrigger>
+ <Tabs defaultValue="placements" className="w-full min-w-0">
+ <TabsList className="grid h-auto w-full grid-cols-3 p-1 sm:inline-flex sm:w-auto">
+ <TabsTrigger value="placements" className="truncate px-2 text-xs sm:px-3 sm:text-sm">Placement Stats</TabsTrigger>
+ <TabsTrigger value="departments" className="truncate px-2 text-xs sm:px-3 sm:text-sm">Departments</TabsTrigger>
+ <TabsTrigger value="skills" className="truncate px-2 text-xs sm:px-3 sm:text-sm">Skill Analysis</TabsTrigger>
  </TabsList>
 
  <TabsContent value="placements" className="space-y-6">
  <div className="grid gap-6 md:grid-cols-2">
- <Card>
+ <Card className="min-w-0 overflow-hidden">
  <CardHeader>
  <CardTitle>Year Evaluation</CardTitle>
  <CardDescription>Placement Percentage vs Average Package Trend</CardDescription>
  </CardHeader>
- <CardContent>
- <ChartContainer config={chartConfig} className="h-[300px] w-full">
- <LineChart data={data.yearlyTrend}>
+ <CardContent className="min-w-0 px-3 sm:px-6">
+ <ChartContainer config={chartConfig} className="h-[240px] w-full sm:h-[300px]">
+ <LineChart data={data.yearlyTrend} margin={{ top: 10, right: 4, left: -12, bottom: 0 }}>
  <CartesianGrid strokeDasharray="3 3" vertical={false} />
  <XAxis dataKey="year" tickLine={false} axisLine={false} tickMargin={10} />
- <YAxis yAxisId="left" tickLine={false} axisLine={false} />
- <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} />
+ <YAxis yAxisId="left" tickLine={false} axisLine={false} width={36} />
+ <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} width={36} />
  <ChartTooltip content={<ChartTooltipContent />} />
  <Legend />
  <Line yAxisId="left" type="monotone" dataKey="percentage" stroke="var(--primary)" strokeWidth={2} name="Placement %" />
@@ -172,17 +187,17 @@ export default function AnalyticsPage() {
  </CardContent>
  </Card>
 
- <Card>
+ <Card className="min-w-0 overflow-hidden">
  <CardHeader>
  <CardTitle>Salary Distribution</CardTitle>
  <CardDescription>Number of students by package range</CardDescription>
  </CardHeader>
- <CardContent>
- <ChartContainer config={chartConfig} className="h-[300px] w-full">
- <BarChart data={data.salaryData}>
+ <CardContent className="min-w-0 px-3 sm:px-6">
+ <ChartContainer config={chartConfig} className="h-[240px] w-full sm:h-[300px]">
+ <BarChart data={data.salaryData} margin={{ top: 10, right: 8, left: -16, bottom: 0 }}>
  <CartesianGrid strokeDasharray="3 3" vertical={false} />
  <XAxis dataKey="range" tickLine={false} axisLine={false} tickMargin={10} />
- <YAxis tickLine={false} axisLine={false} />
+ <YAxis tickLine={false} axisLine={false} width={36} />
  <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
  <Bar dataKey="count" fill="var(--primary)" radius={[4, 4, 0, 0]} />
  </BarChart>
@@ -193,17 +208,17 @@ export default function AnalyticsPage() {
  </TabsContent>
 
  <TabsContent value="departments" className="space-y-6">
- <Card>
+ <Card className="min-w-0 overflow-hidden">
  <CardHeader>
  <CardTitle>Department-wise Breakdown</CardTitle>
  <CardDescription>Total eligible students vs Placed students</CardDescription>
  </CardHeader>
- <CardContent>
- <ChartContainer config={chartConfig} className="h-[400px] w-full">
- <BarChart data={data.placementData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+ <CardContent className="min-w-0 px-3 sm:px-6">
+ <ChartContainer config={chartConfig} className="h-[280px] w-full sm:h-[400px]">
+ <BarChart data={data.placementData} margin={{ top: 12, right: 8, left: -16, bottom: 5 }}>
  <CartesianGrid strokeDasharray="3 3" vertical={false} />
  <XAxis dataKey="dept" tickLine={false} axisLine={false} tickMargin={10} />
- <YAxis tickLine={false} axisLine={false} />
+ <YAxis tickLine={false} axisLine={false} width={36} />
  <ChartTooltip content={<ChartTooltipContent />} />
  <Legend />
  <Bar dataKey="placed" fill="var(--primary)" name="Placed" radius={[4, 4, 0, 0]} />
@@ -215,17 +230,17 @@ export default function AnalyticsPage() {
  </TabsContent>
 
  <TabsContent value="skills" className="space-y-6">
- <Card>
+ <Card className="min-w-0 overflow-hidden">
  <CardHeader>
  <CardTitle>Top Skills</CardTitle>
  <CardDescription>Number of students certified/proficient in top skills</CardDescription>
  </CardHeader>
- <CardContent>
- <ChartContainer config={chartConfig} className="h-[400px] w-full">
- <BarChart data={data.skillsData} layout="vertical">
+ <CardContent className="min-w-0 px-3 sm:px-6">
+ <ChartContainer config={chartConfig} className="h-[300px] w-full sm:h-[400px]">
+ <BarChart data={data.skillsData} layout="vertical" margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
  <XAxis type="number" hide />
- <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} width={100} />
+ <YAxis dataKey="name" type="category" tickLine={false} axisLine={false} width={90} />
  <ChartTooltip content={<ChartTooltipContent />} />
  <Bar dataKey="students" fill="var(--primary)" radius={[0, 4, 4, 0]} barSize={32} />
  </BarChart>

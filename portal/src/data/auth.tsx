@@ -53,8 +53,8 @@ export const forgotPasswordBrandContent = {
             {item.icon}
           </div>
           <div>
-            <div className="text-[13px] font-semibold text-white/75">{item.title}</div>
-            <div className="text-[12px] leading-[1.5] text-white/40">{item.description}</div>
+            <div className="text-[13px] font-semibold text-white/90">{item.title}</div>
+            <div className="text-[12px] leading-[1.5] text-white/70">{item.description}</div>
           </div>
         </div>
       ))}
@@ -76,7 +76,7 @@ export const changePasswordBrandContent = {
         </div>
         <div>
           <div className="text-sm font-bold text-white">Institutional Grade Security</div>
-          <div className="text-xs text-white/50">Your account is now protected by campus-wide encryption.</div>
+          <div className="text-xs text-white/75">Your account is now protected by campus-wide encryption.</div>
         </div>
       </div>
     </div>

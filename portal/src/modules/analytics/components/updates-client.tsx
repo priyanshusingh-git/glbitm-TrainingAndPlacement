@@ -38,8 +38,8 @@ export default function AdminUpdatesPage() {
  </div>
 
  <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab} className="w-full">
- <div className="flex items-center justify-between mb-4">
- <TabsList>
+ <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
+ <TabsList className="grid w-full grid-cols-3 sm:inline-flex sm:w-auto">
  <TabsTrigger value="all">
  All
  <Badge variant="secondary" className="ml-2">{notifications.length}</Badge>

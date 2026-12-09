@@ -1,18 +1,22 @@
 
-import { cookies } from"next/headers"
-import StudentClientLayout from"@/app/(student)/client-layout"
+import { cookies } from "next/headers"
+import StudentClientLayout from "@/app/(student)/client-layout"
+import { getServerAuthUser } from "@/lib/server-auth"
 
 export default async function StudentLayout({
- children,
+  children,
 }: {
- children: React.ReactNode
+  children: React.ReactNode
 }) {
- const cookieStore = await cookies()
- const collapsed = cookieStore.get("sidebar-collapsed")?.value ==="true"
+  const [cookieStore, initialUser] = await Promise.all([
+    cookies(),
+    getServerAuthUser(),
+  ])
+  const collapsed = cookieStore.get("sidebar-collapsed")?.value === "true"
 
- return (
- <StudentClientLayout defaultCollapsed={collapsed}>
- {children}
- </StudentClientLayout>
- )
+  return (
+    <StudentClientLayout defaultCollapsed={collapsed} initialUser={initialUser}>
+      {children}
+    </StudentClientLayout>
+  )
 }

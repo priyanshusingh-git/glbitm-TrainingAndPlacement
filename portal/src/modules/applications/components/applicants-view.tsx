@@ -7,6 +7,7 @@ import {
  DialogHeader,
  DialogTitle,
  DialogDescription,
+ PrestigeDialogHeader,
 } from"@/components/ui/dialog"
 import {
  Table,
@@ -100,22 +101,22 @@ export function ApplicantsView({ driveId, driveRole, companyName, isOpen, onClos
 
  return (
  <Dialog open={isOpen} onOpenChange={onClose}>
- <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
- <DialogHeader>
- <div className="flex justify-between items-center pr-8">
- <div>
- <DialogTitle className="text-xl">{driveRole} at {companyName}</DialogTitle>
- <DialogDescription>Manage applicants and their recruitment stages.</DialogDescription>
- </div>
- <div className="flex items-center gap-2">
- <Badge variant="outline" className="text-brown-800 font-bold">
+ <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-0 gap-0 border-border/80 shadow-xl">
+ <PrestigeDialogHeader
+ icon={<Users className="h-5 w-5" />}
+ title={
+ <span className="flex items-center gap-3">
+ <span>{driveRole} at {companyName}</span>
+ <Badge variant="outline" className="text-brown-800 font-bold font-sans">
  {applicants.length} Total Applicants
  </Badge>
- </div>
- </div>
- </DialogHeader>
+ </span>
+ }
+ description="Manage applicants and their recruitment stages."
+ />
 
- <div className="flex items-center gap-2 mb-4 bg-muted/30 p-2 rounded-md mt-4">
+ <div className="p-6 flex-1 flex flex-col overflow-hidden">
+ <div className="flex items-center gap-2 mb-4 bg-muted/30 p-2 rounded-md">
  <Search className="w-4 h-4 text-muted-foreground ml-2" />
  <Input
  placeholder="Search by student name or email..."
@@ -185,6 +186,7 @@ export function ApplicantsView({ driveId, driveRole, companyName, isOpen, onClos
  </TableBody>
  </Table>
  )}
+ </div>
  </div>
  </DialogContent>
  </Dialog>

@@ -56,9 +56,9 @@ interface Hackathon {
 
 const POSITION_OPTIONS = [
   { value: "Winner", label: "Winner (1st)", emoji: "🏆", colorClass: "border-amber-500 bg-amber-500/10 text-amber-900 dark:text-amber-300 ring-1 ring-amber-500" },
-  { value: "Runner-up", label: "Runner-Up", emoji: "🥈", colorClass: "border-slate-400 bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-200 ring-1 ring-slate-400" },
+  { value: "Runner-up", label: "Runner-Up", emoji: "🥈", colorClass: "border-brown-700 bg-brown-100/60 text-brown-900 dark:bg-brown-800/30 dark:text-amber-200 ring-1 ring-brown-700" },
   { value: "Top 10", label: "Top 10", emoji: "🎖️", colorClass: "border-brown-800 bg-brown-800/10 text-brown-900 ring-1 ring-brown-800" },
-  { value: "Finalist", label: "Finalist", emoji: "⭐", colorClass: "border-blue-500 bg-blue-500/10 text-blue-900 dark:text-blue-300 ring-1 ring-blue-500" },
+  { value: "Finalist", label: "Finalist", emoji: "⭐", colorClass: "border-amber-600 bg-amber-500/15 text-brown-900 dark:text-amber-300 ring-1 ring-amber-600" },
   { value: "Participant", label: "Participant", emoji: "🚀", colorClass: "border-border bg-card text-muted-foreground" },
 ];
 

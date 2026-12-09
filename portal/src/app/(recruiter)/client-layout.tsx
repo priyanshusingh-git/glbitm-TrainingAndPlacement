@@ -7,19 +7,24 @@ import { usePathname } from"next/navigation"
 import { RouteGuard } from"@/modules/auth/components/route-guard"
 import { getImageUrl } from"@/lib/utils"
 
+import type { ServerAuthUser } from "@/lib/server-auth"
+
 export default function TrainerClientLayout({
  children,
- defaultCollapsed = false
+ defaultCollapsed = false,
+ initialUser = null,
 }: {
  children: React.ReactNode
  defaultCollapsed?: boolean
+ initialUser?: ServerAuthUser | null
 }) {
  const { user } = useAuth();
+ const activeUser = user ?? initialUser;
  const pathname = usePathname();
  const isRecruiterRoute = pathname.startsWith("/recruiter");
  const adaptedUser = {
  name: user?.name || (isRecruiterRoute ? "Recruiter" : "Trainer"),
- email: user?.email ||"",
+ email: activeUser?.email ||"",
  initials: user?.name ? user.name.split("").map((n) => n[0]).join("").substring(0, 2) : isRecruiterRoute ? "RC" : "TR",
     avatar: getImageUrl(user?.photoUrl),
  };
@@ -27,7 +32,7 @@ export default function TrainerClientLayout({
  const dashboardRole = isRecruiterRoute ? "recruiter" as const : "trainer" as const;
 
  return (
- <RouteGuard allowedRoles={allowedRoles}>
+ <RouteGuard allowedRoles={allowedRoles} initialUser={initialUser}>
  <DashboardLayout role={dashboardRole} user={adaptedUser} defaultCollapsed={defaultCollapsed}>
  {children}
  </DashboardLayout>

@@ -15,15 +15,23 @@ export const metadata: Metadata = {
   description: 'Official Training & Placement Platform of GL Bajaj Institute of Technology & Management',
  generator: 'v0.app',
  icons: {
- icon: [
- {
- url: '/icons/icon-192x192.png',
- href: '/icons/icon-192x192.png',
- sizes: '192x192',
- type: 'image/png',
- }
- ],
- apple: '/icons/apple-icon-180.png',
+   icon: [
+     {
+       url: '/icons/favicon-32x32.png',
+       sizes: '32x32',
+       type: 'image/png',
+     },
+     {
+       url: '/icons/favicon-192x192.png',
+       sizes: '192x192',
+       type: 'image/png',
+     },
+     {
+       url: '/favicon.ico',
+       sizes: 'any',
+     },
+   ],
+   apple: '/icons/apple-icon-180.png',
  },
 }
 

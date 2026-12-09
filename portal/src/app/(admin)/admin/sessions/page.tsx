@@ -220,9 +220,9 @@ export default function AdminSessionsPage() {
  </div>
   <div className="lg:col-span-12">
     <Tabs value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(v)} className="w-full">
-      <TabsList className="bg-muted p-1.5 mb-10 h-10 rounded-md border border-border/20">
+      <TabsList className="grid w-full grid-cols-3 bg-muted p-1.5 mb-6 sm:mb-10 h-auto rounded-md border border-border/20 sm:inline-flex sm:w-auto">
         {[2025, 2026, 2027].map((year) => (
-          <TabsTrigger key={year} value={year.toString()} className="px-10 rounded-md data-[state=active]:bg-brown-800/10 data-[state=active]:text-brown-800 font-semibold text-sm transition-all">
+          <TabsTrigger key={year} value={year.toString()} className="px-3 sm:px-8 rounded-md data-[state=active]:bg-brown-800/10 data-[state=active]:text-brown-800 font-semibold text-xs sm:text-sm transition-all">
             Batch of {year}
           </TabsTrigger>
         ))}

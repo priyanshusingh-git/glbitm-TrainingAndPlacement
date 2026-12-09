@@ -56,14 +56,54 @@ export default function NumbersBar() {
             ))}
           </AnimatedSection>
 
-          <div className="mt-9 overflow-x-auto rounded-md border border-white/6">
-            <table className="min-w-[720px] w-full border-collapse">
+          {/* Mobile stacked cards (< 768px) */}
+          <div className="mt-9 space-y-3 md:hidden">
+            {placementTable.map((row) => (
+              <article
+                key={row.batch}
+                className="rounded-md border border-white/10 bg-white/[0.04] p-4"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-white/8 pb-2.5">
+                  <span className="font-display text-xl font-bold text-white">{row.batch}</span>
+                  <span className="inline-flex whitespace-nowrap rounded-full border border-amber-500/15 bg-amber-500/13 px-3 py-1 text-[9.5px] font-bold uppercase tracking-[0.05em] text-amber-300">
+                    {row.status}
+                  </span>
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                  <div>
+                    <dt className="text-[10px] uppercase tracking-[0.12em] text-white/40">Highest</dt>
+                    <dd className="mt-0.5 font-display text-lg font-bold text-amber-400">{row.highest}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] uppercase tracking-[0.12em] text-white/40">Average</dt>
+                    <dd className="mt-0.5 font-display text-lg font-bold text-white">{row.average}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] uppercase tracking-[0.12em] text-white/40">Median</dt>
+                    <dd className="mt-0.5 font-medium text-white/80 tabular-nums">{row.median}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[10px] uppercase tracking-[0.12em] text-white/40">Recruiters</dt>
+                    <dd className="mt-0.5 font-medium text-white/80">{row.recruiters}</dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-[10px] uppercase tracking-[0.12em] text-white/40">Students Placed</dt>
+                    <dd className="mt-0.5 font-medium text-white/80">{row.placed}</dd>
+                  </div>
+                </dl>
+              </article>
+            ))}
+          </div>
+
+          {/* Tablet/Desktop table (>= 768px) */}
+          <div className="mt-9 hidden overflow-x-auto rounded-md border border-white/6 md:block" tabIndex={0} role="region" aria-label="Placement record table">
+            <table className="w-full border-collapse">
               <thead>
                 <tr className="border-b border-white/7">
                   {["Batch", "Highest Package", "Average Package", "Median Package", "Students Placed", "Recruiters", "Status"].map((heading) => (
                     <th
                       key={heading}
-                      className="px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.15em] text-white/30"
+                      className="px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-white/35 lg:px-4"
                     >
                       {heading}
                     </th>
@@ -73,20 +113,20 @@ export default function NumbersBar() {
               <tbody>
                 {placementTable.map((row) => (
                   <tr key={row.batch} className="border-b border-white/4 last:border-b-0 hover:bg-white/[0.025]">
-                    <td className="px-4 py-3 text-[12.5px] text-white/66">
+                    <td className="px-3 py-3 text-[12.5px] text-white/66 lg:px-4">
                       <span className="font-display text-xl font-bold text-white">{row.batch}</span>
                     </td>
-                    <td className="px-4 py-3 text-[12.5px] text-white/66">
+                    <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-white/66 lg:px-4">
                       <span className="font-display text-xl font-bold text-amber-400">{row.highest}</span>
                     </td>
-                    <td className="px-4 py-3 text-[12.5px] text-white/66">
+                    <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-white/66 lg:px-4">
                       <span className="font-display text-xl font-bold text-white">{row.average}</span>
                     </td>
-                    <td className="px-4 py-3 text-[12.5px] text-white/66 tabular-nums">{row.median}</td>
-                    <td className="px-4 py-3 text-[12.5px] text-white/66">{row.placed}</td>
-                    <td className="px-4 py-3 text-[12.5px] text-white/66">{row.recruiters}</td>
-                    <td className="px-4 py-3 text-[12.5px] text-white/66">
-                      <span className="inline-flex rounded-full border border-amber-500/15 bg-amber-500/13 px-3 py-1 text-[9.5px] font-bold uppercase tracking-[0.05em] text-amber-300">
+                    <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-white/66 tabular-nums lg:px-4">{row.median}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-white/66 lg:px-4">{row.placed}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-[12.5px] text-white/66 lg:px-4">{row.recruiters}</td>
+                    <td className="px-3 py-3 text-[12.5px] text-white/66 lg:px-4">
+                      <span className="inline-flex whitespace-nowrap rounded-full border border-amber-500/15 bg-amber-500/13 px-3 py-1 text-[9.5px] font-bold uppercase tracking-[0.05em] text-amber-300">
                         {row.status}
                       </span>
                     </td>
@@ -96,13 +136,13 @@ export default function NumbersBar() {
             </table>
           </div>
 
-          <p className="mt-2 text-[10.5px] text-white/22">
+          <p className="mt-2 text-[10.5px] text-white/35">
             *2025 season ongoing. Source: published institute placement record.{" "}
             <a
               href="https://www.glbitm.org/placements"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-amber-500/45 transition-colors hover:text-amber-400"
+              className="inline-flex min-h-11 items-center text-amber-400/75 transition-colors hover:text-amber-300"
             >
               Full data at glbitm.org →
             </a>

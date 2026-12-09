@@ -4,9 +4,8 @@ import React, { useState, createContext, useContext, useEffect } from "react"
 import { usePathname } from "next/navigation"
 import { Sidebar } from "@/components/layout/dashboard/sidebar"
 import { Header } from "@/components/layout/dashboard/header"
+import { DashboardBottomNav } from "@/components/layout/dashboard/bottom-nav"
 import { cn } from "@/lib/utils"
-import { Plus } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { PageHeader } from "@/components/layout/page-header"
 import { LoadingGrid, LoadingTable, LoadingProfile, HeroBannerSkeleton, AnalyticsSkeleton } from "@/components/ui/loading-states"
 
@@ -137,19 +136,12 @@ export function DashboardLayout({ children, role, user, headerAction, defaultCol
           )}
         >
           <Header role={role} user={user} headerAction={headerAction} />
-          <main className="page-shell pb-[calc(4rem+env(safe-area-inset-bottom))] pt-6 md:pb-8 md:pt-8">
+          <main className="page-shell pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-5 text-sm leading-normal md:pb-6 md:pt-6">
             {children}
           </main>
         </div>
 
-        {role !== "student" && (
-          <div className="md:hidden fixed bottom-6 right-6 z-40">
-            <Button size="icon" className="interactive h-14 w-14 rounded-full shadow-glow">
-              <Plus className="h-6 w-6" />
-              <span className="sr-only">Quick Action</span>
-            </Button>
-          </div>
-        )}
+        <DashboardBottomNav role={role} />
       </div>
     </SidebarContext.Provider>
   )

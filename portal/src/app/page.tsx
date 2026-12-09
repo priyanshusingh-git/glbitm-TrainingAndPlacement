@@ -54,15 +54,16 @@ export default function Home() {
           </div>
 
           <div className="relative animate-in fade-in slide-in-from-bottom-3 duration-700 overflow-hidden rounded-[24px] border border-white/10 bg-white/6 backdrop-blur-[10px] lg:block">
-            <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-11 bg-gradient-to-r from-transparent to-[rgba(58,28,11,0.92)] lg:hidden" />
-            <div className="hidden px-6 pb-0 pt-6 text-[9px] font-bold uppercase tracking-[0.25em] text-white/30 lg:block">
+            <div className="px-4 pb-2 pt-4 text-[9px] font-bold uppercase tracking-[0.25em] text-white/45 lg:px-6 lg:pb-0 lg:pt-6 lg:text-white/30">
               Placement Highlights 2024
             </div>
-            <div className="flex overflow-x-auto lg:block lg:overflow-visible">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:block">
               {heroHighlights.map((item, index) => (
                 <div
                   key={item.label}
-                  className="flex min-w-[150px] flex-col gap-2 border-r border-white/6 px-4 py-4 last:border-r-0 lg:min-w-0 lg:flex-row lg:items-center lg:border-r-0 lg:border-b lg:px-6 lg:py-4 lg:last:border-b-0"
+                  className={`flex flex-col gap-2 border-t border-white/6 px-4 py-3.5 odd:border-r sm:odd:border-r-0 sm:border-r sm:[&:nth-child(3n)]:border-r-0 lg:flex-row lg:items-center lg:border-r-0 lg:border-t-0 lg:border-b lg:px-6 lg:py-4 lg:last:border-b-0 ${
+                    index === heroHighlights.length - 1 ? "col-span-2 sm:col-span-1" : ""
+                  }`}
                 >
                   <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-500/12 text-[14px]">
                     {item.icon}

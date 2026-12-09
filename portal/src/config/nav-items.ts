@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react"
 import {
  LayoutDashboard,
  User,
@@ -11,14 +12,25 @@ import {
  Building2,
  Settings,
  Calendar,
- Image as ImageIcon,
  Activity,
  Code,
  Trophy,
  UserCheck,
 } from"lucide-react"
 
-export const studentNavItems = [
+export type NavItem =
+  | { type: "header"; label: string; hideInSidebar?: boolean }
+  | {
+      type?: undefined
+      label: string
+      href: string
+      icon: LucideIcon
+      bottomNav?: boolean
+      bottomNavLabel?: string
+      hideInSidebar?: boolean
+    }
+
+export const studentNavItems: NavItem[] = [
   { type: "header", label: "MAIN" },
   { label: "Overview", href: "/student", icon: LayoutDashboard, bottomNav: true, bottomNavLabel: "Home" },
 
@@ -31,7 +43,7 @@ export const studentNavItems = [
   { label: "Placements", href: "/student/placements", icon: Briefcase, bottomNav: true, bottomNavLabel: "Drives" },
 
   { type: "header", label: "PROFILE", hideInSidebar: true },
-  { label: "My Profile", href: "/student/profile", icon: User, bottomNav: true, bottomNavLabel: "Profile", hideInSidebar: true },
+  { label: "My Profile", href: "/student/profile", icon: User, hideInSidebar: true },
 
   { type: "header", label: "TECHNICAL PROFILE" },
   { label: "My Projects", href: "/student/portfolio/projects", icon: FolderKanban },
@@ -40,13 +52,13 @@ export const studentNavItems = [
   { label: "Hackathons", href: "/student/portfolio/hackathons", icon: Trophy },
 ]
 
-export const adminNavItems = [
+export const adminNavItems: NavItem[] = [
  { type:"header", label:"Overview" },
- { label:"Dashboard", href:"/admin", icon: LayoutDashboard },
+ { label:"Dashboard", href:"/admin", icon: LayoutDashboard, bottomNav: true, bottomNavLabel: "Overview" },
  { label:"Analytics", href:"/admin/analytics", icon: BarChart3 },
 
  { type:"header", label:"Management" },
- { label:"Manage Students", href:"/admin/students", icon: Users },
+ { label:"Manage Students", href:"/admin/students", icon: Users, bottomNav: true, bottomNavLabel: "Students" },
  { label:"Manage Trainers", href:"/admin/trainers", icon: User },
 
  { type:"header", label:"Learning & Logistics" },
@@ -56,8 +68,8 @@ export const adminNavItems = [
  { label:"Tests", href:"/admin/tests", icon: FileText },
 
   { type: "header", label: "Corporate Relations" },
-  { label: "Companies", href: "/admin/companies", icon: Building2 },
-  { label: "Placements", href: "/admin/placements", icon: Briefcase },
+  { label: "Companies", href: "/admin/companies", icon: Building2, bottomNav: true, bottomNavLabel: "Companies" },
+  { label: "Placements", href: "/admin/placements", icon: Briefcase, bottomNav: true, bottomNavLabel: "Drives" },
   { label: "Recruiters", href: "/admin/recruiters", icon: UserCheck },
 
  { type:"header", label:"System Administration" },
@@ -65,19 +77,19 @@ export const adminNavItems = [
  { label:"Settings", href:"/admin/settings", icon: Settings },
 ]
 
-export const trainerNavItems = [
+export const trainerNavItems: NavItem[] = [
  { type:"header", label:"Overview" },
- { label:"Dashboard", href:"/trainer", icon: LayoutDashboard },
+ { label:"Dashboard", href:"/trainer", icon: LayoutDashboard, bottomNav: true, bottomNavLabel: "Home" },
 
  { type:"header", label:"Instruction" },
- { label:"My Groups", href:"/trainer/groups", icon: Users },
- { label:"My Schedule", href:"/trainer/schedule", icon: Calendar },
+ { label:"My Groups", href:"/trainer/groups", icon: Users, bottomNav: true, bottomNavLabel: "Groups" },
+ { label:"My Schedule", href:"/trainer/schedule", icon: Calendar, bottomNav: true, bottomNavLabel: "Schedule" },
 
  { type:"header", label:"System" },
- { label:"Settings", href:"/trainer/settings", icon: Settings },
+ { label:"Settings", href:"/trainer/settings", icon: Settings, bottomNav: true, bottomNavLabel: "Settings" },
 ]
 
-export const recruiterNavItems = [
+export const recruiterNavItems: NavItem[] = [
  { type:"header", label:"Overview" },
  { label:"Dashboard", href:"/recruiter", icon: LayoutDashboard },
 ]

@@ -43,6 +43,7 @@ import { LoadingGrid } from "@/components/ui/loading-states"
 import { PlacementPipeline, Stage } from "@/modules/students/components/placement-pipeline"
 import { useNotifications } from "@/contexts/notification-context"
 import { cn } from "@/lib/utils"
+import { evaluateStudentEligibility } from "@/lib/eligibility"
 
 export default function PlacementsPage() {
   const [drives, setDrives] = useState<any[]>([])
@@ -69,7 +70,7 @@ export default function PlacementsPage() {
       setLoading(true)
       const [drivesData, profileData] = await Promise.all([
         api.get("/placements"),
-        api.get("/students/me/profile").catch(() => null),
+        api.get("/students/profile").catch(() => null),
       ])
       setDrives(Array.isArray(drivesData) ? drivesData : [])
       setStudentProfile(profileData)
@@ -143,46 +144,7 @@ export default function PlacementsPage() {
   // Calculate Eligibility for a drive
   const evaluateEligibility = (drive: any) => {
     if (!studentProfile) return { isEligible: true, reasons: [] }
-
-    const reasons: string[] = []
-    let criteria: any = {}
-    if (drive.eligibilityCriteria) {
-      try {
-        if (drive.eligibilityCriteria.startsWith("{")) {
-          criteria = JSON.parse(drive.eligibilityCriteria)
-        } else {
-          const match = drive.eligibilityCriteria.match(/cgpa\s*[≥>=]\s*([\d.]+)/i)
-          if (match) criteria.minCgpa = parseFloat(match[1])
-        }
-      } catch (e) {}
-    }
-
-    const studentCgpa = studentProfile.cgpa || 0
-    const studentBranch = studentProfile.branch || ""
-    const totalBacklogs = (studentProfile.semesterResults || []).reduce(
-      (acc: number, sem: any) => acc + (sem.backlogs || 0),
-      0
-    )
-
-    if (criteria.minCgpa !== undefined && studentCgpa < criteria.minCgpa) {
-      reasons.push(`Requires CGPA ≥ ${criteria.minCgpa} (Your CGPA: ${studentCgpa || "N/A"})`)
-    }
-
-    if (criteria.allowedBranches && criteria.allowedBranches.length > 0 && studentBranch) {
-      const allowed = criteria.allowedBranches.some((b: string) => b.toLowerCase() === studentBranch.toLowerCase())
-      if (!allowed) {
-        reasons.push(`Eligible branches: ${criteria.allowedBranches.join(", ")} (Your Branch: ${studentBranch})`)
-      }
-    }
-
-    if (criteria.maxBacklogs !== undefined && totalBacklogs > criteria.maxBacklogs) {
-      reasons.push(`Max ${criteria.maxBacklogs} backlogs allowed (Your Active Backlogs: ${totalBacklogs})`)
-    }
-
-    return {
-      isEligible: reasons.length === 0,
-      reasons,
-    }
+    return evaluateStudentEligibility(studentProfile, drive)
   }
 
   const filteredDrives = useMemo(() => {
@@ -194,7 +156,11 @@ export default function PlacementsPage() {
     )
   }, [drives, searchQuery])
 
-  const activeDrives = filteredDrives.filter((d) => d.status !== "completed")
+  const activeDrives = filteredDrives.filter(
+    (d) =>
+      d.status !== "completed" &&
+      (evaluateEligibility(d).isEligible || (d.applications && d.applications.length > 0))
+  )
   const appliedDrives = filteredDrives.filter((d) => d.applications && d.applications.length > 0)
 
   // Map application status to multi-round stage timeline

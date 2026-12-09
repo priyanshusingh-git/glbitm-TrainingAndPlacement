@@ -8,8 +8,8 @@ export function UniversalSignOutOverlay({ visible }: { visible: boolean }) {
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-black/40 backdrop-blur-md text-white animate-fade-in duration-300">
-      <div className="flex flex-col items-center max-w-sm text-center px-6 py-8 rounded-2xl bg-brown-900/90 border border-amber-500/30 shadow-2xl shadow-black/50 space-y-6 animate-scale-up">
+    <div className="fixed inset-0 z-[var(--z-toast)] flex flex-col items-center justify-center bg-black/40 backdrop-blur-md text-white animate-fade-in duration-300">
+      <div className="flex flex-col items-center max-w-sm text-center px-6 py-8 rounded-md bg-brown-900/90 border border-amber-500/30 shadow-2xl shadow-black/50 space-y-6 animate-scale-up">
         {/* Logo Shield Container with Pulsing Rings */}
         <div className="relative flex items-center justify-center">
           <div className="absolute h-24 w-24 rounded-full bg-amber-500/20 animate-ping" />

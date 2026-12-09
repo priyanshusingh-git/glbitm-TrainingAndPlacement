@@ -42,12 +42,12 @@ export default function Footer() {
 
           <div>
             <h4 className="mb-3 text-[9px] font-bold uppercase tracking-[0.2em] text-white/28">Quick Links</h4>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-0.5">
               {footerLinks.quick.map((link) => (
                 <Link
                   key={link.name}
                   href={link.href}
-                  className="inline-block py-1 text-xs text-white/48 transition-colors hover:text-amber-400"
+                  className="inline-flex min-h-11 items-center text-xs text-white/60 transition-colors hover:text-amber-400"
                 >
                   {link.name}
                 </Link>
@@ -57,7 +57,7 @@ export default function Footer() {
 
           <div>
             <h4 className="mb-3 text-[9px] font-bold uppercase tracking-[0.2em] text-white/28">Training</h4>
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-0.5">
               {footerLinks.training.map((link) =>
                 link.external ? (
                   <a
@@ -65,7 +65,7 @@ export default function Footer() {
                     href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-block py-1 text-xs text-white/48 transition-colors hover:text-amber-400"
+                    className="inline-flex min-h-11 items-center text-xs text-white/60 transition-colors hover:text-amber-400"
                   >
                     {link.name}
                   </a>
@@ -73,7 +73,7 @@ export default function Footer() {
                   <Link
                     key={link.name}
                     href={link.href}
-                    className="inline-block py-1 text-xs text-white/48 transition-colors hover:text-amber-400"
+                    className="inline-flex min-h-11 items-center text-xs text-white/60 transition-colors hover:text-amber-400"
                   >
                     {link.name}
                   </Link>
@@ -109,14 +109,14 @@ export default function Footer() {
             © {new Date().getFullYear()} GL Bajaj Institute of Technology &amp; Management. All rights reserved.
           </p>
           <div className="flex items-center gap-4 text-[10.5px]">
-            <Link href="/login" className="text-amber-500/55 transition-colors hover:text-amber-400">
+            <Link href="/login" className="inline-flex min-h-11 items-center text-amber-400/75 transition-colors hover:text-amber-300">
               Portal Login
             </Link>
             <a
               href="https://www.glbitm.org/placements"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-amber-500/55 transition-colors hover:text-amber-400"
+              className="inline-flex min-h-11 items-center text-amber-400/75 transition-colors hover:text-amber-300"
             >
               Placement Page ↗
             </a>

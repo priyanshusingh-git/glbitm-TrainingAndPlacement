@@ -85,7 +85,7 @@ function StepIndicator({ currentStep }: { currentStep: Step }) {
               </div>
               <div
                 className={cn(
-                  "text-center text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground",
+                  "whitespace-nowrap text-center text-[10px] font-semibold uppercase tracking-[0.04em] text-muted-foreground",
                   active && "text-amber-700",
                   done && "text-brown-800"
                 )}
@@ -355,13 +355,13 @@ function ForgotPasswordContent() {
 <main className="relative min-h-[100svh] overflow-hidden bg-brown-50 px-6 md:px-10 lg:h-full lg:min-h-0 lg:px-[5vw]">
         <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(232,160,32,0.08)_0%,transparent_70%)]" />
 
-        <div className="relative z-10 flex min-h-[100svh] w-full items-center justify-center overflow-x-hidden overflow-y-auto py-10 lg:h-full lg:min-h-0 lg:py-6">
+        <div className="relative z-10 flex min-h-[100svh] w-full items-center justify-center overflow-x-hidden overflow-y-auto py-6 sm:py-10 lg:h-full lg:min-h-0 lg:py-6">
         <div className="w-full max-w-[400px]">
           <MobileAuthHeader />
 
           {/* Header & Step Indicator */}
-          <div className="mb-8 animate-fade-up stagger-1 lg:mt-0">
-            <Heading variant="display-section" className="mb-2">
+          <div className="mb-6 animate-fade-up stagger-1 lg:mb-8 lg:mt-0">
+            <Heading variant="display-section" as="h1" className="mb-2">
               {step === 3 ? (
                 <>Reset <span className="text-amber-700 italic">password</span></>
               ) : (

@@ -253,47 +253,24 @@ export function Sidebar({ role }: SidebarProps) {
   const activePathname = optimisticPath || pathname
 
   return (
-    <>
-      {/* Mobile Drawer */}
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72 border-r border-sidebar-border bg-brown-900 p-0">
-          <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
-          <SheetDescription className="sr-only">
-            Mobile navigation menu for accessing dashboard sections.
-          </SheetDescription>
-          <NavContent 
-            role={role}
-            navItems={navItems}
-            collapsed={false}
-            mobileOpen={true}
-            activePathname={activePathname}
-            activeLoggingOut={activeLoggingOut}
-            onLinkClick={handleLinkClick}
-            onLogout={handleLogout}
-          />
-        </SheetContent>
-      </Sheet>
-
-      {/* Desktop Fixed Sidebar (Rock-solid fixed positioning) */}
-      <aside
-        onMouseEnter={expandOnHover ? handleMouseEnter : undefined}
-        onMouseLeave={expandOnHover ? handleMouseLeave : undefined}
-        className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden h-dvh max-h-screen flex-col border-r border-white/15 bg-brown-900 shadow-2xl transition-all duration-300 md:flex",
-          collapsed ? "w-16" : "w-64"
-        )}
-      >
-        <NavContent 
-          role={role}
-          navItems={navItems}
-          collapsed={collapsed}
-          mobileOpen={false}
-          activePathname={activePathname}
-          activeLoggingOut={activeLoggingOut}
-          onLinkClick={handleLinkClick}
-          onLogout={handleLogout}
-        />
-      </aside>
-    </>
+    <aside
+      onMouseEnter={expandOnHover ? handleMouseEnter : undefined}
+      onMouseLeave={expandOnHover ? handleMouseLeave : undefined}
+      className={cn(
+        "fixed inset-y-0 left-0 z-40 hidden h-dvh max-h-screen flex-col border-r border-white/15 bg-brown-900 shadow-2xl transition-all duration-300 md:flex",
+        collapsed ? "w-16" : "w-64"
+      )}
+    >
+      <NavContent 
+        role={role}
+        navItems={navItems}
+        collapsed={collapsed}
+        mobileOpen={false}
+        activePathname={activePathname}
+        activeLoggingOut={activeLoggingOut}
+        onLinkClick={handleLinkClick}
+        onLogout={handleLogout}
+      />
+    </aside>
   )
 }

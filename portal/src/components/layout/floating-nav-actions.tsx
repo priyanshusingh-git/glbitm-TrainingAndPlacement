@@ -17,6 +17,7 @@ const AUTH_PATHS = new Set([
 export function FloatingNavActions() {
   const pathname = usePathname()
   const [showTop, setShowTop] = useState(false)
+  const [footerVisible, setFooterVisible] = useState(false)
 
   useEffect(() => {
     const handleScroll = () => {
@@ -28,6 +29,21 @@ export function FloatingNavActions() {
     return () => window.removeEventListener("scroll", handleScroll)
   }, [])
 
+  useEffect(() => {
+    const footer = document.querySelector("footer")
+    if (!footer || typeof IntersectionObserver === "undefined") return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setFooterVisible(entry.isIntersecting)
+      },
+      { threshold: 0.05 }
+    )
+
+    observer.observe(footer)
+    return () => observer.disconnect()
+  }, [pathname])
+
   if (
     DASHBOARD_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
     AUTH_PATHS.has(pathname)
@@ -36,9 +52,10 @@ export function FloatingNavActions() {
   }
 
   const isHomePage = pathname === "/"
+  const isTopVisible = showTop && !footerVisible
 
   return (
-    <div className="fixed bottom-6 right-6 z-[640] flex flex-col items-end gap-3">
+    <div className="fixed bottom-4 right-4 z-[640] flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
       {!isHomePage && (
         <Link
           href="/"
@@ -55,8 +72,8 @@ export function FloatingNavActions() {
         aria-label="Go to top"
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
         className={cn(
-          "grid h-12 w-12 place-items-center rounded-full border border-amber-500/20 bg-gradient-to-br from-amber-500 to-amber-700 text-brown-900 shadow-[0_12px_32px_rgba(232,160,32,0.35)] transition duration-200 hover:-translate-y-0.5 hover:brightness-110",
-          showTop ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
+          "grid h-11 w-11 place-items-center rounded-full border border-amber-500/20 bg-gradient-to-br from-amber-500 to-amber-700 text-brown-900 shadow-[0_12px_32px_rgba(232,160,32,0.35)] transition duration-200 hover:-translate-y-0.5 hover:brightness-110 sm:h-12 sm:w-12",
+          isTopVisible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
         )}
       >
         <ChevronUp className="h-5 w-5" />

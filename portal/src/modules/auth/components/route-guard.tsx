@@ -8,6 +8,12 @@ import { GLBajajReloadLoader } from "@/components/ui/glbajaj-reload-loader";
 interface RouteGuardProps {
   children: React.ReactNode;
   allowedRoles: ("STUDENT" | "ADMIN" | "TRAINER" | "RECRUITER")[];
+  initialUser?: {
+    id: string;
+    email: string;
+    role: "STUDENT" | "ADMIN" | "TRAINER" | "RECRUITER";
+    mustChangePassword?: boolean;
+  } | null;
 }
 
 function getDashboardPath(role: string) {
@@ -20,32 +26,36 @@ function getDashboardPath(role: string) {
   }
 }
 
-export function RouteGuard({ children, allowedRoles }: RouteGuardProps) {
+export function RouteGuard({ children, allowedRoles, initialUser = null }: RouteGuardProps) {
   const { user, isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
+  const effectiveUser = user ?? initialUser;
+  const effectiveAuthenticated = isAuthenticated || Boolean(initialUser);
+  const effectiveLoading = isLoading && !initialUser;
+
   useEffect(() => {
-    if (isLoading) return;
-    if (!isAuthenticated) {
+    if (effectiveLoading) return;
+    if (!effectiveAuthenticated) {
       router.replace("/login");
       return;
     }
-    if (user && !allowedRoles.includes(user.role)) {
-      router.replace(getDashboardPath(user.role));
+    if (effectiveUser && !allowedRoles.includes(effectiveUser.role)) {
+      router.replace(getDashboardPath(effectiveUser.role));
       return;
     }
-    if (user?.mustChangePassword && pathname !== "/change-password") {
+    if (effectiveUser?.mustChangePassword && pathname !== "/change-password") {
       router.replace("/change-password");
       return;
     }
-  }, [isLoading, isAuthenticated, user, router, pathname, allowedRoles]);
+  }, [effectiveLoading, effectiveAuthenticated, effectiveUser, router, pathname, allowedRoles]);
 
-  if (isLoading) {
+  if (effectiveLoading) {
     return <GLBajajReloadLoader />;
   }
 
-  if (!isAuthenticated || !user || !allowedRoles.includes(user.role) || (user.mustChangePassword && pathname !== "/change-password")) {
+  if (!effectiveAuthenticated || !effectiveUser || !allowedRoles.includes(effectiveUser.role) || (effectiveUser.mustChangePassword && pathname !== "/change-password")) {
     return null;
   }
 

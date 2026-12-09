@@ -198,8 +198,8 @@ function StatCard({ icon, label, value, badge, badgeColor }: { icon: React.React
 
   return (
     <div className="card-base p-4 sm:p-6 flex flex-col gap-4 group">
-      <div className="flex items-center justify-between">
-        <div className="flex h-12 w-12 items-center justify-center rounded-sm bg-muted/40 group-hover:bg-brown-800/5 transition-colors">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-sm bg-muted/40 group-hover:bg-brown-800/5 transition-colors">
           {icon}
         </div>
         <span className={cn("rounded-sm px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ring-1 ring-inset", badgeColors[badgeColor] || badgeColors.muted)}>
@@ -207,7 +207,7 @@ function StatCard({ icon, label, value, badge, badgeColor }: { icon: React.React
         </span>
       </div>
       <div className="flex flex-col">
-        <span className="font-display text-4xl font-bold tabular-nums text-foreground">{value}</span>
+        <span className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tabular-nums text-foreground">{value}</span>
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
       </div>
     </div>
@@ -216,17 +216,17 @@ function StatCard({ icon, label, value, badge, badgeColor }: { icon: React.React
 
 function DriveItem({ name, role, package: pkg, date }: { name: string, role: string, package: string, date: string }) {
   return (
-    <div className="flex items-center justify-between border-b border-border/40 pb-4 last:border-0 last:pb-0 group">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-muted/30 group-hover:bg-brown-800/10 transition-colors">
+    <div className="flex items-center justify-between gap-3 border-b border-border/40 pb-4 last:border-0 last:pb-0 group">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-muted/30 group-hover:bg-brown-800/10 transition-colors">
            <Building2 className="h-5 w-5 text-muted-foreground group-hover:text-brown-800 transition-colors" />
         </div>
-        <div className="flex flex-col">
-          <span className="text-sm font-bold text-foreground">{name}</span>
-          <span className="text-[11px] text-muted-foreground">{role}</span>
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-bold text-foreground">{name}</span>
+          <span className="truncate text-[11px] text-muted-foreground">{role}</span>
         </div>
       </div>
-      <div className="flex flex-col items-end">
+      <div className="flex shrink-0 flex-col items-end">
         <span className="text-sm font-bold text-amber-500 tabular-nums">{pkg}</span>
         <span className="text-[10px] text-muted-foreground tabular-nums">{date}</span>
       </div>

@@ -3,6 +3,7 @@ import { authorize } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { broadcastMessage } from '@/lib/realtime';
+import { evaluateStudentEligibility } from '@/lib/eligibility';
 
 export async function POST(req: NextRequest) {
   const authResult = await authorize(req, ['STUDENT']);
@@ -54,44 +55,10 @@ export async function POST(req: NextRequest) {
     if (existing) return NextResponse.json({ error: 'You have already applied for this placement drive.' }, { status: 400 });
 
     // 1. Institutional Eligibility Checks
-    // Parse criteria from eligibilityCriteria (supports JSON structure or text)
-    let criteria: { minCgpa?: number; allowedBranches?: string[]; maxBacklogs?: number; minClass10?: number; minClass12?: number } = {};
-    if (drive.eligibilityCriteria) {
-      try {
-        if (drive.eligibilityCriteria.startsWith('{')) {
-          criteria = JSON.parse(drive.eligibilityCriteria);
-        } else {
-          // Extract heuristics from text like "CGPA >= 7.5"
-          const cgpaMatch = drive.eligibilityCriteria.match(/cgpa\s*[≥>=]\s*([\d.]+)/i);
-          if (cgpaMatch) criteria.minCgpa = parseFloat(cgpaMatch[1]);
-        }
-      } catch (e) {
-        // fallback
-      }
-    }
-
-    // CGPA Validation
-    if (criteria.minCgpa !== undefined && (student.cgpa || 0) < criteria.minCgpa) {
+    const eligibility = evaluateStudentEligibility(student, drive);
+    if (!eligibility.isEligible) {
       return NextResponse.json({
-        error: `Eligibility Requirement: Minimum CGPA of ${criteria.minCgpa} required (Your CGPA: ${student.cgpa || 'N/A'}).`
-      }, { status: 400 });
-    }
-
-    // Branch Validation
-    if (criteria.allowedBranches && criteria.allowedBranches.length > 0 && student.branch) {
-      const isAllowed = criteria.allowedBranches.some(b => b.toLowerCase() === student.branch?.toLowerCase());
-      if (!isAllowed) {
-        return NextResponse.json({
-          error: `Eligibility Requirement: Drive is restricted to ${criteria.allowedBranches.join(', ')} branches (Your Branch: ${student.branch}).`
-        }, { status: 400 });
-      }
-    }
-
-    // Backlog Validation
-    const totalBacklogs = (student.semesterResults || []).reduce((acc, sem) => acc + (sem.backlogs || 0), 0);
-    if (criteria.maxBacklogs !== undefined && totalBacklogs > criteria.maxBacklogs) {
-      return NextResponse.json({
-        error: `Eligibility Requirement: Maximum ${criteria.maxBacklogs} active backlogs allowed (Your Active Backlogs: ${totalBacklogs}).`
+        error: `Eligibility Requirement: ${eligibility.reasons.join(' ')}`
       }, { status: 400 });
     }
 

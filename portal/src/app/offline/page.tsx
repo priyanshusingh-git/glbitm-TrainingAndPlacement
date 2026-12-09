@@ -1,6 +1,7 @@
 "use client"
 
 import { Heading } from "@/components/ui/heading"
+import { Button } from "@/components/ui/button"
 
 export default function OfflinePage() {
   return (
@@ -10,12 +11,12 @@ export default function OfflinePage() {
       <p className="text-muted-foreground max-w-xs text-sm leading-relaxed">
         No internet connection. Pages you've previously visited are still available.
       </p>
-      <button
+      <Button
         onClick={() => window.location.reload()}
-        className="min-h-[44px] rounded-lg bg-brown-800 hover:bg-brown-900 px-6 text-sm font-semibold text-white active:scale-95 transition-transform"
+        className="min-h-[44px]"
       >
         Try again
-      </button>
+      </Button>
     </div>
   )
 }

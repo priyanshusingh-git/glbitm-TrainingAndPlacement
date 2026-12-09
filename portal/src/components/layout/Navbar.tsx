@@ -113,7 +113,7 @@ export default function Navbar() {
             href="https://www.glbitm.org/placements"
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-md px-2.5 py-1.5 text-[11.5px] font-medium text-white/26 transition-colors hover:text-white/55"
+            className="rounded-md px-2.5 py-1.5 text-[11.5px] font-medium text-white/65 transition-colors hover:text-white"
           >
             Brochure ↗
           </a>
@@ -127,9 +127,17 @@ export default function Navbar() {
         </div>
       </nav>
 
+      {isOpen && (
+        <div
+          aria-hidden="true"
+          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 top-[68px] z-[580] bg-black/55 backdrop-blur-xs lg:hidden"
+        />
+      )}
+
       <div
         className={cn(
-          "fixed left-0 right-0 top-[68px] z-[590] border-b border-amber-500/12 bg-brown-900/99 px-5 pb-5 pt-2 backdrop-blur-xl transition-transform duration-300 lg:hidden",
+          "fixed left-0 right-0 top-[68px] z-[590] border-b border-amber-500/12 bg-brown-900/99 px-5 pb-5 pt-3 backdrop-blur-xl transition-transform duration-300 lg:hidden",
           isOpen ? "translate-y-0" : "-translate-y-[115%]"
         )}
       >

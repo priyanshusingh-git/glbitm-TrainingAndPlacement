@@ -6,6 +6,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { cn, getImageUrl } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Heading } from "@/components/ui/heading";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  PrestigeDialogHeader,
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -335,9 +337,9 @@ export default function ProfileClient({ id }: ProfileClientProps) {
 
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                <Heading variant="page-title" className="text-2xl sm:text-3xl font-black text-white">
                   {student.name || "Unnamed Student"}
-                </h1>
+                </Heading>
                 <Badge
                   variant="outline"
                   className={cn(
@@ -1118,17 +1120,14 @@ export default function ProfileClient({ id }: ProfileClientProps) {
 
       {/* Manage Locks Dialog */}
       <Dialog open={manageLocksOpen} onOpenChange={setManageLocksOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg font-bold">
-              <ShieldAlert className="h-5 w-5 text-rose-500" /> Profile Access Permissions
-            </DialogTitle>
-            <DialogDescription>
-              Control global and section-level edit locks for this student.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+          <PrestigeDialogHeader
+            icon={<ShieldAlert className="h-5 w-5" />}
+            title="Profile Access Permissions"
+            description="Control global and section-level edit locks for this student."
+          />
 
-          <div className="space-y-5 pt-2">
+          <div className="p-6 space-y-5">
             <div className="flex items-center justify-between p-4 bg-muted/40 rounded-md border border-border/60">
               <div className="flex items-center gap-3">
                 <div className={cn("p-2 rounded-full", student.isProfileLocked ? "bg-rose-500/10 text-rose-600" : "bg-emerald-500/10 text-emerald-600")}>

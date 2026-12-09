@@ -30,7 +30,7 @@ export default function Policy() {
               href="https://www.glbitm.org/placements"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-brown-800 transition-colors hover:text-amber-700"
+              className="inline-flex min-h-11 items-center font-semibold text-brown-800 transition-colors hover:text-amber-700"
             >
               Read full policy →
             </a>

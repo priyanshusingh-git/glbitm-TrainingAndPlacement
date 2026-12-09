@@ -46,6 +46,7 @@ import {
  DialogHeader,
  DialogTitle,
  DialogTrigger,
+ PrestigeDialogHeader,
 } from"@/components/ui/dialog"
 import { Label } from"@/components/ui/label"
 import { useToast } from"@/hooks/use-toast"
@@ -1441,22 +1442,18 @@ export default function StudentsClient() {
 
       {/* Manage Locks Dialog */}
  <Dialog open={manageLocksOpen} onOpenChange={setManageLocksOpen}>
- <DialogContent className="max-w-md">
- <DialogHeader>
- <DialogTitle className="flex items-center gap-2">
- <ShieldAlert className="h-5 w-5 text-rose-500" />
- Profile Access Management
- </DialogTitle>
- <DialogDescription>
- Control which sections of the profile a student can edit.
- </DialogDescription>
- </DialogHeader>
+ <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+ <PrestigeDialogHeader
+ icon={<ShieldAlert className="h-5 w-5" />}
+ title="Profile Access Management"
+ description="Control which sections of the profile a student can edit."
+ />
  {(() => {
  const student = students.find(s => s.id === editingStudentId);
  if (!student) return null;
 
  return (
- <div className="space-y-6 pt-4">
+ <div className="p-6 space-y-5">
  <div className="flex items-center justify-between p-4 bg-muted/40 rounded-md border border-brown-800/10">
  <div className="flex items-center gap-3">
  <div className={`p-2 rounded-full ${student.isProfileLocked ? 'bg-rose-500/10 text-rose-600' : 'bg-emerald-500/10 text-emerald-600'}`}>

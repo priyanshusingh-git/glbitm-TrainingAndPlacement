@@ -23,7 +23,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
  return (
  <thead
  data-slot="table-header"
- className={cn('bg-muted/10 [&_tr]:border-b [&_tr]:border-border/70', className)}
+ className={cn('bg-muted/40 [&_tr]:border-b [&_tr]:border-border/70', className)}
  {...props}
  />
  )

@@ -3,6 +3,7 @@ import { authorize } from '@/lib/auth-middleware';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/db';
 import { getPlacementDrives, createPlacementDrive } from '@/services/placement.service';
+import { evaluateStudentEligibility } from '@/lib/eligibility';
 
 /**
  * GET /api/placements - Fetch all placement drives
@@ -12,16 +13,38 @@ export async function GET(req: NextRequest) {
   if (authResult instanceof NextResponse) return authResult;
 
   try {
-    let studentId: string | undefined = undefined;
     if (authResult.role === 'STUDENT' && authResult.id) {
-      const profile = await prisma.studentProfile.findUnique({
+      const student = await prisma.studentProfile.findUnique({
         where: { userId: authResult.id },
-        select: { id: true },
+        select: {
+          id: true,
+          cgpa: true,
+          branch: true,
+          class10Percentage: true,
+          class12Percentage: true,
+          semesterResults: {
+            select: {
+              sgpa: true,
+              backlogs: true,
+            },
+          },
+        },
       });
-      studentId = profile?.id;
+
+      if (!student) {
+        return NextResponse.json([]);
+      }
+
+      const drives = await getPlacementDrives(student.id);
+      const eligibleDrives = drives.filter(
+        (drive) =>
+          evaluateStudentEligibility(student, drive).isEligible ||
+          (drive.applications && drive.applications.length > 0)
+      );
+      return NextResponse.json(eligibleDrives);
     }
 
-    const drives = await getPlacementDrives(studentId);
+    const drives = await getPlacementDrives();
     return NextResponse.json(drives);
   } catch (error) {
     logger.error("GET Placements Error:", error);

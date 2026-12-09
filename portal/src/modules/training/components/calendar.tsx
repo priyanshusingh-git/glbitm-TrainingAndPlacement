@@ -29,17 +29,17 @@ export function TrainingCalendar({ sessions }: TrainingCalendarProps) {
 
  const renderHeader = () => {
  return (
- <div className="flex items-center justify-between mb-8 px-4">
- <div className="flex items-center gap-6">
- <div className="bg-brown-800/10 p-3 rounded-md border border-brown-800/20 shadow-lg shadow-primary/5">
- <CalendarIcon className="h-7 w-7 text-brown-800" />
+ <div className="flex flex-col gap-4 mb-6 sm:mb-8 px-1 sm:px-4 sm:flex-row sm:items-center sm:justify-between">
+ <div className="flex items-center gap-3 sm:gap-6">
+ <div className="bg-brown-800/10 p-2.5 sm:p-3 rounded-md border border-brown-800/20 shadow-lg shadow-primary/5">
+ <CalendarIcon className="h-5 w-5 sm:h-7 sm:w-7 text-brown-800" />
  </div>
  <div>
- <Heading variant="page-title" as="h2" className="uppercase tracking-tighter">{format(currentMonth,"MMMM yyyy")}</Heading>
+ <Heading variant="page-title" as="h2" className="uppercase tracking-tighter text-xl sm:text-3xl">{format(currentMonth,"MMMM yyyy")}</Heading>
  <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.2em] mt-1">Operational Timeline & Logistics</p>
  </div>
  </div>
- <div className="flex items-center gap-2 bg-muted/20 backdrop-blur-md p-2 rounded-md border border-border/40">
+ <div className="flex items-center justify-between sm:justify-start gap-2 bg-muted/20 backdrop-blur-md p-1.5 sm:p-2 rounded-md border border-border/40">
  <Button variant="ghost" size="icon" onClick={prevMonth} className="h-10 w-10 hover:bg-background/50 rounded-md">
  <ChevronLeft className="h-5 w-5" />
  </Button>
@@ -76,7 +76,7 @@ export function TrainingCalendar({ sessions }: TrainingCalendarProps) {
  const allDays = eachDayOfInterval({ start: startDate, end: endDate })
 
  return (
- <div className="grid grid-cols-7 gap-px bg-border/40 border border-border/40 rounded-[2.5rem] overflow-hidden shadow-2xl">
+ <div className="grid grid-cols-7 gap-px bg-border/40 border border-border/40 rounded-xl lg:rounded-[2.5rem] overflow-hidden shadow-2xl">
  {allDays.map((d, i) => {
  const isSelected = isSameDay(d, selectedDate)
  const isCurrentMonth = isSameMonth(d, monthStart)
@@ -86,7 +86,7 @@ export function TrainingCalendar({ sessions }: TrainingCalendarProps) {
  <div
  key={i}
  className={cn(
-"min-h-[140px] bg-background/40 backdrop-blur-sm p-4 transition-all cursor-pointer hover:bg-muted/10 group relative",
+"min-h-[54px] sm:min-h-[96px] lg:min-h-[140px] bg-background/40 backdrop-blur-sm p-1.5 sm:p-2.5 lg:p-4 transition-all cursor-pointer hover:bg-muted/10 group relative",
  !isCurrentMonth &&"bg-muted/5 opacity-40",
  isSelected &&"bg-brown-800/[0.03] ring-2 ring-amber-500/40 ring-inset z-10"
  )}

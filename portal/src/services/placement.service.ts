@@ -1,4 +1,7 @@
 import prisma from '@/lib/db';
+import { evaluateStudentEligibility } from '@/lib/eligibility';
+import { broadcastMessage } from '@/lib/realtime';
+import { logger } from '@/lib/logger';
 
 /**
  * Server-side service for placement-related database operations.
@@ -22,6 +25,81 @@ export const getPlacementDrives = async (studentId?: string) => {
   });
 };
 
+export const notifyEligibleStudentsForDrive = async (drive: {
+  id: string;
+  role: string;
+  ctc: string;
+  date: Date;
+  status: string;
+  eligibilityCriteria: string | null;
+  company: { name: string };
+}) => {
+  if (['completed', 'cancelled'].includes(drive.status.toLowerCase())) {
+    return 0;
+  }
+
+  const students = await prisma.studentProfile.findMany({
+    where: { user: { role: 'STUDENT' } },
+    select: {
+      userId: true,
+      cgpa: true,
+      branch: true,
+      class10Percentage: true,
+      class12Percentage: true,
+      semesterResults: {
+        select: {
+          sgpa: true,
+          backlogs: true,
+        },
+      },
+    },
+  });
+
+  const eligibleUserIds = students
+    .filter((student) => evaluateStudentEligibility(student, drive).isEligible)
+    .map((student) => student.userId)
+    .filter(Boolean);
+
+  if (eligibleUserIds.length === 0) {
+    return 0;
+  }
+
+  const formattedDate = new Date(drive.date).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const title = `New Placement Drive: ${drive.company.name}`;
+  const message = `You are eligible for ${drive.role}${drive.ctc ? ` (${drive.ctc})` : ''} at ${drive.company.name}. Drive Date: ${formattedDate}.`;
+  const type = 'INFO';
+
+  await prisma.notification.createMany({
+    data: eligibleUserIds.map((userId) => ({
+      userId,
+      title,
+      message,
+      type,
+    })),
+  });
+
+  await Promise.allSettled(
+    eligibleUserIds.flatMap((userId) => [
+      broadcastMessage({
+        channel: `user-${userId}`,
+        event: 'notification',
+        payload: { title, message, type, createdAt: new Date() },
+      }),
+      broadcastMessage({
+        channel: `student-${userId}`,
+        event: 'data-update',
+        payload: { driveId: drive.id, action: 'DRIVE_CREATED' },
+      }),
+    ])
+  );
+
+  return eligibleUserIds.length;
+};
+
 export const createPlacementDrive = async (data: {
   companyId: string;
   role: string;
@@ -37,7 +115,7 @@ export const createPlacementDrive = async (data: {
   eligibilityCriteria?: string;
   status?: string;
 }) => {
-  return prisma.placementDrive.create({
+  const drive = await prisma.placementDrive.create({
     data: {
       companyId: data.companyId,
       role: data.role,
@@ -57,6 +135,14 @@ export const createPlacementDrive = async (data: {
       company: true,
     },
   });
+
+  try {
+    await notifyEligibleStudentsForDrive(drive);
+  } catch (err) {
+    logger.warn('Failed to notify eligible students for new placement drive:', err);
+  }
+
+  return drive;
 };
 
 export const getPlacementStats = async () => {

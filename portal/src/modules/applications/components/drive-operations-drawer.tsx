@@ -31,10 +31,8 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  PrestigeDialogHeader,
 } from "@/components/ui/dialog"
 import {
   DropdownMenu,
@@ -102,8 +100,8 @@ export interface DriveOperationsDrawerProps {
 const STAGES = [
   { id: "applied", label: "Applied", color: "bg-muted/60 text-muted-foreground border-border" },
   { id: "shortlisted", label: "Test Shortlisted", color: "bg-amber-500/10 text-amber-700 border-amber-500/30" },
-  { id: "interview_round_1", label: "Tech Round 1", color: "bg-blue-500/10 text-blue-700 border-blue-500/30" },
-  { id: "interview_round_2", label: "Tech Round 2", color: "bg-indigo-500/10 text-indigo-700 border-indigo-500/30" },
+  { id: "interview_round_1", label: "Tech Round 1", color: "bg-amber-500/10 text-amber-800 border-amber-500/30" },
+  { id: "interview_round_2", label: "Tech Round 2", color: "bg-brown-800/10 text-brown-800 border-brown-800/30" },
   { id: "hr_round", label: "HR Round", color: "bg-purple-500/10 text-purple-700 border-purple-500/30" },
   { id: "placed", label: "Placed / Offered", color: "bg-emerald-500/10 text-emerald-700 border-emerald-500/30" },
   { id: "rejected", label: "Not Selected", color: "bg-rose-500/10 text-rose-700 border-rose-500/30" },
@@ -801,24 +799,20 @@ export function DriveOperationsDrawer({
       {/* 🚀 MODAL: BULK STAGE ADVANCEMENT                                         */}
       {/* ════════════════════════════════════════════════════════════════════════ */}
       <Dialog open={isBulkMoveOpen} onOpenChange={setIsBulkMoveOpen}>
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-amber-600" />
-              Advance {selectedIds.length} Selected Candidates
-            </DialogTitle>
-            <DialogDescription>
-              Batch update the recruitment round and optionally configure interview timing and room venue.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="sm:max-w-[500px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+          <PrestigeDialogHeader
+            icon={<Sparkles className="h-5 w-5" />}
+            title={`Advance ${selectedIds.length} Selected Candidates`}
+            description="Batch update the recruitment round and optionally configure interview timing and room venue."
+          />
 
-          <div className="space-y-4 py-3">
+          <div className="p-6 space-y-5">
             <div className="space-y-1.5">
               <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
                 Target Stage / Round <span className="text-destructive">*</span>
               </Label>
               <Select value={bulkTargetStage} onValueChange={setBulkTargetStage}>
-                <SelectTrigger className="h-10">
+                <SelectTrigger className="h-10 rounded-sm bg-card border-border/80 text-sm">
                   <SelectValue placeholder="Select target stage" />
                 </SelectTrigger>
                 <SelectContent>
@@ -834,55 +828,55 @@ export function DriveOperationsDrawer({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
-                  Interview Venue / Lab
+                  Interview Venue / Lab <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
                 </Label>
                 <Input
                   placeholder="e.g. Lab 3 / Seminar Hall"
                   value={bulkVenue}
                   onChange={(e) => setBulkVenue(e.target.value)}
-                  className="h-10 text-xs"
+                  className="h-10 rounded-sm bg-card border-border/80 text-sm"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
-                  Reporting Slot Time
+                  Reporting Slot Time <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
                 </Label>
                 <Input
                   placeholder="e.g. 10:30 AM Slot"
                   value={bulkSlot}
                   onChange={(e) => setBulkSlot(e.target.value)}
-                  className="h-10 text-xs"
+                  className="h-10 rounded-sm bg-card border-border/80 text-sm"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
-                Instructions / Remarks
+                Instructions / Remarks <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
               </Label>
               <Input
                 placeholder="e.g. Bring 2 hard copies of resume and college ID card."
                 value={bulkRemarks}
                 onChange={(e) => setBulkRemarks(e.target.value)}
-                className="h-10 text-xs"
+                className="h-10 rounded-sm bg-card border-border/80 text-sm"
               />
             </div>
-          </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsBulkMoveOpen(false)} disabled={submittingBulk}>
-              Cancel
-            </Button>
-            <Button onClick={handleExecuteBulkUpdate} disabled={submittingBulk} className="font-semibold bg-brown-800 hover:bg-brown-900 text-cream">
-              {submittingBulk ? (
-                <span className="flex items-center gap-1.5">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Updating...
-                </span>
-              ) : (
-                `Advance ${selectedIds.length} Students`
-              )}
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsBulkMoveOpen(false)} disabled={submittingBulk}>
+                Cancel
+              </Button>
+              <Button onClick={handleExecuteBulkUpdate} disabled={submittingBulk} className="min-w-[160px] font-semibold">
+                {submittingBulk ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Updating...
+                  </span>
+                ) : (
+                  `Advance ${selectedIds.length} Students`
+                )}
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -890,37 +884,33 @@ export function DriveOperationsDrawer({
       {/* 📥 MODAL: SHORTLIST IMPORTER (PASTE ROLL NUMBERS / CSV)                  */}
       {/* ════════════════════════════════════════════════════════════════════════ */}
       <Dialog open={isImportShortlistOpen} onOpenChange={setIsImportShortlistOpen}>
-        <DialogContent className="sm:max-w-[540px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileSpreadsheet className="h-5 w-5 text-brown-800" />
-              Import Shortlist from Test / Recruiter
-            </DialogTitle>
-            <DialogDescription>
-              Paste candidate Roll Numbers or Official Emails received from the test platform (HackerRank, Amcat, TCS iON, Mettle) or company HR.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="sm:max-w-[540px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+          <PrestigeDialogHeader
+            icon={<FileSpreadsheet className="h-5 w-5" />}
+            title="Import Shortlist from Test / Recruiter"
+            description="Paste candidate Roll Numbers or Official Emails received from the test platform (HackerRank, Amcat, TCS iON, Mettle) or company HR."
+          />
 
-          <div className="space-y-4 py-3">
+          <div className="p-6 space-y-5">
             <div className="space-y-1.5">
               <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
-                Paste Roll Numbers or Emails (Separated by newlines or commas)
+                Paste Roll Numbers or Emails (Separated by newlines or commas) <span className="text-destructive">*</span>
               </Label>
               <textarea
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
                 placeholder={"210097010001\n210097010005\naarav.sharma@glbitm.ac.in\n210097010022"}
                 rows={6}
-                className="w-full rounded-sm border border-border/80 bg-muted/20 p-3 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-brown-800"
+                className="w-full rounded-sm border border-border/80 bg-card p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-brown-800/20"
               />
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
-                Advance Matched Candidates To:
+                Advance Matched Candidates To <span className="text-destructive">*</span>
               </Label>
               <Select value={importTargetStage} onValueChange={setImportTargetStage}>
-                <SelectTrigger className="h-10">
+                <SelectTrigger className="h-10 rounded-sm bg-card border-border/80 text-sm">
                   <SelectValue placeholder="Select target stage" />
                 </SelectTrigger>
                 <SelectContent>
@@ -932,26 +922,26 @@ export function DriveOperationsDrawer({
                 </SelectContent>
               </Select>
             </div>
-          </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsImportShortlistOpen(false)} disabled={submittingBulk}>
-              Cancel
-            </Button>
-            <Button
-              onClick={handleExecuteImportShortlist}
-              disabled={submittingBulk || !importText.trim()}
-              className="font-semibold bg-brown-800 hover:bg-brown-900 text-cream"
-            >
-              {submittingBulk ? (
-                <span className="flex items-center gap-1.5">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Processing...
-                </span>
-              ) : (
-                "Process & Update Shortlist"
-              )}
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsImportShortlistOpen(false)} disabled={submittingBulk}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleExecuteImportShortlist}
+                disabled={submittingBulk || !importText.trim()}
+                className="min-w-[180px] font-semibold"
+              >
+                {submittingBulk ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Processing...
+                  </span>
+                ) : (
+                  "Process & Update Shortlist"
+                )}
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 

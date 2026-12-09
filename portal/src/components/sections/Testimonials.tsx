@@ -65,10 +65,13 @@ export default function Testimonials() {
 
         <div className="overflow-hidden rounded-[24px]">
           <div className="flex overflow-x-auto snap-x snap-mandatory hide-scrollbar gap-4 p-0 md:grid md:grid-cols-2 lg:grid-cols-3 [mask-image:linear-gradient(to_right,white_85%,transparent)] md:[mask-image:none] pb-2 md:pb-0">
-            {pages[page]?.map((testimonial) => (
+            {pages[page]?.map((testimonial, index, list) => (
               <article
                 key={`${testimonial.name}-${testimonial.company}`}
-                className="min-w-[85vw] snap-center md:min-w-0 relative flex flex-col overflow-hidden rounded-md border border-white/8 bg-white/5 px-4 py-5 transition hover:bg-white/8 animate-in fade-in slide-in-from-right-1 duration-300"
+                className={cn(
+                  "min-w-[85vw] snap-center md:min-w-0 relative flex flex-col overflow-hidden rounded-md border border-white/8 bg-white/5 px-4 py-5 transition hover:bg-white/8 animate-in fade-in slide-in-from-right-1 duration-300",
+                  list.length === 3 && index === 2 && "md:col-span-2 md:mx-auto md:w-full md:max-w-[calc(50%-0.5rem)] lg:col-span-1 lg:max-w-none"
+                )}
               >
                     <div className="mb-4 flex flex-wrap items-center gap-2">
                       <div className="font-display text-[20px] font-bold tracking-[-0.02em] text-amber-400">
@@ -104,18 +107,22 @@ export default function Testimonials() {
           </div>
         </div>
 
-        <div className="mt-4 flex justify-center gap-1.5">
+        <div className="mt-4 flex justify-center gap-1">
           {pages.map((_, index) => (
             <button
               key={index}
               type="button"
               aria-label={`Go to testimonial page ${index + 1}`}
               onClick={() => setPage(index)}
-              className={cn(
-                "h-1.5 rounded-full bg-white/17 px-2 py-5 transition-all",
-                page === index ? "w-4 bg-amber-500" : "w-1.5"
-              )}
-            />
+              className="flex min-h-11 min-w-8 items-center justify-center px-1.5"
+            >
+              <span
+                className={cn(
+                  "h-1.5 rounded-full transition-all",
+                  page === index ? "w-5 bg-amber-500" : "w-1.5 bg-white/25 hover:bg-white/45"
+                )}
+              />
+            </button>
           ))}
         </div>
       </div>

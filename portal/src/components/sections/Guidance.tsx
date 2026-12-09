@@ -64,8 +64,8 @@ export default function Guidance() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn(
-                      "mt-3 inline-block text-xs font-semibold text-brown-800 transition-colors hover:text-amber-700",
-                      isExpanded ? "block" : "hidden md:inline-block"
+                      "mt-2 inline-flex min-h-11 items-center text-xs font-semibold text-brown-800 transition-colors hover:text-amber-700",
+                      isExpanded ? "inline-flex" : "hidden md:inline-flex"
                     )}
                   >
                     {feature.cta.label}

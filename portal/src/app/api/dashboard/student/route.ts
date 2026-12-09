@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authorize } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
+import { evaluateStudentEligibility } from '@/lib/eligibility';
 
 // Local L1 Cache for Student Dashboard Global (user-independent) Queries
 interface CacheEntry<T> {
@@ -10,24 +11,11 @@ interface CacheEntry<T> {
 }
 
 const dashboardCache = {
-  eligibleDrivesCount: null as CacheEntry<number> | null,
   upcomingTests: null as CacheEntry<any[]> | null,
   openDrives: null as CacheEntry<any[]> | null,
 };
 
 const CACHE_TTL_MS = 30000; // 30 seconds cache
-
-async function getCachedEligibleDrivesCount() {
-  const now = Date.now();
-  if (dashboardCache.eligibleDrivesCount && dashboardCache.eligibleDrivesCount.expiresAt > now) {
-    return dashboardCache.eligibleDrivesCount.data;
-  }
-  const data = await prisma.placementDrive.count({
-    where: { status: 'scheduled' }
-  });
-  dashboardCache.eligibleDrivesCount = { data, expiresAt: now + CACHE_TTL_MS };
-  return data;
-}
 
 async function getCachedUpcomingTests() {
   const now = Date.now();
@@ -49,9 +37,9 @@ async function getCachedOpenDrives() {
     return dashboardCache.openDrives.data;
   }
   const data = await prisma.placementDrive.findMany({
-    where: { status: 'scheduled' },
+    where: { status: { in: ['scheduled', 'ongoing'] } },
     include: { company: true },
-    take: 3
+    orderBy: { date: 'asc' },
   });
   dashboardCache.openDrives = { data, expiresAt: now + CACHE_TTL_MS };
   return data;
@@ -85,7 +73,7 @@ export async function GET(req: NextRequest) {
  // But Prisma include is fine.
 
  // Parallelize independent student relation & cached global queries
- const [results, applications, trainingBatches, eligibleDrivesCount] = await Promise.all([
+ const [results, applications, trainingBatches, openDrives] = await Promise.all([
    prisma.testResult.findMany({
      where: { studentId: student.id },
      include: { test: true }
@@ -98,8 +86,13 @@ export async function GET(req: NextRequest) {
      where: { students: { some: { id: student.id } } },
      include: { instructor: true }
    }),
-   getCachedEligibleDrivesCount(),
+   getCachedOpenDrives(),
  ]);
+
+ const eligibleOpenDrives = openDrives.filter(
+   (drive: any) => evaluateStudentEligibility(student, drive).isEligible
+ );
+ const eligibleDrivesCount = eligibleOpenDrives.length;
 
     // 1. Overview Stats
     // 1.1 CGPA Calculation (Profile CGPA or Semester Results Average)
@@ -185,18 +178,18 @@ export async function GET(req: NextRequest) {
 
   const upcomingTests = await getCachedUpcomingTests();
 
-  // 4. Placement Section Data
-  const openDrives = await getCachedOpenDrives();
-
- const placementOpportunities = openDrives.map((drive: any) => {
+  // 4. Placement Section Data (only eligible drives for this student)
+ const placementOpportunities = eligibleOpenDrives.slice(0, 3).map((drive: any) => {
  const isApplied = applications.some((app: any) => app.driveId === drive.id);
  return {
  id: drive.id,
- company: drive.company.name,
+ company: drive.company,
  role: drive.role,
  location: drive.location,
+ ctc: drive.ctc,
  package: drive.ctc,
- deadline: new Date(drive.date).toLocaleDateString(),
+ date: drive.date,
+ deadline: drive.deadline ? new Date(drive.deadline).toLocaleDateString() : new Date(drive.date).toLocaleDateString(),
  applied: isApplied
  };
  });

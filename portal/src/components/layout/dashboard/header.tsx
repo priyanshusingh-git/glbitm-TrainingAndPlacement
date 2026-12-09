@@ -1,7 +1,8 @@
 "use client"
 
 import React, { useState } from"react"
-import { Bell, BellRing, CheckCheck, Search, Menu, PanelLeft, Home, ChevronLeft, Loader2 } from"lucide-react"
+import Image from"next/image"
+import { Bell, BellRing, CheckCheck, Search, PanelLeft, Home, ChevronLeft, Loader2 } from"lucide-react"
 import { usePathname } from"next/navigation"
 import {
  Breadcrumb,
@@ -56,7 +57,7 @@ interface HeaderProps {
 }
 
 export function Header({ role, user, headerAction }: HeaderProps) {
- const { setMobileOpen, collapsed, setCollapsed } = useSidebar()
+ const { collapsed, setCollapsed } = useSidebar()
  const { notifications, unreadCount, isLoading: notificationsLoading, markAsRead, markAllAsRead } = useNotifications();
  const { logout, isLoggingOut } = useAuth();
 
@@ -183,15 +184,22 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  <header className="sticky top-0 z-30 border-b border-border/40 bg-background/80 backdrop-blur-xl">
  <div className="page-shell flex h-16 items-center justify-between gap-3">
  <div className="flex flex-1 items-center gap-2 md:gap-4">
- <Button
- variant="ghost"
- size="icon"
- className="md:hidden -ml-2 h-9 w-9 shrink-0"
- onClick={() => setMobileOpen(true)}
+ <Link
+   href={`/${role}`}
+   aria-label="GL Bajaj Dashboard Home"
+   className="md:hidden -ml-1 flex min-h-11 shrink-0 items-center pr-1"
  >
- <Menu className="h-5 w-5" />
- <span className="sr-only">Toggle menu</span>
- </Button>
+   <div className="relative h-12 w-14">
+     <Image
+       src="/glbitm-logo.png"
+       alt="GL Bajaj logo"
+       fill
+       sizes="56px"
+       className="object-contain"
+       priority
+     />
+   </div>
+ </Link>
 
  <div className="hidden shrink-0 items-center gap-1 md:flex">
  <Button

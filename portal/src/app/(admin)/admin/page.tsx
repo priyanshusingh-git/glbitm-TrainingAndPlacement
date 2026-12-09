@@ -115,18 +115,18 @@ export default function AdminDashboardPage() {
           <div className="animate-fade-up stagger-4">
             <RecentActivity activities={data?.recentActivity || []} />
           </div>
-
-          {/* Interactive Company Management Section */}
-          <div className="animate-fade-up stagger-5">
-            <CompanySection />
-          </div>
-
-          {/* Primary Student Management Directory Table */}
-          <div className="animate-fade-up stagger-6">
-            <StudentTable />
-          </div>
         </>
       )}
+
+      {/* Interactive Company Management Section (fetches in parallel) */}
+      <div className="animate-fade-up stagger-5">
+        <CompanySection />
+      </div>
+
+      {/* Primary Student Management Directory Table (fetches in parallel) */}
+      <div className="animate-fade-up stagger-6">
+        <StudentTable />
+      </div>
     </div>
   );
 }

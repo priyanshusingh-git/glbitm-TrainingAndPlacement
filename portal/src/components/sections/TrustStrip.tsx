@@ -39,10 +39,10 @@ export default function TrustStrip() {
                   <div className="font-display text-[15px] md:text-[20px] font-bold leading-[1.1] tracking-[-0.02em] text-brown-900">{member.name}</div>
                   <div className="mt-2 text-[10.5px] md:text-[12.5px] leading-[1.65] text-muted-foreground">
                     {member.detail}
-                    <div className="mt-1.5 md:mt-2">
+                    <div className="mt-1 md:mt-1.5">
                        <a
                         href={`tel:${member.phone.replace(/\s+/g, "")}`}
-                        className="font-semibold text-brown-800 transition-colors hover:text-amber-700"
+                        className="inline-flex min-h-11 items-center font-semibold text-brown-800 transition-colors hover:text-amber-700"
                       >
                         {member.phone}
                       </a>

@@ -530,19 +530,19 @@ export default function AdminTrainingPage() {
 
  <Tabs defaultValue={activeTab} value={activeTab} className="space-y-6" onValueChange={onTabChange}>
  <div className="sticky top-0 z-20 py-2 bg-background mb-4">
- <div className="flex items-center justify-between">
- <TabsList className="h-11 p-1">
- <TabsTrigger value="overview" className="px-8 font-semibold text-sm">Overview</TabsTrigger>
- <TabsTrigger value="groups" className="px-8 font-semibold text-sm">Groups</TabsTrigger>
+ <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+ <TabsList className="grid w-full grid-cols-2 h-11 p-1 sm:inline-flex sm:w-auto">
+ <TabsTrigger value="overview" className="px-4 sm:px-8 font-semibold text-sm">Overview</TabsTrigger>
+ <TabsTrigger value="groups" className="px-4 sm:px-8 font-semibold text-sm">Groups</TabsTrigger>
  </TabsList>
 
  {activeTab === 'groups' && (
- <div className="flex items-center gap-3 animate-in fade-in slide-in-from-right-4 duration-300">
+ <div className="flex flex-wrap items-center gap-2 sm:gap-3 animate-in fade-in slide-in-from-right-4 duration-300">
  <Select value={selectedBranch} onValueChange={(val) => {
  setSelectedBranch(val);
  localStorage.setItem('training_selectedBranch', val);
  }}>
- <SelectTrigger className="h-10 w-[160px] bg-card font-semibold text-sm">
+ <SelectTrigger className="h-10 flex-1 min-w-[140px] sm:flex-none sm:w-[160px] bg-card font-semibold text-sm">
  <Filter className="mr-2 h-3.5 w-3.5" />
  <SelectValue placeholder="Branch" />
  </SelectTrigger>
@@ -553,8 +553,8 @@ export default function AdminTrainingPage() {
  ))}
  </SelectContent>
  </Select>
- <div className="h-8 w-px bg-border/40 mx-1" />
- <Button onClick={() => setCreateGroupOpen(true)} className="h-10 px-6 rounded-md shadow-sm font-semibold text-sm">
+ <div className="hidden sm:block h-8 w-px bg-border/40 mx-1" />
+ <Button onClick={() => setCreateGroupOpen(true)} className="h-10 px-4 sm:px-6 rounded-md shadow-sm font-semibold text-sm">
  <Plus className="mr-2 h-4 w-4" /> New Group
  </Button>
  </div>
@@ -637,9 +637,9 @@ export default function AdminTrainingPage() {
  <LoadingGrid items={6} />
  ) : (
  <Tabs value={selectedYear} onValueChange={onYearChange} className="w-full">
- <TabsList className="mb-10 h-11 p-1">
+ <TabsList className="mb-6 sm:mb-10 h-auto w-full flex-wrap p-1 sm:inline-flex sm:w-auto">
  {getYearOptions().map(year => (
- <TabsTrigger key={year} value={year} className="px-10 font-semibold text-sm transition-all">
+ <TabsTrigger key={year} value={year} className="flex-1 sm:flex-none px-3 sm:px-8 font-semibold text-xs sm:text-sm transition-all">
  Batch of {year}
  </TabsTrigger>
  ))}

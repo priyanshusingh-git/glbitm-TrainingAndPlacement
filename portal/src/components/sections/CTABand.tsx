@@ -63,15 +63,15 @@ export default function CTABand() {
                 Use the contact details to coordinate campus hiring, internship pipelines, or recruiter visits. The T&amp;P office manages scheduling, student communication, and drive logistics.
               </p>
 
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <a href={ctaContent.primaryCta.href} className="btn-accent min-h-11 justify-center">
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap lg:flex-nowrap">
+                <a href={ctaContent.primaryCta.href} className="btn-accent min-h-11 justify-center whitespace-nowrap px-5">
                   {ctaContent.primaryCta.label}
                 </a>
                 <a
                   href={ctaContent.secondaryCta.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-ghost-dark min-h-11 justify-center"
+                  className="btn-ghost-dark min-h-11 justify-center whitespace-nowrap px-5"
                 >
                   {ctaContent.secondaryCta.label}
                 </a>

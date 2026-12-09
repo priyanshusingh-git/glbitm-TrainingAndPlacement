@@ -39,6 +39,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Heading } from "@/components/ui/heading"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -65,6 +66,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  PrestigeDialogHeader,
 } from "@/components/ui/dialog"
 import {
   DropdownMenu,
@@ -91,8 +93,8 @@ import { cn } from "@/lib/utils"
 const STAGES = [
   { id: "applied", label: "Applied", color: "bg-muted/60 text-muted-foreground border-border" },
   { id: "shortlisted", label: "Test Shortlisted", color: "bg-amber-500/10 text-amber-700 border-amber-500/30" },
-  { id: "interview_round_1", label: "Tech Round 1", color: "bg-blue-500/10 text-blue-700 border-blue-500/30" },
-  { id: "interview_round_2", label: "Tech Round 2", color: "bg-indigo-500/10 text-indigo-700 border-indigo-500/30" },
+  { id: "interview_round_1", label: "Tech Round 1", color: "bg-amber-500/10 text-amber-800 border-amber-500/30" },
+  { id: "interview_round_2", label: "Tech Round 2", color: "bg-brown-800/10 text-brown-800 border-brown-800/30" },
   { id: "hr_round", label: "HR Round", color: "bg-purple-500/10 text-purple-700 border-purple-500/30" },
   { id: "placed", label: "Placed / Offered", color: "bg-emerald-500/10 text-emerald-700 border-emerald-500/30" },
   { id: "rejected", label: "Not Selected", color: "bg-rose-500/10 text-rose-700 border-rose-500/30" },
@@ -494,7 +496,7 @@ export default function AdminDrivePipelinePage() {
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-2xl font-bold font-display text-foreground">{drive.role}</h1>
+                  <Heading variant="page-title" className="text-2xl">{drive.role}</Heading>
                   <Badge
                     variant="outline"
                     className={cn(
@@ -956,19 +958,20 @@ export default function AdminDrivePipelinePage() {
 
       {/* ── BULK MOVE DIALOG ── */}
       <Dialog open={isBulkMoveOpen} onOpenChange={setIsBulkMoveOpen}>
-        <DialogContent className="sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold">Bulk Advance Candidates</DialogTitle>
-            <DialogDescription className="text-xs">
-              Transition {selectedIds.length} selected candidate(s) to the next recruitment stage.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="sm:max-w-[500px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+          <PrestigeDialogHeader
+            icon={<Sparkles className="h-5 w-5" />}
+            title="Bulk Advance Candidates"
+            description={`Transition ${selectedIds.length} selected candidate(s) to the next recruitment stage.`}
+          />
 
-          <div className="space-y-4 py-2 text-xs">
+          <div className="p-6 space-y-5">
             <div className="space-y-1.5">
-              <Label className="font-bold">Target Pipeline Stage</Label>
+              <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Target Pipeline Stage <span className="text-destructive">*</span>
+              </Label>
               <Select value={bulkTargetStage} onValueChange={setBulkTargetStage}>
-                <SelectTrigger className="h-10">
+                <SelectTrigger className="h-10 rounded-sm bg-card border-border/80 text-sm">
                   <SelectValue placeholder="Select stage" />
                 </SelectTrigger>
                 <SelectContent>
@@ -980,59 +983,75 @@ export default function AdminDrivePipelinePage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="font-bold">Test Link / Venue (Optional)</Label>
+              <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Test Link / Venue <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+              </Label>
               <Input
                 placeholder="e.g. Lab 3 / Online Assessment Link"
                 value={bulkVenue}
                 onChange={(e) => setBulkVenue(e.target.value)}
+                className="h-10 rounded-sm bg-card border-border/80 text-sm"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="font-bold">Slot Time (Optional)</Label>
+              <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Slot Time <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+              </Label>
               <Input
                 placeholder="e.g. 10:30 AM Slot"
                 value={bulkSlot}
                 onChange={(e) => setBulkSlot(e.target.value)}
+                className="h-10 rounded-sm bg-card border-border/80 text-sm"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label className="font-bold">Instructions / Remarks (Optional)</Label>
+              <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Instructions / Remarks <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+              </Label>
               <Input
                 placeholder="e.g. Bring 2 hard copies of your resume"
                 value={bulkRemarks}
                 onChange={(e) => setBulkRemarks(e.target.value)}
+                className="h-10 rounded-sm bg-card border-border/80 text-sm"
               />
             </div>
-          </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsBulkMoveOpen(false)} disabled={submittingBulk}>
-              Cancel
-            </Button>
-            <Button onClick={handleExecuteBulkMove} disabled={submittingBulk} className="bg-brown-800 hover:bg-brown-900 text-cream font-bold">
-              {submittingBulk ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm Bulk Transition"}
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsBulkMoveOpen(false)} disabled={submittingBulk}>
+                Cancel
+              </Button>
+              <Button onClick={handleExecuteBulkMove} disabled={submittingBulk} className="min-w-[160px] font-semibold">
+                {submittingBulk ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Updating...
+                  </span>
+                ) : (
+                  "Confirm Bulk Transition"
+                )}
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
       {/* ── IMPORT SHORTLIST DIALOG ── */}
       <Dialog open={isImportShortlistOpen} onOpenChange={setIsImportShortlistOpen}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold">Import Shortlist by Roll Nos</DialogTitle>
-            <DialogDescription className="text-xs">
-              Paste comma, space, or newline separated Roll Numbers or Emails from the company's result sheet.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="sm:max-w-[540px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+          <PrestigeDialogHeader
+            icon={<Upload className="h-5 w-5" />}
+            title="Import Shortlist by Roll Nos"
+            description="Paste comma, space, or newline separated Roll Numbers or Emails from the company's result sheet."
+          />
 
-          <div className="space-y-4 py-2 text-xs">
+          <div className="p-6 space-y-5">
             <div className="space-y-1.5">
-              <Label className="font-bold">Target Stage</Label>
+              <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Target Stage <span className="text-destructive">*</span>
+              </Label>
               <Select value={importTargetStage} onValueChange={setImportTargetStage}>
-                <SelectTrigger className="h-10">
+                <SelectTrigger className="h-10 rounded-sm bg-card border-border/80 text-sm">
                   <SelectValue placeholder="Target stage" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1044,25 +1063,33 @@ export default function AdminDrivePipelinePage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="font-bold">Paste Roll Numbers / Emails</Label>
+              <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Paste Roll Numbers / Emails <span className="text-destructive">*</span>
+              </Label>
               <textarea
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
                 rows={6}
                 placeholder="210027010001, 210027010002, 210027010003..."
-                className="w-full rounded-md border border-border p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brown-800/20"
+                className="w-full rounded-sm border border-border/80 bg-card p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brown-800/20"
               />
             </div>
-          </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsImportShortlistOpen(false)} disabled={submittingBulk}>
-              Cancel
-            </Button>
-            <Button onClick={handleExecuteImportShortlist} disabled={submittingBulk || !importText.trim()} className="bg-brown-800 hover:bg-brown-900 text-cream font-bold">
-              {submittingBulk ? <Loader2 className="h-4 w-4 animate-spin" /> : "Process Shortlist"}
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsImportShortlistOpen(false)} disabled={submittingBulk}>
+                Cancel
+              </Button>
+              <Button onClick={handleExecuteImportShortlist} disabled={submittingBulk || !importText.trim()} className="min-w-[150px] font-semibold">
+                {submittingBulk ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Processing...
+                  </span>
+                ) : (
+                  "Process Shortlist"
+                )}
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 

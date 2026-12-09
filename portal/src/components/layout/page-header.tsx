@@ -16,7 +16,7 @@ export function PageHeader({ title, description, action, className }: PageHeader
         <Heading variant="page-title">{title}</Heading>
       </div>
       {action && (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {action}
         </div>
       )}

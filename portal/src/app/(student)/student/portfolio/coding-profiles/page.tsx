@@ -38,7 +38,8 @@ import {
   DialogTitle,
   DialogTrigger,
   DialogFooter,
-  DialogDescription
+  DialogDescription,
+  PrestigeDialogHeader,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -1075,12 +1076,12 @@ export default function CodingProfilesPage() {
                   <div
                     className="p-6 text-white relative overflow-hidden flex flex-col justify-between"
                     style={{
-                      background: `linear-gradient(135deg, ${meta.color}ee, ${meta.color}99, #1e293b)`
+                      background: `linear-gradient(135deg, ${meta.color}ee, ${meta.color}99, var(--brown-900))`
                     }}
                   >
                     <div className="flex items-start justify-between gap-4 relative z-10">
                       <div className="flex items-center gap-3.5">
-                        <div className="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur border border-white/30 flex items-center justify-center shadow-lg shrink-0">
+                        <div className="w-14 h-14 rounded-md bg-white/20 backdrop-blur border border-white/30 flex items-center justify-center shadow-lg shrink-0">
                           <PlatformBrandIcon platform={detailProfile.platform} className="h-8 w-8 text-white" />
                         </div>
 
@@ -1373,56 +1374,61 @@ export default function CodingProfilesPage() {
       {/* ========================================================================= */}
       {editProfile && (
         <Dialog open={!!editProfile} onOpenChange={(open) => !open && setEditProfile(null)}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="text-xl flex items-center gap-2 font-display">
-                <Target className="h-5 w-5 text-brown-800 dark:text-amber-400" />
-                Edit Monthly Target for {editProfile.platform}
-              </DialogTitle>
-              <DialogDescription>
-                Set the number of problems you aim to solve this month on {editProfile.platform}.
-              </DialogDescription>
-            </DialogHeader>
+          <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+            <PrestigeDialogHeader
+              icon={<Target className="h-5 w-5" />}
+              title={`Edit Monthly Target for ${editProfile.platform}`}
+              description={`Set the number of problems you aim to solve this month on ${editProfile.platform}.`}
+            />
 
-            <form onSubmit={handleEditSubmit} className="space-y-4 py-2">
+            <form onSubmit={handleEditSubmit} className="p-6 space-y-5">
               <div className="space-y-2">
-                <Label htmlFor="edit-goal">Monthly Target (Problems)</Label>
+                <Label htmlFor="edit-goal" className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Monthly Target (Problems) <span className="text-destructive">*</span>
+                </Label>
                 <Input
                   id="edit-goal"
                   type="number"
                   min="0"
                   value={editMonthlyGoal}
                   onChange={(e) => setEditMonthlyGoal(e.target.value)}
+                  className="h-10 rounded-sm bg-card border-border/80 text-sm font-mono"
                   required
                 />
 
                 {/* Quick Presets */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[11px] text-muted-foreground mr-1">Quick presets:</span>
+                  <span className="text-[11px] font-semibold text-muted-foreground mr-1 uppercase tracking-wider">Popular:</span>
                   {["15", "30", "50", "100", "150"].map((preset) => (
-                    <Button
+                    <button
                       key={preset}
                       type="button"
-                      variant="outline"
-                      size="sm"
                       onClick={() => setEditMonthlyGoal(preset)}
                       className={cn(
-                        "h-6 px-2 text-[11px] font-medium",
-                        editMonthlyGoal === preset && "bg-brown-800 text-white dark:bg-amber-400 dark:text-slate-900 border-transparent"
+                        "inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-medium transition-all cursor-pointer",
+                        editMonthlyGoal === preset
+                          ? "border-brown-800 bg-brown-800/10 text-brown-900 dark:text-amber-400"
+                          : "border-border/70 bg-muted/40 text-muted-foreground hover:border-amber-500/50 hover:bg-amber-500/10 hover:text-brown-800"
                       )}
                     >
                       {preset}
-                    </Button>
+                    </button>
                   ))}
                 </div>
               </div>
 
-              <DialogFooter className="pt-2">
+              <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setEditProfile(null)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={editSubmitting}>
-                  {editSubmitting ? "Saving..." : "Save Target"}
+                <Button type="submit" disabled={editSubmitting} className="min-w-[140px] font-semibold">
+                  {editSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Saving...
+                    </span>
+                  ) : (
+                    "Save Target"
+                  )}
                 </Button>
               </DialogFooter>
             </form>

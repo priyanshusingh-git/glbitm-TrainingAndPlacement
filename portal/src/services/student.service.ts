@@ -16,8 +16,7 @@ export const getStudents = async () => {
   return prisma.studentProfile.findMany({
     include: {
       user: { select: { email: true, role: true } },
-      batch: true,
-      attendances: true,
+      batch: { select: { id: true, name: true } },
       applications: { select: { status: true } },
       semesterResults: { select: { backlogs: true, sgpa: true, semester: true } }
     },

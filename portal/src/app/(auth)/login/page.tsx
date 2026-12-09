@@ -311,7 +311,7 @@ function LoginContent() {
             {authBrandStats.map((stat) => (
               <div key={stat.label} className="flex-1 py-4 text-center rounded-md transition-colors hover:bg-white/5">
                 <div className="font-display text-[26px] font-bold leading-none text-amber-500">{stat.value}</div>
-                <div className="mt-1.5 text-[9px] font-bold uppercase tracking-widest text-white/40">{stat.label}</div>
+                <div className="mt-1.5 text-[9px] font-bold uppercase tracking-widest text-white/70">{stat.label}</div>
               </div>
             ))}
           </div>
@@ -323,13 +323,13 @@ function LoginContent() {
         <div className="pointer-events-none absolute -right-20 -top-20 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(232,160,32,0.06)_0%,transparent_70%)]" />
         <div className="absolute top-[20%] right-8 h-px w-32 bg-gradient-to-l from-brown-200 to-transparent opacity-40" />
 
-        <div className="relative z-10 flex min-h-[100svh] w-full items-center justify-center overflow-x-hidden overflow-y-auto py-12 lg:h-full lg:min-h-0 lg:py-6">
+        <div className="relative z-10 flex min-h-[100svh] w-full items-center justify-center overflow-x-hidden overflow-y-auto py-6 sm:py-10 lg:h-full lg:min-h-0 lg:py-6">
           <div className="w-full max-w-[380px]">
             <MobileAuthHeader />
 
             {/* ── Heading ── */}
-            <div className="mb-8 animate-fade-up stagger-1 lg:mt-0">
-            <Heading variant="display-section" className="mb-2">
+            <div className="mb-6 animate-fade-up stagger-1 lg:mb-8 lg:mt-0">
+            <Heading variant="display-section" as="h1" className="mb-2">
               Welcome <span className="text-amber-700 italic">back</span>
             </Heading>
             <p className="text-[15px] font-medium text-muted-foreground/80 leading-relaxed">
@@ -364,7 +364,7 @@ function LoginContent() {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className={cn("space-y-8", shaking && "form-shake")}
+            className={cn("space-y-6 lg:space-y-8", shaking && "form-shake")}
           >
             {/* ── Email field ── */}
               <div className="space-y-1.5 animate-fade-up stagger-2">
@@ -451,7 +451,7 @@ function LoginContent() {
 
             {/* ── Secondary Controls ── */}
             <div className="flex items-center justify-between animate-fade-up stagger-4">
-              <label className="flex cursor-pointer items-center gap-2.5 group">
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 py-1 group">
                 <div className="relative flex h-4.5 w-4.5 items-center justify-center">
                   <input
                     type="checkbox"
