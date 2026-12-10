@@ -171,6 +171,23 @@ function fromZodError(error: ZodError) {
   })
 }
 
+const DB_UNAVAILABLE_CODES = new Set([
+  "P1001",
+  "P1002",
+  "P1008",
+  "P1017",
+  "P6003",
+])
+
+function isDatabaseUnavailableError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+  const record = error as { code?: unknown; name?: unknown }
+  return (
+    (typeof record.code === "string" && DB_UNAVAILABLE_CODES.has(record.code)) ||
+    record.name === "PrismaClientInitializationError"
+  )
+}
+
 function normalizeError(error: unknown) {
   if (error instanceof ApiError) {
     return error
@@ -178,6 +195,18 @@ function normalizeError(error: unknown) {
 
   if (error instanceof ZodError) {
     return fromZodError(error)
+  }
+
+  if (isDatabaseUnavailableError(error)) {
+    return new ApiError({
+      status: 503,
+      code: "SERVICE_UNAVAILABLE",
+      title: "Service temporarily unavailable",
+      detail: "Service is temporarily unavailable. Please try again in a moment.",
+      expose: true,
+      logLevel: "error",
+      cause: error,
+    })
   }
 
   return new ApiError({

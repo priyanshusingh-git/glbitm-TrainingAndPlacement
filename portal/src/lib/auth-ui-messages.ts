@@ -46,6 +46,13 @@ export function getAuthErrorMessage(
   const code = error?.code
   const retryAfter = formatRetryAfter(error?.retryAfter)
 
+  if (code === "SERVICE_UNAVAILABLE") {
+    return appendRequestId(
+      error?.detail || "Service is temporarily unavailable. Please try again in a moment.",
+      error?.requestId
+    )
+  }
+
   switch (options.flow) {
     case "login": {
       switch (code) {

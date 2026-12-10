@@ -17,7 +17,8 @@ const serwist = new Serwist({
   navigationPreload: true,
   runtimeCaching: [
     {
-      matcher: /^\/(?:student|admin|recruiter|trainer)(?:\/|$)/,
+      matcher: ({ sameOrigin, url: { pathname } }) =>
+        sameOrigin && /^\/(?:student|admin|recruiter|trainer)(?:\/|$)/.test(pathname),
       handler: new NetworkFirst({
         cacheName: 'portal-pages',
         networkTimeoutSeconds: 5,
@@ -27,7 +28,9 @@ const serwist = new Serwist({
       }),
     },
     {
-      matcher: /^\/api\/(?:placements|students|training|dashboard|notifications)/,
+      matcher: ({ sameOrigin, url: { pathname } }) =>
+        sameOrigin &&
+        /^\/api\/(?:placements|students|training|dashboard|notifications)(?:\/|$)/.test(pathname),
       handler: new StaleWhileRevalidate({
         cacheName: 'api-data',
         plugins: [
@@ -36,7 +39,8 @@ const serwist = new Serwist({
       }),
     },
     {
-      matcher: /^\/api\/(?:auth|upload)/,
+      matcher: ({ sameOrigin, url: { pathname } }) =>
+        sameOrigin && /^\/api\/(?:auth|upload)(?:\/|$)/.test(pathname),
       handler: new NetworkOnly(),
     },
     {

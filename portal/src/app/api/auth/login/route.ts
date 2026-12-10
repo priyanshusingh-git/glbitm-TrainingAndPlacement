@@ -54,79 +54,83 @@ export async function POST(req: NextRequest) {
   const fingerprint = parsed.data.fingerprint?.trim().slice(0, 64) || null;
   const { email, password, rememberMe, website, hcaptchaToken } = parsed.data;
 
-  // Bot honeypot
-  if (website) {
-    await logAuthEvent({
-      action: "BOT_HONEYPOT",
-      ip, email, userAgent, fingerprint,
-      metadata: { selectedRole: "auto" },
-    });
-    return attachRequestContextHeaders(req, NextResponse.json({ success: true }));
-  }
+  try {
+    // Bot honeypot
+    if (website) {
+      await logAuthEvent({
+        action: "BOT_HONEYPOT",
+        ip, email, userAgent, fingerprint,
+        metadata: { selectedRole: "auto" },
+      });
+      return attachRequestContextHeaders(req, NextResponse.json({ success: true }));
+    }
 
-  if (!(await validateCsrfToken(req, csrfToken))) {
-    return createProblemResponse(req, {
-      status: 403,
-      code: "CSRF_INVALID",
-      title: "Security validation failed",
-      detail: "Security validation failed.",
-    });
-  }
+    if (!(await validateCsrfToken(req, csrfToken))) {
+      return createProblemResponse(req, {
+        status: 403,
+        code: "CSRF_INVALID",
+        title: "Security validation failed",
+        detail: "Security validation failed.",
+      });
+    }
 
-  const blockedIp = await isIpBlocked(ip);
-  if (blockedIp.blocked) {
-    const response = createProblemResponse(req, {
-      status: 429,
-      code: "RATE_LIMITED",
-      title: "Too many requests",
-      detail: "Too many attempts from your network. Try again later.",
-      extensions: { retryAfter: blockedIp.retryAfter },
-      headers: { "Retry-After": String(blockedIp.retryAfter) },
-    });
-    applyRateLimitHeaders(response, {}, blockedIp.retryAfter);
-    await logAuthEvent({ action: "RATE_LIMITED", ip, email, userAgent, fingerprint, metadata: { endpoint: "/api/auth/login", limitType: "blocked_ip" } });
-    return response;
-  }
+    const blockedIp = await isIpBlocked(ip);
+    if (blockedIp.blocked) {
+      const response = createProblemResponse(req, {
+        status: 429,
+        code: "RATE_LIMITED",
+        title: "Too many requests",
+        detail: "Too many attempts from your network. Try again later.",
+        extensions: { retryAfter: blockedIp.retryAfter },
+        headers: { "Retry-After": String(blockedIp.retryAfter) },
+      });
+      applyRateLimitHeaders(response, {}, blockedIp.retryAfter);
+      await logAuthEvent({ action: "RATE_LIMITED", ip, email, userAgent, fingerprint, metadata: { endpoint: "/api/auth/login", limitType: "blocked_ip" } });
+      return response;
+    }
 
-  const credentialStuffing = await trackCredentialStuffing(ip, email);
-  if (credentialStuffing.blocked) {
-    const retryAfter = 24 * 60 * 60;
-    const response = createProblemResponse(req, {
-      status: 429,
-      code: "RATE_LIMITED",
-      title: "Too many requests",
-      detail: "Too many attempts from your network. Try again later.",
-      extensions: { retryAfter },
-      headers: { "Retry-After": String(retryAfter) },
-    });
-    applyRateLimitHeaders(response, {}, retryAfter);
-    await logAuthEvent({ action: "CREDENTIAL_STUFFING", ip, email, userAgent, fingerprint, metadata: { uniqueEmails: credentialStuffing.uniqueEmails } });
-    void sendSecurityAlertEmail({ ip, uniqueEmails: credentialStuffing.uniqueEmails, userAgent });
-    return response;
-  }
+    const credentialStuffing = await trackCredentialStuffing(ip, email);
+    if (credentialStuffing.blocked) {
+      const retryAfter = 24 * 60 * 60;
+      const response = createProblemResponse(req, {
+        status: 429,
+        code: "RATE_LIMITED",
+        title: "Too many requests",
+        detail: "Too many attempts from your network. Try again later.",
+        extensions: { retryAfter },
+        headers: { "Retry-After": String(retryAfter) },
+      });
+      applyRateLimitHeaders(response, {}, retryAfter);
+      await logAuthEvent({ action: "CREDENTIAL_STUFFING", ip, email, userAgent, fingerprint, metadata: { uniqueEmails: credentialStuffing.uniqueEmails } });
+      void sendSecurityAlertEmail({ ip, uniqueEmails: credentialStuffing.uniqueEmails, userAgent });
+      return response;
+    }
 
-  const ipLimit = await loginIpLimiter.limit(ip);
-  const comboLimit = await loginComboLimiter.limit(`${ip}:${email}`);
-  const fingerprintLimit = fingerprint ? await loginFingerprintLimiter.limit(fingerprint) : null;
+    const ipLimit = await loginIpLimiter.limit(ip);
+    const comboLimit = await loginComboLimiter.limit(`${ip}:${email}`);
+    const fingerprintLimit = fingerprint ? await loginFingerprintLimiter.limit(fingerprint) : null;
 
-  if (!ipLimit.success || !comboLimit.success || (fingerprintLimit && !fingerprintLimit.success)) {
-    const rateLimitResult = !ipLimit.success ? ipLimit : !comboLimit.success ? comboLimit : fingerprintLimit!;
-    const retryAfter = Math.max(1, Math.ceil((Number(rateLimitResult.reset ?? Date.now()) - Date.now()) / 1000));
-    const response = createProblemResponse(req, {
-      status: 429,
-      code: "RATE_LIMITED",
-      title: "Too many requests",
-      detail: "Too many attempts from your network. Try again later.",
-      extensions: { retryAfter },
-      headers: { "Retry-After": String(retryAfter) },
-    });
-    applyRateLimitHeaders(response, rateLimitResult, retryAfter);
-    await logAuthEvent({ action: "RATE_LIMITED", ip, email, userAgent, fingerprint, metadata: { endpoint: "/api/auth/login" } });
-    return response;
-  }
+    if (!ipLimit.success || !comboLimit.success || (fingerprintLimit && !fingerprintLimit.success)) {
+      const rateLimitResult = !ipLimit.success ? ipLimit : !comboLimit.success ? comboLimit : fingerprintLimit!;
+      const retryAfter = Math.max(1, Math.ceil((Number(rateLimitResult.reset ?? Date.now()) - Date.now()) / 1000));
+      const response = createProblemResponse(req, {
+        status: 429,
+        code: "RATE_LIMITED",
+        title: "Too many requests",
+        detail: "Too many attempts from your network. Try again later.",
+        extensions: { retryAfter },
+        headers: { "Retry-After": String(retryAfter) },
+      });
+      applyRateLimitHeaders(response, rateLimitResult, retryAfter);
+      await logAuthEvent({ action: "RATE_LIMITED", ip, email, userAgent, fingerprint, metadata: { endpoint: "/api/auth/login" } });
+      return response;
+    }
 
-    const captchaRequired = await isCaptchaRequired(ip);
-    if (captchaRequired && process.env.HCAPTCHA_SECRET_KEY) {
+    const captchaConfigured = Boolean(
+      process.env.HCAPTCHA_SECRET_KEY && process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY
+    );
+    const captchaRequired = captchaConfigured ? await isCaptchaRequired(ip) : false;
+    if (captchaRequired) {
       if (!hcaptchaToken) {
         return createProblemResponse(req, { 
           status: 401, 
@@ -145,7 +149,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-  try {
     // -------------------------------------------------------------------------------- //
     // NEW NATIVE POSTGRES DATABASE LOOKUP 
     // -------------------------------------------------------------------------------- //

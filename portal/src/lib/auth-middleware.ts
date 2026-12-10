@@ -44,92 +44,9 @@ export async function authenticate(req: NextRequest): Promise<AuthUser | NextRes
     })
   }
 
+  let decodedToken: Awaited<ReturnType<typeof verifyServerSession>>
   try {
-    const decodedToken = await verifyServerSession(sessionCookie)
-    const userId = decodedToken.uid
-    const role = parseRoleClaim(decodedToken.role)
-
-    if (!role) {
-      logger.warn("Rejected session with missing role claim", {
-        event: "auth.session.invalid_claims",
-        requestId: getRequestId(req),
-        path: req.nextUrl.pathname,
-        method: req.method,
-        ip: getIpAddress(req),
-        userAgent: getUserAgent(req),
-        uid: userId,
-      })
-      return createProblemResponse(req, {
-        status: 401,
-        code: "INVALID_SESSION",
-        title: "Authentication failed",
-        detail: "Your session is invalid or has expired.",
-      })
-    }
-
-    const now = Date.now()
-    const cached = authUserCache.get(userId)
-    let dbUser: CachedDbUser | null = null
-
-    if (cached && cached.expiresAt > now && cached.user.sessionVersion === decodedToken.sessionVersion) {
-      dbUser = cached.user
-    } else {
-      dbUser = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { id: true, email: true, role: true, mustChangePassword: true, sessionVersion: true, isSuspended: true, suspendedReason: true },
-      })
-      if (dbUser) {
-        if (authUserCache.size > 1000) {
-          authUserCache.clear()
-        }
-        authUserCache.set(userId, { user: dbUser, expiresAt: now + AUTH_USER_CACHE_TTL_MS })
-      }
-    }
-
-    if (!dbUser) {
-      logger.warn("Rejected session for missing database user", {
-        event: "auth.session.user_missing",
-        requestId: getRequestId(req),
-        path: req.nextUrl.pathname,
-        method: req.method,
-        ip: getIpAddress(req),
-        userAgent: getUserAgent(req),
-        uid: userId,
-      })
-      return createProblemResponse(req, {
-        status: 401,
-        code: "INVALID_SESSION",
-        title: "Authentication failed",
-        detail: "Your session is invalid or has expired.",
-      })
-    }
-
-    if (dbUser.isSuspended) {
-      return createProblemResponse(req, {
-        status: 403,
-        code: "ACCOUNT_SUSPENDED",
-        title: "Access denied",
-        detail:
-          dbUser.suspendedReason || "Your account has been suspended. Contact the T&P office.",
-      })
-    }
-
-    if (decodedToken.sessionVersion !== dbUser.sessionVersion) {
-      return createProblemResponse(req, {
-        status: 401,
-        code: "INVALID_SESSION",
-        title: "Authentication failed",
-        detail: "Your session is invalid or has expired.",
-      })
-    }
-
-    return {
-      id: dbUser.id,
-      email: decodedToken.email || dbUser.email,
-      role: dbUser.role,
-      mustChangePassword: dbUser.mustChangePassword,
-      sessionVersion: dbUser.sessionVersion,
-    }
+    decodedToken = await verifyServerSession(sessionCookie)
   } catch (error) {
     logger.warn("Rejected invalid or expired session", {
       event: "auth.session.invalid",
@@ -146,6 +63,110 @@ export async function authenticate(req: NextRequest): Promise<AuthUser | NextRes
       title: "Authentication failed",
       detail: "Your session is invalid or has expired.",
     })
+  }
+
+  const userId = decodedToken.uid
+  const role = parseRoleClaim(decodedToken.role)
+
+  if (!role) {
+    logger.warn("Rejected session with missing role claim", {
+      event: "auth.session.invalid_claims",
+      requestId: getRequestId(req),
+      path: req.nextUrl.pathname,
+      method: req.method,
+      ip: getIpAddress(req),
+      userAgent: getUserAgent(req),
+      uid: userId,
+    })
+    return createProblemResponse(req, {
+      status: 401,
+      code: "INVALID_SESSION",
+      title: "Authentication failed",
+      detail: "Your session is invalid or has expired.",
+    })
+  }
+
+  let dbUser: CachedDbUser | null = null
+  try {
+    const now = Date.now()
+    const cached = authUserCache.get(userId)
+
+    if (cached && cached.expiresAt > now && cached.user.sessionVersion === decodedToken.sessionVersion) {
+      dbUser = cached.user
+    } else {
+      dbUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, role: true, mustChangePassword: true, sessionVersion: true, isSuspended: true, suspendedReason: true },
+      })
+      if (dbUser) {
+        if (authUserCache.size > 1000) {
+          authUserCache.clear()
+        }
+        authUserCache.set(userId, { user: dbUser, expiresAt: now + AUTH_USER_CACHE_TTL_MS })
+      }
+    }
+  } catch (error) {
+    logger.error("Failed to verify session against database", {
+      event: "auth.session.db_unavailable",
+      requestId: getRequestId(req),
+      path: req.nextUrl.pathname,
+      method: req.method,
+      ip: getIpAddress(req),
+      userAgent: getUserAgent(req),
+      uid: userId,
+      error,
+    })
+    return createProblemResponse(req, {
+      status: 503,
+      code: "SERVICE_UNAVAILABLE",
+      title: "Service temporarily unavailable",
+      detail: "Service is temporarily unavailable. Please try again in a moment.",
+    })
+  }
+
+  if (!dbUser) {
+    logger.warn("Rejected session for missing database user", {
+      event: "auth.session.user_missing",
+      requestId: getRequestId(req),
+      path: req.nextUrl.pathname,
+      method: req.method,
+      ip: getIpAddress(req),
+      userAgent: getUserAgent(req),
+      uid: userId,
+    })
+    return createProblemResponse(req, {
+      status: 401,
+      code: "INVALID_SESSION",
+      title: "Authentication failed",
+      detail: "Your session is invalid or has expired.",
+    })
+  }
+
+  if (dbUser.isSuspended) {
+    return createProblemResponse(req, {
+      status: 403,
+      code: "ACCOUNT_SUSPENDED",
+      title: "Access denied",
+      detail:
+        dbUser.suspendedReason || "Your account has been suspended. Contact the T&P office.",
+    })
+  }
+
+  if (decodedToken.sessionVersion !== dbUser.sessionVersion) {
+    return createProblemResponse(req, {
+      status: 401,
+      code: "INVALID_SESSION",
+      title: "Authentication failed",
+      detail: "Your session is invalid or has expired.",
+    })
+  }
+
+  return {
+    id: dbUser.id,
+    email: decodedToken.email || dbUser.email,
+    role: dbUser.role,
+    mustChangePassword: dbUser.mustChangePassword,
+    sessionVersion: dbUser.sessionVersion,
   }
 }
 

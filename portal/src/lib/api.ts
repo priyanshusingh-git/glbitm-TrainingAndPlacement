@@ -1,8 +1,23 @@
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || 
-  process.env.NEXT_PUBLIC_SITE_URL || 
-  (process.env.NEXT_PUBLIC_VERCEL_URL ? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}` : 'http://localhost:3000')
-).replace(/\/api\/?$/, '').replace(/\/$/, '');
+export function resolveApiBaseUrl(): string {
+  const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+
+  // Default to relative same-origin `/api` unless an external API origin is explicitly configured.
+  if (!configuredApiUrl || configuredApiUrl === "/") {
+    return "";
+  }
+
+  if (typeof window !== "undefined") {
+    const isLocalTarget = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(configuredApiUrl);
+    const isLocalHost = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+    if (isLocalTarget && !isLocalHost) {
+      return "";
+    }
+  }
+
+  return configuredApiUrl.replace(/\/api\/?$/, "").replace(/\/$/, "");
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 export const API_URL = `${API_BASE_URL}/api`;
 
 type CsrfState = {

@@ -135,9 +135,10 @@ export async function proxy(request: NextRequest) {
         return finalizeResponse(redirectResponse, requestId)
       }
 
-      const response = path.startsWith("/api")
-        ? NextResponse.next()
-        : NextResponse.redirect(new URL("/login", request.url))
+      const response =
+        path.startsWith("/api") || path === "/login"
+          ? NextResponse.next()
+          : NextResponse.redirect(new URL("/login", request.url))
       clearSessionCookies(response)
       return finalizeResponse(response, requestId)
     }

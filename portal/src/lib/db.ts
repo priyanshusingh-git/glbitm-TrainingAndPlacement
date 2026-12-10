@@ -1,15 +1,22 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 
-function getPrismaClientOptions(): ConstructorParameters<typeof PrismaClient>[0] {
-  const directUrl = process.env.DIRECT_URL
-  const databaseUrl = process.env.DATABASE_URL
+function isAccelerateUrl(url?: string): boolean {
+  return Boolean(
+    url && (url.startsWith("prisma://") || url.startsWith("prisma+postgres://"))
+  )
+}
 
-  // Prefer direct PostgreSQL connection over Prisma Accelerate (prisma://),
-  // as Accelerate endpoints may be retired/unavailable (P6003).
+export function getPrismaClientOptions(): ConstructorParameters<typeof PrismaClient>[0] {
+  const directUrl = process.env.DIRECT_URL?.trim()
+  const databaseUrl = process.env.DATABASE_URL?.trim()
+
+  // Prefer a direct PostgreSQL URL over Prisma Accelerate (prisma:// / prisma+postgres://),
+  // as Accelerate endpoints may be retired/unavailable (P6003). Check DATABASE_URL first
+  // so runtime queries use the pooled endpoint when DATABASE_URL (pooled) and DIRECT_URL (unpooled) differ.
   const pgConnectionString =
-    (directUrl && !directUrl.startsWith("prisma://") ? directUrl : undefined) ||
-    (databaseUrl && !databaseUrl.startsWith("prisma://") ? databaseUrl : undefined)
+    (databaseUrl && !isAccelerateUrl(databaseUrl) ? databaseUrl : undefined) ||
+    (directUrl && !isAccelerateUrl(directUrl) ? directUrl : undefined)
 
   if (pgConnectionString) {
     return {
@@ -17,8 +24,12 @@ function getPrismaClientOptions(): ConstructorParameters<typeof PrismaClient>[0]
     }
   }
 
-  if (databaseUrl?.startsWith("prisma://")) {
-    return { accelerateUrl: databaseUrl }
+  const accelerateUrl =
+    (isAccelerateUrl(databaseUrl) ? databaseUrl : undefined) ||
+    (isAccelerateUrl(directUrl) ? directUrl : undefined)
+
+  if (accelerateUrl) {
+    return { accelerateUrl }
   }
 
   throw new Error("Prisma connection string is not configured.")
