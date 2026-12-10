@@ -2,21 +2,26 @@ import { PrismaClient } from "@prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
 
 function getPrismaClientOptions(): ConstructorParameters<typeof PrismaClient>[0] {
-  const accelerateUrl = process.env.DATABASE_URL
+  const directUrl = process.env.DIRECT_URL
+  const databaseUrl = process.env.DATABASE_URL
 
-  if (accelerateUrl?.startsWith("prisma://")) {
-    return { accelerateUrl }
+  // Prefer direct PostgreSQL connection over Prisma Accelerate (prisma://),
+  // as Accelerate endpoints may be retired/unavailable (P6003).
+  const pgConnectionString =
+    (directUrl && !directUrl.startsWith("prisma://") ? directUrl : undefined) ||
+    (databaseUrl && !databaseUrl.startsWith("prisma://") ? databaseUrl : undefined)
+
+  if (pgConnectionString) {
+    return {
+      adapter: new PrismaPg({ connectionString: pgConnectionString }),
+    }
   }
 
-  const connectionString = process.env.DATABASE_URL || process.env.DIRECT_URL
-
-  if (!connectionString) {
-    throw new Error("Prisma connection string is not configured.")
+  if (databaseUrl?.startsWith("prisma://")) {
+    return { accelerateUrl: databaseUrl }
   }
 
-  return {
-    adapter: new PrismaPg({ connectionString }),
-  }
+  throw new Error("Prisma connection string is not configured.")
 }
 
 const prismaClientSingleton = () =>
