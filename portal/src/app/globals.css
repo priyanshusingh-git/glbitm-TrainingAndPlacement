@@ -93,6 +93,7 @@
   --animate-fade-in: fadeIn 0.4s ease both;
   --animate-pulse-dot: pulseDot 2s ease-in-out infinite;
   --animate-ticker: ticker 28s linear infinite;
+  --animate-ticker-reverse: tickerReverse 34s linear infinite;
   --animate-bob: bob 2.2s ease-in-out infinite;
   --animate-shimmer: shimmer 2s linear infinite;
 
@@ -116,6 +117,10 @@
  from { transform: translateX(0); }
  to { transform: translateX(-50%); }
  }
+ @keyframes tickerReverse {
+ from { transform: translateX(-50%); }
+ to { transform: translateX(0); }
+ }
  @keyframes bob {
  0%, 100% { transform: translateY(0); }
  50% { transform: translateY(7px); }
@@ -124,7 +129,8 @@
 
 /* Accessibility: stop animations for users who prefer reduced motion */
 @media (prefers-reduced-motion: reduce) {
- .animate-ticker { animation: none !important; }
+ .animate-ticker,
+ .animate-ticker-reverse { animation: none !important; }
  .live-dot { animation: none !important; }
 }
 
@@ -1215,6 +1221,19 @@
  rgba(255,255,255,0.008) 60px,
  rgba(255,255,255,0.008) 61px
  );
+ }
+
+ .hide-scrollbar {
+ -ms-overflow-style: none;
+ scrollbar-width: none;
+ }
+ .hide-scrollbar::-webkit-scrollbar {
+ display: none;
+ }
+
+ .pause-on-hover:hover .animate-ticker,
+ .pause-on-hover:hover .animate-ticker-reverse {
+ animation-play-state: paused;
  }
 
  /* Hero Orbs (v4) */
