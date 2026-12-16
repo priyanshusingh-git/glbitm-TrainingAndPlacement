@@ -282,16 +282,16 @@ export const sendWelcomeEmail = async (email: string, name: string, password: st
 
  const content = `
  ${emailH2(`Welcome, ${name.split(' ')[0]}!`)}
-  ${emailP(`Your GL Bajaj T&P Portal account has been created. You now have access to placement drives, training programmes, and your full academic profile.`)}
+ ${emailP(`Your GL Bajaj T&P Portal account has been created. Click the button below to create your password and access placement drives, training programmes, and your full academic profile.`)}
 
   ${credBox([
   { label: 'Email', value: email },
   { label: 'Your Role', value: 'Student / Portal User' },
   ])}
 
- ${alertBox('This temporary password expires in 48 hours. You will be asked to set your own password the moment you log in. Do not share this email with anyone.', 'warning')}
+ ${alertBox('This password setup link expires in 48 hours and can only be used once. Do not share this email with anyone.', 'warning')}
 
- ${btnPrimary('Sign In to Your Portal →', loginUrl)}
+ ${btnPrimary('Create Your Password →', loginUrl)}
 
  ${emailSmall(`If you did not expect this email or believe your account was created in error, contact the T&P office immediately at <a href="tel:+919999908292" style="color:#C07A10;">+91 99999 08292</a> or <a href="mailto:tnp@glbitm.org" style="color:#C07A10;">tnp@glbitm.org</a>.`)}
  `;

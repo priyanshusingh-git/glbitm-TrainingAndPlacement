@@ -65,7 +65,7 @@ export function applySessionCookies(
   response.cookies.set(SESSION_COOKIE_NAME, params.sessionCookie, {
     httpOnly: true,
     secure: isProduction,
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/",
     ...(params.rememberMe ? { maxAge: params.maxAge } : {}),
   });
@@ -73,7 +73,7 @@ export function applySessionCookies(
   response.cookies.set(ROLE_COOKIE_NAME, params.roleCookie, {
     httpOnly: true,
     secure: isProduction,
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/",
     ...(params.rememberMe ? { maxAge: params.maxAge } : {}),
   });
@@ -85,7 +85,7 @@ export function clearSessionCookies(
   response.cookies.set(SESSION_COOKIE_NAME, "", {
     httpOnly: true,
     secure: isProduction,
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/",
     maxAge: 0,
   });
@@ -93,7 +93,7 @@ export function clearSessionCookies(
   response.cookies.set(ROLE_COOKIE_NAME, "", {
     httpOnly: true,
     secure: isProduction,
-    sameSite: "strict",
+    sameSite: "lax",
     path: "/",
     maxAge: 0,
   });
