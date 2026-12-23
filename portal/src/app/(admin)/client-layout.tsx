@@ -21,9 +21,17 @@ export default function AdminClientLayout({
  const activeUser = user ?? initialUser;
 
  const adaptedUser = {
- name: user?.name ||"Admin",
- email: activeUser?.email ||"",
- initials: user?.name ? user.name.split("").map((n) => n[0]).join("").substring(0, 2) :"AD",
+ name: user?.name || "Admin",
+ email: activeUser?.email || "",
+ initials: user?.name
+   ? user.name
+       .trim()
+       .split(/\s+/)
+       .map((n) => n[0])
+       .join("")
+       .toUpperCase()
+       .substring(0, 2)
+   : "AD",
     avatar: getImageUrl(user?.photoUrl),
  };
 

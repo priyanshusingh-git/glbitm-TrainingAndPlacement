@@ -15,7 +15,7 @@ import { changePasswordBrandContent } from "@/data/auth";
 import { Heading } from "@/components/ui/heading";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { PasswordInput } from "@/components/ui/password-input";
+import { PasswordInput, type PasswordBreachStatus } from "@/components/ui/password-input";
 import { cn } from "@/lib/utils";
 
 function Feedback({ message, success = false }: { message: string; success?: boolean }) {
@@ -44,6 +44,7 @@ function FieldError({ message }: { message?: string | null }) {
 export default function ChangePasswordPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [breachStatus, setBreachStatus] = useState<PasswordBreachStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -55,7 +56,10 @@ export default function ChangePasswordPage() {
   const [touched, setTouched] = useState({ new: false, confirm: false });
   const [fieldErrors, setFieldErrors] = useState<{ new?: string; confirm?: string }>({});
 
-  const isFormValid = newPassword.length >= 8 && confirmPassword.length >= 1;
+  const isNewPasswordValid = validateStrongPassword(newPassword) === null;
+  const isBreachCleared = breachStatus === "safe" || breachStatus === "unavailable";
+  const canConfirmPassword = isNewPasswordValid && isBreachCleared;
+  const isFormValid = canConfirmPassword && confirmPassword.length > 0 && newPassword === confirmPassword;
 
   const validateNewPw = (value: string) => {
     if (!value) return "New password is required.";
@@ -93,14 +97,27 @@ export default function ChangePasswordPage() {
     const confirmErr = validateConfirmPw(newPassword, confirmPassword);
     setTouched({ new: true, confirm: true });
     setFieldErrors({ new: newErr, confirm: confirmErr });
-    if (newErr || confirmErr) return;
+    if (newErr) return;
+
+    if (!isBreachCleared) {
+      setFieldErrors((p) => ({
+        ...p,
+        new:
+          breachStatus === "breached"
+            ? "This password has appeared in a known data breach. Please choose a different one."
+            : "Please wait for the password breach check to complete.",
+      }));
+      return;
+    }
+
+    if (confirmErr) return;
 
     setLoading(true);
     setError(null);
     setSuccess(null);
 
     try {
-      await api.post("/auth/change-password", { newPassword });
+      await api.post("/auth/change-password", { newPassword, confirmPassword });
       updateUser({ mustChangePassword: false });
       setSuccess("Password changed successfully. Redirecting…");
 
@@ -156,11 +173,14 @@ export default function ChangePasswordPage() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    confirmRef.current?.focus();
+                    if (canConfirmPassword) {
+                      confirmRef.current?.focus();
+                    }
                   }
                 }}
                 showStrength
                 showBreachCheck
+                onBreachStatusChange={setBreachStatus}
                 className={cn("auth-input", touched.new && fieldErrors.new && "input-error")}
                 aria-invalid={touched.new && !!fieldErrors.new}
               />
@@ -178,6 +198,7 @@ export default function ChangePasswordPage() {
                   if (touched.confirm) setFieldErrors((p) => ({ ...p, confirm: validateConfirmPw(newPassword, e.target.value) }));
                 }}
                 onBlur={handleConfirmBlur}
+                disabled={!canConfirmPassword || loading || !!success}
                 className={cn("auth-input", touched.confirm && fieldErrors.confirm && "input-error")}
                 aria-invalid={touched.confirm && !!fieldErrors.confirm}
               />
@@ -196,7 +217,7 @@ export default function ChangePasswordPage() {
                       ? "bg-brown-800 text-white hover:bg-brown-900 shadow-xl shadow-amber-900/10 hover:shadow-amber-900/20 hover:-translate-y-0.5"
                       : "bg-brown-50 text-brown-300 border border-brown-100 cursor-not-allowed shadow-none"
                 )}
-                disabled={loading || !!success}
+                disabled={loading || !!success || !isFormValid}
               >
                 {success ? (
                   <div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5" /><span>Updated</span></div>

@@ -91,12 +91,12 @@ export default function StudentDashboard() {
   ];
 
   return (
-    <div className="flex flex-col gap-8 pb-12">
+    <div className="flex flex-col gap-5 pb-8">
       {/* Hero Banner */}
-      <div className="relative overflow-hidden rounded-lg bg-brown-900 bg-hero-gradient p-5 md:p-8 text-white shadow-lg shadow-brown-900/10 transition-base hover:shadow-brown-900/20 animate-fade-up stagger-1">
+      <div className="relative overflow-hidden rounded-lg bg-brown-900 bg-hero-gradient p-5 md:p-6 text-white shadow-lg shadow-brown-900/10 transition-base hover:shadow-brown-900/20 animate-fade-up stagger-1">
         <div className="absolute inset-0 bg-diagonal-lines opacity-20" />
         
-        <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-8">
+        <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-5">
           <div className="flex flex-col gap-2">
             <Heading variant="page-title" className="text-white text-2xl sm:text-3xl md:text-4xl font-bold">
               {timeOfDay}, <span className="italic text-amber-500">{name}!</span>
@@ -137,7 +137,7 @@ export default function StudentDashboard() {
       </div>
 
       {/* Pipeline and Upcoming Section */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3 animate-fade-up stagger-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 animate-fade-up stagger-3">
         <div className="lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <Heading variant="section-title" as="h3" className="text-brown-800">Placement Pipeline</Heading>

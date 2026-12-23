@@ -1,18 +1,52 @@
 "use client"
 
-import { useState } from"react"
+import { useEffect, useState } from"react"
 import { useNotifications } from"@/contexts/notification-context"
 import { formatDistanceToNow } from 'date-fns'
-import { CheckCheck, MessageSquare, Info, AlertTriangle, CheckCircle } from"lucide-react"
+import { CheckCheck, MessageSquare, Info, AlertTriangle, CheckCircle, Mail, Megaphone, Loader2 } from"lucide-react"
 import { Button } from"@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from"@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from"@/components/ui/tabs"
 import { Badge } from"@/components/ui/badge"
-import { Heading } from "@/components/ui/heading"
+import { PageHeader } from "@/components/layout/page-header"
+import { api } from "@/lib/api"
+import { BroadcastComposerDialog } from "@/modules/analytics/components/broadcast-composer-dialog"
 
-export default function AdminUpdatesPage() {
+interface BroadcastHistoryItem {
+  id: string
+  createdAt: string
+  sender: string
+  title: string
+  audienceLabel: string
+  priority: string
+  sendEmail: boolean
+  notifiedCount: number
+  emailsSent: number
+}
+
+ export default function AdminUpdatesPage() {
  const { notifications, markAsRead, isLoading } = useNotifications()
  const [activeTab, setActiveTab] = useState("all")
+ const [broadcastHistory, setBroadcastHistory] = useState<BroadcastHistoryItem[]>([])
+ const [loadingBroadcasts, setLoadingBroadcasts] = useState(false)
+
+ const fetchBroadcastHistory = async () => {
+   setLoadingBroadcasts(true)
+   try {
+     const res = await api.get("/messages/broadcast")
+     setBroadcastHistory(res.history || [])
+   } catch {
+     // Non-blocking
+   } finally {
+     setLoadingBroadcasts(false)
+   }
+ }
+
+ useEffect(() => {
+   if (activeTab === "broadcasts") {
+     fetchBroadcastHistory()
+   }
+ }, [activeTab])
 
  const unreadNotifications = notifications.filter(n => !n.isRead)
  const readNotifications = notifications.filter(n => n.isRead)
@@ -32,14 +66,16 @@ export default function AdminUpdatesPage() {
  : notifications
 
  return (
- <div className="space-y-6">
- <div className="flex flex-col gap-2">
- <Heading variant="page-title">Updates</Heading>
- </div>
+ <div className="space-y-5">
+ <PageHeader
+   title="Updates & Messaging"
+   description="Send targeted in-app and email announcements or review your notification inbox."
+   action={<BroadcastComposerDialog onSent={fetchBroadcastHistory} />}
+ />
 
  <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab} className="w-full">
  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
- <TabsList className="grid w-full grid-cols-3 sm:inline-flex sm:w-auto">
+ <TabsList className="grid w-full grid-cols-4 sm:inline-flex sm:w-auto">
  <TabsTrigger value="all">
  All
  <Badge variant="secondary" className="ml-2">{notifications.length}</Badge>
@@ -51,6 +87,9 @@ export default function AdminUpdatesPage() {
  )}
  </TabsTrigger>
  <TabsTrigger value="read">Read</TabsTrigger>
+ <TabsTrigger value="broadcasts">
+   <Megaphone className="mr-1.5 h-3.5 w-3.5" /> Sent
+ </TabsTrigger>
  </TabsList>
 
  {unreadNotifications.length > 0 && (
@@ -61,7 +100,7 @@ export default function AdminUpdatesPage() {
  )}
  </div>
 
- <TabsContent value={activeTab} className="mt-0">
+ <TabsContent value={activeTab === "broadcasts" ? "none" : activeTab} className="mt-0">
  <Card>
  <CardHeader>
  <CardTitle>
@@ -125,6 +164,60 @@ export default function AdminUpdatesPage() {
  )}
  </CardContent>
  </Card>
+ </TabsContent>
+
+ <TabsContent value="broadcasts" className="mt-0">
+   <Card className="border-border/80">
+     <CardHeader>
+       <CardTitle>Sent Broadcasts</CardTitle>
+       <CardDescription>
+         History of announcements dispatched across in-app notifications and email.
+       </CardDescription>
+     </CardHeader>
+     <CardContent>
+       {loadingBroadcasts ? (
+         <div className="flex items-center justify-center py-10 text-xs text-muted-foreground gap-2">
+           <Loader2 className="h-4 w-4 animate-spin" /> Loading sent broadcasts...
+         </div>
+       ) : broadcastHistory.length === 0 ? (
+         <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
+           <Megaphone className="h-10 w-10 mb-3 opacity-20" />
+           <p className="text-sm font-medium">No broadcasts sent yet</p>
+           <p className="text-xs mt-1">Click &ldquo;Send Message&rdquo; above to notify students or cohorts.</p>
+         </div>
+       ) : (
+         <div className="space-y-3">
+           {broadcastHistory.map((item) => (
+             <div
+               key={item.id}
+               className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-sm border border-border/70 bg-card p-3.5"
+             >
+               <div className="space-y-1 min-w-0">
+                 <div className="flex items-center gap-2 flex-wrap">
+                   <span className="font-semibold text-sm text-foreground">{item.title}</span>
+                   <Badge variant="secondary" className="text-[10px]">
+                     {item.audienceLabel}
+                   </Badge>
+                   {item.sendEmail && (
+                     <Badge className="bg-brown-800/10 text-brown-800 dark:bg-amber-400/10 dark:text-amber-400 border border-brown-800/20 text-[10px]">
+                       <Mail className="mr-1 h-3 w-3" /> Email ({item.emailsSent})
+                     </Badge>
+                   )}
+                 </div>
+                 <p className="text-xs text-muted-foreground">
+                   Sent to <span className="font-mono font-semibold text-foreground">{item.notifiedCount}</span> student(s) by {item.sender} ·{" "}
+                   {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true })}
+                 </p>
+               </div>
+               <Badge variant="outline" className="text-[10px] font-mono shrink-0 self-start sm:self-center">
+                 {item.priority}
+               </Badge>
+             </div>
+           ))}
+         </div>
+       )}
+     </CardContent>
+   </Card>
  </TabsContent>
  </Tabs>
  </div>

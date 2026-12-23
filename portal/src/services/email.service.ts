@@ -67,6 +67,47 @@ const sendMailWithRetry = async (mailOptions: any, retries = 3, delay = 1000): P
  return false;
 };
 
+/**
+ * Sends an important ERP announcement or broadcast message to a user's email.
+ */
+export const sendBroadcastEmail = async (
+  to: string,
+  title: string,
+  message: string,
+  priority: 'INFO' | 'WARNING' | 'SUCCESS' = 'INFO'
+): Promise<boolean> => {
+  const badgeLabel =
+    priority === 'WARNING' ? 'IMPORTANT NOTICE' : priority === 'SUCCESS' ? 'UPDATE' : 'ANNOUNCEMENT';
+  const safeTitle = title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const safeMessage = message
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br/>');
+
+  const html = `
+    <div style="font-family: Inter, Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e6ddd0; border-radius: 8px; overflow: hidden; background: #fdf7ef; color: #371908;">
+      <div style="background: #512912; padding: 20px 24px; color: #fdf7ef;">
+        <div style="font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #f5bb40; font-weight: 700;">
+          GL Bajaj T&amp;P / CDC Portal · ${badgeLabel}
+        </div>
+        <h2 style="margin: 6px 0 0; font-size: 20px; font-weight: 700; color: #ffffff;">${safeTitle}</h2>
+      </div>
+      <div style="padding: 24px; background: #ffffff; font-size: 14px; line-height: 1.65; color: #371908;">
+        ${safeMessage}
+      </div>
+      <div style="padding: 14px 24px; background: #f2ead8; font-size: 12px; color: #6b3a1f;">
+        This message was also delivered to your in-app Updates inbox on the GL Bajaj T&amp;P Portal.
+      </div>
+    </div>
+  `;
+
+  return sendMailWithRetry({
+    to,
+    subject: `[GL Bajaj T&P] ${title}`,
+    html,
+  });
+};
+
 // ─── Helpers ───────────────────────────────────────────────────
 const getSiteUrl = () => {
   const url = process.env.NEXT_PUBLIC_SITE_URL || 

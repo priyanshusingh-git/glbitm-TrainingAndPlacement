@@ -15,7 +15,7 @@ import { Heading } from "@/components/ui/heading";
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { PasswordInput } from "@/components/ui/password-input"
+import { PasswordInput, type PasswordBreachStatus } from "@/components/ui/password-input"
 import { cn } from "@/lib/utils"
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -122,6 +122,7 @@ function ForgotPasswordContent() {
   const [otpDigits, setOtpDigits] = useState(["", "", "", "", "", ""])
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
+  const [breachStatus, setBreachStatus] = useState<PasswordBreachStatus>("idle")
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState<{ tone: "error" | "success" | "info"; text: string } | null>(null)
   const [resendCooldown, setResendCooldown] = useState(0)
@@ -316,25 +317,37 @@ function ForgotPasswordContent() {
 
   const handleResetPassword = async (event: React.FormEvent) => {
     event.preventDefault()
-    setLoading(true)
-    setMessage(null)
-
-    if (newPassword !== confirmPassword) {
-      setMessage({ tone: "error", text: "Passwords do not match." })
-      setLoading(false)
-      return
-    }
+    if (loading) return
 
     const passwordError = validateStrongPassword(newPassword)
     if (passwordError) {
       setMessage({ tone: "error", text: passwordError })
-      setLoading(false)
       return
     }
+
+    if (breachStatus !== "safe" && breachStatus !== "unavailable") {
+      setMessage({
+        tone: "error",
+        text:
+          breachStatus === "breached"
+            ? "This password has appeared in a known data breach. Please choose a different one."
+            : "Please wait for the password breach check to complete.",
+      })
+      return
+    }
+
+    if (newPassword !== confirmPassword) {
+      setMessage({ tone: "error", text: "Passwords do not match." })
+      return
+    }
+
+    setLoading(true)
+    setMessage(null)
 
     try {
       await api.post("/auth/reset-password", {
         newPassword,
+        confirmPassword,
       })
 
       setStep("success")
@@ -523,6 +536,7 @@ function ForgotPasswordContent() {
                     onBlur={() => handlePwBlur("new")}
                     showStrength
                     showBreachCheck
+                    onBreachStatusChange={setBreachStatus}
                     className={cn("auth-input", pwTouched.new && pwErrors.new && "input-error")}
                   />
                   <FieldError message={pwTouched.new ? pwErrors.new : null} />
@@ -539,6 +553,7 @@ function ForgotPasswordContent() {
                       if (pwTouched.confirm) setPwErrors(p => ({ ...p, confirm: validateConfirmPw(newPassword, e.target.value) }))
                     }}
                     onBlur={() => handlePwBlur("confirm")}
+                    disabled={loading || validateStrongPassword(newPassword) !== null || (breachStatus !== "safe" && breachStatus !== "unavailable")}
                     className={cn("auth-input", pwTouched.confirm && pwErrors.confirm && "input-error")}
                   />
                   <FieldError message={pwTouched.confirm ? pwErrors.confirm : null} />
@@ -549,11 +564,11 @@ function ForgotPasswordContent() {
                   size="lg"
                   className={cn(
                     "group relative w-full h-[54px] rounded-md overflow-hidden font-bold transition-all duration-400 active:scale-[0.98]",
-                    (newPassword && confirmPassword && !pwErrors.new && !pwErrors.confirm)
+                    (newPassword && confirmPassword && !validateNewPw(newPassword) && !validateConfirmPw(newPassword, confirmPassword) && (breachStatus === "safe" || breachStatus === "unavailable"))
                       ? "bg-brown-800 text-brown-50 hover:bg-brown-900 shadow-lg shadow-amber-900/15 hover:shadow-amber-500/20 hover:-translate-y-0.5"
                       : "bg-brown-100/85 text-brown-700/80 border border-brown-300/70 cursor-not-allowed shadow-none"
                   )}
-                  disabled={loading || !newPassword || !confirmPassword || !!validateNewPw(newPassword) || !!validateConfirmPw(newPassword, confirmPassword)}
+                  disabled={loading || !newPassword || !confirmPassword || !!validateNewPw(newPassword) || !!validateConfirmPw(newPassword, confirmPassword) || (breachStatus !== "safe" && breachStatus !== "unavailable")}
                 >
                   {loading ? <div className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /><span>Saving…</span></div> : (
                     <>

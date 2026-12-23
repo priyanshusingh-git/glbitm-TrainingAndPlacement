@@ -2,9 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { api } from "@/lib/api";
-import { SignOutAnimationOverlay } from "@/components/ui/signout-animation-overlay";
-import { cn } from "@/lib/utils";
+import { api, getCsrfState } from "@/lib/api";
 
 type User = {
   id: string;
@@ -71,6 +69,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [pathname, user]);
 
   const login = (nextUser: User) => {
+    api.clearCache();
+    hasFetchedRef.current = true;
     setUser(nextUser);
     setIsLoading(false);
   };
@@ -83,17 +83,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    if (isLoggingOut) return;
     setIsLoggingOut(true);
+    api.clearCache();
+
     try {
       await api.post("/auth/logout", {}, { skipRedirect: true });
-    } catch {
-      // Ignore logout failures and continue clearing client state.
+    } catch (error: any) {
+      if (error?.code === "CSRF_INVALID" || error?.status === 403) {
+        try {
+          await getCsrfState(true);
+          await api.post("/auth/logout", {}, { skipRedirect: true });
+        } catch {
+          // Ignore retry failure and continue clearing client state.
+        }
+      }
+    } finally {
+      hasFetchedRef.current = false;
+      setUser(null);
+      window.location.replace("/login");
     }
-
-    // Smooth delay for sign out animation before top-level navigation
-    await new Promise((r) => setTimeout(r, 600));
-    setUser(null);
-    window.location.href = "/login";
   };
 
   return (
@@ -109,10 +118,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoggingOut,
       }}
     >
-      <SignOutAnimationOverlay visible={isLoggingOut} />
-      <div className={cn("transition-all duration-300", isLoggingOut && "filter blur-md opacity-40 pointer-events-none select-none")}>
-        {children}
-      </div>
+      {children}
     </AuthContext.Provider>
   );
 }

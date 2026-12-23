@@ -413,21 +413,21 @@ export default function AdminPlacementsPage() {
           onClick={() => setStatusFilter("ongoing")}
           className={cn(
             "cursor-pointer transition-all border-border/70 hover:shadow-md hover:border-emerald-500/40 relative overflow-hidden",
-            statusFilter === "ongoing" && "ring-2 ring-emerald-600 bg-emerald-500/5"
+            statusFilter === "ongoing" && "ring-2 ring-success bg-success/5"
           )}
         >
           <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4 space-y-0">
             <div className="flex items-center gap-1.5">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-success"></span>
               </span>
-              <CardTitle className="text-xs font-bold uppercase tracking-wider text-emerald-800">Ongoing Now</CardTitle>
+              <CardTitle className="text-xs font-bold uppercase tracking-wider text-success">Ongoing Now</CardTitle>
             </div>
-            <Sparkles className="h-4 w-4 text-emerald-600" />
+            <Sparkles className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent className="px-4 pb-4">
-            <div className="text-2xl font-bold font-display text-emerald-700">
+            <div className="text-2xl font-bold font-display text-success">
               {stats?.ongoingCount ?? drives.filter((d) => d.status === "ongoing").length}
             </div>
             <p className="text-[10px] text-muted-foreground mt-0.5">Live interviews & tests</p>
@@ -438,7 +438,7 @@ export default function AdminPlacementsPage() {
         <Card className="border-border/70 bg-card">
           <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4 space-y-0">
             <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Placed</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <CheckCircle2 className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent className="px-4 pb-4">
             <div className="text-2xl font-bold font-display text-foreground">{stats?.placedCount ?? stats?.totalOffers ?? 0}</div>
@@ -929,7 +929,7 @@ export default function AdminPlacementsPage() {
                         className={cn(
                           "text-[10px] font-bold uppercase tracking-wider shrink-0",
                           isOngoing
-                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 font-bold animate-pulse"
+                            ? "border-success/30 bg-success/10 text-success font-bold animate-pulse"
                             : isCompleted
                             ? "border-muted text-muted-foreground bg-muted/30"
                             : "border-amber-500/30 bg-amber-500/10 text-amber-700"
@@ -1067,7 +1067,7 @@ export default function AdminPlacementsPage() {
                       className={cn(
                         "text-[10px] font-bold uppercase",
                         drive.status === "ongoing"
-                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
+                          ? "border-success/30 bg-success/10 text-success"
                           : drive.status === "completed"
                           ? "border-muted text-muted-foreground"
                           : "border-amber-500/30 bg-amber-500/10 text-amber-700"

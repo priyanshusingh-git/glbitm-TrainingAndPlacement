@@ -3,6 +3,7 @@ import { validateCsrfToken } from "@/lib/csrf"
 import { isPwnedPassword } from "@/lib/pwned"
 import { attachRequestContextHeaders, getIpAddress, getUserAgent } from "@/lib/request-context"
 import { createProblemResponse, handleApiError } from "@/lib/problem-details"
+import { validateStrongPassword } from "@/lib/validators"
 
 export async function POST(req: NextRequest) {
   const ip = getIpAddress(req)
@@ -28,6 +29,16 @@ export async function POST(req: NextRequest) {
         code: "VALIDATION_ERROR",
         title: "Invalid request",
         detail: "Enter a password with at least 8 characters.",
+      })
+    }
+
+    const passwordError = validateStrongPassword(password)
+    if (passwordError) {
+      return createProblemResponse(req, {
+        status: 400,
+        code: "PASSWORD_WEAK",
+        title: "Invalid request",
+        detail: passwordError,
       })
     }
 

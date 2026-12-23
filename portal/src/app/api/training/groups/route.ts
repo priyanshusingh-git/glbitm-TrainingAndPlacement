@@ -4,95 +4,123 @@ import prisma from '@/lib/db';
 import { broadcastMessage } from '@/lib/realtime';
 
 export async function GET(req: NextRequest) {
- const authResult = await authenticate(req);
- if (authResult instanceof NextResponse) return authResult;
+  const authResult = await authenticate(req);
+  if (authResult instanceof NextResponse) return authResult;
 
- try {
- const groups = await prisma.trainingGroup.findMany({
- include: {
- trainers: {
- include: {
- trainer: { select: { name: true, email: true, id: true } }
- }
- },
- _count: {
- select: { students: true }
- }
- },
- orderBy: { createdAt: 'desc' }
- });
- return NextResponse.json(groups);
- } catch (error) {
- return NextResponse.json({ error: 'Server error' }, { status: 500 });
- }
+  try {
+    const groups = await prisma.trainingGroup.findMany({
+      include: {
+        trainers: {
+          include: {
+            trainer: { select: { name: true, email: true, id: true } }
+          }
+        },
+        _count: {
+          select: { students: true }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+    return NextResponse.json(groups);
+  } catch (error) {
+    return NextResponse.json({ error: 'Server error' }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest) {
- const authResult = await authorize(req, ['ADMIN']);
- if (authResult instanceof NextResponse) return authResult;
+  const authResult = await authorize(req, ['ADMIN']);
+  if (authResult instanceof NextResponse) return authResult;
 
- try {
- const body = await req.json();
- const { name, branch, branches, description } = body;
- const year = body.year ? parseInt(body.year.toString(), 10) : null;
+  try {
+    const body = await req.json();
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const { branch, branches, description } = body;
+    const year = body.year ? parseInt(body.year.toString(), 10) : null;
 
- let targetBranches = branches || (branch ? [branch] : []);
- if (targetBranches.length === 0) {
- return NextResponse.json({ error: 'At least one branch is required' }, { status: 400 });
- }
+    if (!name) {
+      return NextResponse.json({ error: 'Group name is required' }, { status: 400 });
+    }
 
- const groupsData = targetBranches.map((b: string) => ({
- name,
- branch: b,
- year,
- description
- }));
+    const targetBranches: string[] = Array.isArray(branches)
+      ? branches.filter(Boolean)
+      : branch
+        ? [branch]
+        : [];
+    if (targetBranches.length === 0) {
+      return NextResponse.json({ error: 'At least one branch is required' }, { status: 400 });
+    }
 
- await prisma.trainingGroup.createMany({
- data: groupsData,
- skipDuplicates: true
- });
+    // Prevent duplicate groups for the same (name, branch, year)
+    const existingGroups = await prisma.trainingGroup.findMany({
+      where: {
+        name,
+        year,
+        branch: { in: targetBranches }
+      },
+      select: { branch: true }
+    });
+    const existingBranchSet = new Set(existingGroups.map((g) => g.branch));
+    const newBranches = targetBranches.filter((b) => !existingBranchSet.has(b));
 
- // Sync with Master list
- await prisma.trainingGroupMaster.upsert({
- where: { name: name },
- update: {}, // No update needed if exists
- create: {
- name: name,
- // Assign order as max + 1 (simplified approach, could be improved)
- order: await prisma.trainingGroupMaster.count()
- }
- });
+    if (newBranches.length === 0) {
+      return NextResponse.json(
+        { error: 'Training group(s) already exist for the selected branch and year' },
+        { status: 409 }
+      );
+    }
 
- const createdGroups = await prisma.trainingGroup.findMany({
- where: {
- name,
- year,
- branch: { in: targetBranches }
- },
- include: {
- trainers: {
- include: {
- trainer: { select: { name: true, email: true, id: true } }
- }
- },
- _count: {
- select: { students: true }
- }
- }
- });
+    const groupsData = newBranches.map((b: string) => ({
+      name,
+      branch: b,
+      year,
+      description
+    }));
 
- // Broadcast creation individually
- for (const group of createdGroups) {
- await broadcastMessage({
- channel: 'admin_updates',
- event: 'training_group_created',
- payload: { groupId: group.id }
- });
- }
+    await prisma.trainingGroup.createMany({
+      data: groupsData
+    });
 
- return NextResponse.json(createdGroups.length === 1 && branch ? createdGroups[0] : createdGroups, { status: 201 });
- } catch (error) {
- return NextResponse.json({ error: 'Server error' }, { status: 500 });
- }
+    // Sync with Master list
+    await prisma.trainingGroupMaster.upsert({
+      where: { name },
+      update: {},
+      create: {
+        name,
+        order: await prisma.trainingGroupMaster.count()
+      }
+    });
+
+    const createdGroups = await prisma.trainingGroup.findMany({
+      where: {
+        name,
+        year,
+        branch: { in: newBranches }
+      },
+      include: {
+        trainers: {
+          include: {
+            trainer: { select: { name: true, email: true, id: true } }
+          }
+        },
+        _count: {
+          select: { students: true }
+        }
+      }
+    });
+
+    for (const group of createdGroups) {
+      await broadcastMessage({
+        channel: 'admin_updates',
+        event: 'training_group_created',
+        payload: { groupId: group.id }
+      });
+    }
+
+    return NextResponse.json(
+      createdGroups.length === 1 && branch ? createdGroups[0] : createdGroups,
+      { status: 201 }
+    );
+  } catch (error) {
+    return NextResponse.json({ error: 'Server error' }, { status: 500 });
+  }
 }

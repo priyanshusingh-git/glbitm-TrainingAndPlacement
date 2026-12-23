@@ -36,7 +36,8 @@ interface CacheRecord<T = any> {
 
 const memoryCache = new Map<string, CacheRecord>();
 const inFlightRequests = new Map<string, Promise<any>>();
-const DEFAULT_CACHE_TTL_MS = 60 * 1000; // 60 seconds
+const DEFAULT_CACHE_TTL_MS = 60 * 1000; // 60 seconds fresh
+const DEFAULT_STALE_TTL_MS = 5 * 60 * 1000; // 5 minutes stale-while-revalidate
 
 const getHeaders = (isFormData = false) => {
   const headers: any = {};
@@ -154,40 +155,49 @@ export const api = {
   get: async <T = any>(endpoint: string, options: ApiOptions = {}): Promise<T> => {
     const ttl = options.ttlMs ?? DEFAULT_CACHE_TTL_MS;
     const cached = memoryCache.get(endpoint);
+    const age = cached ? Date.now() - cached.cachedAt : Infinity;
 
-    // 1. Instant Return from In-Memory Cache (0ms latency)
-    if (!options.fresh && cached && Date.now() - cached.cachedAt < ttl) {
+    // 1. Instant Return from Fresh Cache (0ms latency)
+    if (!options.fresh && cached && age < ttl) {
       return cached.data;
     }
 
-    // 2. In-Flight Request Deduplication
-    if (!options.fresh && inFlightRequests.has(endpoint)) {
-      return inFlightRequests.get(endpoint)!;
+    // Helper to fetch and update cache
+    const startNetworkFetch = () => {
+      if (inFlightRequests.has(endpoint)) {
+        return inFlightRequests.get(endpoint)!;
+      }
+      const fetchPromise = (async () => {
+        try {
+          const res = await fetch(`${API_URL}${endpoint}`, {
+            method: "GET",
+            headers: {
+              ...getHeaders(false),
+            },
+            credentials: "include",
+          });
+          const data = await handleResponse(res, options.skipRedirect);
+          memoryCache.set(endpoint, {
+            data,
+            cachedAt: Date.now(),
+          });
+          return data;
+        } finally {
+          inFlightRequests.delete(endpoint);
+        }
+      })();
+      inFlightRequests.set(endpoint, fetchPromise);
+      return fetchPromise;
+    };
+
+    // 2. Stale-While-Revalidate: return stale data immediately, refresh silently in background
+    if (!options.fresh && cached && age < DEFAULT_STALE_TTL_MS) {
+      void startNetworkFetch().catch(() => {});
+      return cached.data;
     }
 
-    // 3. Fetch from Network
-    const fetchPromise = (async () => {
-      try {
-        const res = await fetch(`${API_URL}${endpoint}`, {
-          method: "GET",
-          headers: {
-            ...getHeaders(false),
-          },
-          credentials: "include",
-        });
-        const data = await handleResponse(res, options.skipRedirect);
-        memoryCache.set(endpoint, {
-          data,
-          cachedAt: Date.now(),
-        });
-        return data;
-      } finally {
-        inFlightRequests.delete(endpoint);
-      }
-    })();
-
-    inFlightRequests.set(endpoint, fetchPromise);
-    return fetchPromise;
+    // 3. In-Flight Request Deduplication / Cold Fetch
+    return startNetworkFetch();
   },
 
   post: async (endpoint: string, data: any, options: ApiOptions = {}) => {

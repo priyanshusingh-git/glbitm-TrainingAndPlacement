@@ -1,9 +1,15 @@
 // Admin Dashboard
+export const adminSessionMeta = {
+  cycleLabel: "Academic Session 2025–26",
+  statusLabel: "Placement Season Active",
+};
+
 export const adminQuickActions = [
-  { label: "New Student", iconName: "UserPlus", colorClass: "text-brown-800", bgClass: "bg-brown-800/10" },
-  { label: "Add Company", iconName: "Building2", colorClass: "text-amber-500", bgClass: "bg-amber-500/10" },
-  { label: "Import Data", iconName: "FileSpreadsheet", colorClass: "text-amber-600", bgClass: "bg-amber-500/10" },
-  { label: "Send Notice", iconName: "Send", colorClass: "text-brown-900", bgClass: "bg-brown-900/10" },
+  { label: "New Student", href: "/admin/students?action=new", iconName: "UserPlus", colorClass: "text-brown-800", bgClass: "bg-brown-800/10" },
+  { label: "Add Company", href: "/admin/companies?action=new", iconName: "Building2", colorClass: "text-amber-600", bgClass: "bg-amber-500/10" },
+  { label: "Schedule Drive", href: "/admin/placements", iconName: "Briefcase", colorClass: "text-emerald-700", bgClass: "bg-emerald-600/10" },
+  { label: "Import Data", href: "/admin/students?action=import", iconName: "FileSpreadsheet", colorClass: "text-amber-700", bgClass: "bg-amber-500/10" },
+  { label: "Send Notice", href: "/admin/updates", iconName: "Send", colorClass: "text-brown-900", bgClass: "bg-brown-900/10" },
 ];
 
 export const adminOverviewConfig = [
@@ -11,38 +17,105 @@ export const adminOverviewConfig = [
     key: "totalStudents",
     title: "Total Students",
     label: "Registered Batch",
+    href: "/admin/students",
+    actionLabel: "Directory",
     toneClass: "tone-brown",
     hoverClass: "hover:border-brown-800/30",
     iconName: "Users",
-    gradient: "rgba(81, 41, 18, 0.12)" // brown-800
   },
   {
     key: "placedStudents",
     title: "Placed Students",
     label: "Successful Offers",
+    href: "/admin/placements",
+    actionLabel: "Drives",
     toneClass: "tone-success",
     hoverClass: "hover:border-emerald-600/30",
     iconName: "UserCheck",
-    gradient: "rgba(5, 150, 105, 0.12)" // emerald-600 (approved in rule 5 for success)
   },
   {
     key: "avgScore",
-    title: "Average Score",
-    label: "Assessment Mean",
+    title: "Assessment Mean",
+    label: "CDC Readiness Score",
+    href: "/admin/tests",
+    actionLabel: "Tests",
     toneClass: "tone-amber",
     hoverClass: "hover:border-amber-500/30",
     iconName: "TrendingUp",
-    gradient: "rgba(232, 160, 32, 0.12)" // amber-500
   },
   {
     key: "activeCompanies",
-    title: "Active Companies",
-    label: "Recruiting Partners",
+    title: "Active Partners",
+    label: "Recruiting Companies",
+    href: "/admin/companies",
+    actionLabel: "Partners",
     toneClass: "tone-brown-light",
     hoverClass: "hover:border-brown-900/30",
     iconName: "Building2",
-    gradient: "rgba(58, 28, 11, 0.12)" // brown-900
   }
+];
+
+export const adminErpModules = [
+  {
+    id: "students",
+    title: "Student Registry",
+    subtitle: "Profiles, verification & cohorts",
+    href: "/admin/students",
+    iconName: "Users",
+    metricKey: "totalStudentsCount",
+    metricLabel: "enrolled",
+    toneClass: "tone-brown",
+  },
+  {
+    id: "training",
+    title: "CDC Training",
+    subtitle: "Groups, trainers & attendance",
+    href: "/admin/training",
+    iconName: "BookOpen",
+    metricKey: "trainingGroups",
+    metricLabel: "groups",
+    toneClass: "tone-amber",
+  },
+  {
+    id: "assessments",
+    title: "Assessments",
+    subtitle: "Aptitude & technical tests",
+    href: "/admin/tests",
+    iconName: "FileText",
+    metricKey: "upcomingTests",
+    metricLabel: "upcoming",
+    toneClass: "tone-brown-light",
+  },
+  {
+    id: "placements",
+    title: "Placement Drives",
+    subtitle: "Drives, eligibility & offers",
+    href: "/admin/placements",
+    iconName: "Briefcase",
+    metricKey: "upcomingDrives",
+    metricLabel: "scheduled",
+    toneClass: "tone-success",
+  },
+  {
+    id: "recruiters",
+    title: "Corporate & Recruiters",
+    subtitle: "Partners & recruiter accounts",
+    href: "/admin/recruiters",
+    iconName: "UserCheck",
+    metricKey: "totalRecruiters",
+    metricLabel: "accounts",
+    toneClass: "tone-brown",
+  },
+  {
+    id: "governance",
+    title: "Notices & Audit",
+    subtitle: "Broadcasts & system logs",
+    href: "/admin/activity",
+    iconName: "ShieldCheck",
+    metricKey: "unlockedProfiles",
+    metricLabel: "open profiles",
+    toneClass: "tone-amber",
+  },
 ];
 
 // Student Dashboard

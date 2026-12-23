@@ -132,6 +132,8 @@ export function getAuthErrorMessage(
           return "Please review the form fields and try again."
         case "PASSWORD_WEAK":
           return error?.detail || "Please choose a stronger password."
+        case "PASSWORD_MISMATCH":
+          return "Passwords do not match."
         case "PASSWORD_PWNED":
           return "This password has appeared in a known data breach. Please choose a different one."
         case "PASSWORD_EMAIL_MATCH":

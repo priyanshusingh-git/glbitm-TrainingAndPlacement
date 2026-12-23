@@ -15,7 +15,7 @@ import {
 import { useToast } from"@/hooks/use-toast"
 import { Button } from"@/components/ui/button"
 import { Input } from"@/components/ui/input"
-import { PasswordInput } from"@/components/ui/password-input"
+import { PasswordInput, type PasswordBreachStatus } from"@/components/ui/password-input"
 import {
  DropdownMenu,
  DropdownMenuContent,
@@ -42,6 +42,7 @@ import { useSidebar } from"@/components/layout/dashboard/dashboard-layout"
 import { useAuth } from"@/contexts/auth-context"
 import { cn } from"@/lib/utils"
 import { NotificationContent } from "@/components/layout/dashboard/notification-content"
+import { GlobalErpSearch } from "@/components/layout/dashboard/global-erp-search"
 
 import { validateStrongPassword } from"@/lib/validators"
 
@@ -70,6 +71,15 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  newPassword:"",
  confirmPassword:""
  });
+ const [breachStatus, setBreachStatus] = useState<PasswordBreachStatus>("idle");
+
+ const isNewPasswordValid = validateStrongPassword(passwordData.newPassword) === null;
+ const isBreachCleared = breachStatus === "safe" || breachStatus === "unavailable";
+ const canConfirmPassword = isNewPasswordValid && isBreachCleared;
+ const isPasswordFormValid =
+   canConfirmPassword &&
+   passwordData.confirmPassword.length > 0 &&
+   passwordData.newPassword === passwordData.confirmPassword;
 
   const generateBreadcrumbs = () => {
     const rawPaths = pathname.split('/').filter(Boolean)
@@ -120,6 +130,8 @@ export function Header({ role, user, headerAction }: HeaderProps) {
       } else if (lower === "profile") {
         if (pathname.includes("/admin/students")) {
           label = "Student Profile"
+        } else if (pathname.includes("/admin/profile")) {
+          label = "Admin Profile"
         } else if (pathname.includes("/trainer")) {
           label = "Trainer Profile"
         } else {
@@ -138,14 +150,7 @@ export function Header({ role, user, headerAction }: HeaderProps) {
 
  const handleChangePassword = async (e: React.FormEvent) => {
  e.preventDefault();
- if (passwordData.newPassword !== passwordData.confirmPassword) {
- toast({
- variant:"destructive",
- title:"Error",
- description:"New passwords do not match",
- })
- return;
- }
+ if (loading) return;
 
  const passwordError = validateStrongPassword(passwordData.newPassword);
  if (passwordError) {
@@ -157,11 +162,33 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  return;
  }
 
+ if (!isBreachCleared) {
+ toast({
+ variant:"destructive",
+ title: breachStatus === "breached" ? "Breached Password" : "Password Check Pending",
+ description:
+ breachStatus === "breached"
+ ? "This password has appeared in a known data breach. Please choose a different one."
+ : "Please wait for the password breach check to complete.",
+ })
+ return;
+ }
+
+ if (passwordData.newPassword !== passwordData.confirmPassword) {
+ toast({
+ variant:"destructive",
+ title:"Error",
+ description:"New passwords do not match",
+ })
+ return;
+ }
+
  try {
  setLoading(true);
  await api.post("/auth/change-password", {
  // currentPassword: passwordData.currentPassword, // Not required anymore
- newPassword: passwordData.newPassword
+ newPassword: passwordData.newPassword,
+ confirmPassword: passwordData.confirmPassword
  });
  toast({
  title:"Success",
@@ -263,19 +290,10 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  </Breadcrumb>
  </div>
 
- {role !=="admin" && role !=="student" && (
- <div className="relative hidden w-full max-w-sm lg:block">
- <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
- <Input
- type="search"
- placeholder="Search"
- className="h-10 w-full bg-card pl-9"
- />
- </div>
- )}
  </div>
 
  <div className="flex shrink-0 items-center gap-2">
+ <GlobalErpSearch role={role} />
  {headerAction && (
  <div className="hidden md:block mr-2">
  {headerAction}
@@ -382,7 +400,7 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  </DropdownMenuTrigger>
  <DropdownMenuContent align="end" className="w-56 rounded-md border-border/70">
  <DropdownMenuItem asChild>
- <Link href={role ==="student" ?"/student/profile" : role ==="admin" ?"/admin/settings" : role === "trainer" ? "/trainer/profile" : "/recruiter"}>Profile</Link>
+ <Link href={role ==="student" ?"/student/profile" : role ==="admin" ?"/admin/profile" : role === "trainer" ? "/trainer/profile" : "/recruiter"}>Profile</Link>
  </DropdownMenuItem>
  <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setChangePasswordOpen(true); }} className="cursor-pointer">
  Change Password
@@ -421,6 +439,7 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  minLength={8}
  showStrength={true}
  showBreachCheck={true}
+ onBreachStatusChange={setBreachStatus}
  placeholder="Enter new password"
  />
  </div>
@@ -431,12 +450,13 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
  required
  minLength={8}
+ disabled={!canConfirmPassword || loading}
  placeholder="Confirm new password"
  />
  </div>
  <DialogFooter>
  <Button type="button" variant="outline" onClick={() => setChangePasswordOpen(false)}>Cancel</Button>
- <Button type="submit" disabled={loading}>
+ <Button type="submit" disabled={loading || !isPasswordFormValid}>
  {loading ?"Updating..." :"Update Password"}
  </Button>
  </DialogFooter>

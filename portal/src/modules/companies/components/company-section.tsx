@@ -45,10 +45,23 @@ export function CompanySection({ companies }: CompanySectionProps) {
   </Button>
   </CardHeader>
  <CardContent className="p-5">
- <div className="grid gap-5 sm:grid-cols-2">
  {displayCompanies.length === 0 ? (
- <p className="text-sm text-muted-foreground">No companies found.</p>
- ) : displayCompanies.map((company) => (
+ <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-border/70 bg-muted/10 px-4 py-10 text-center">
+   <Building2 className="h-8 w-8 text-muted-foreground/40 mb-2" />
+   <p className="text-sm font-medium text-foreground">No corporate partners registered yet</p>
+   <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+     Add recruiting companies to start scheduling campus placement drives.
+   </p>
+   <Button size="sm" asChild className="mt-4 cursor-pointer">
+     <Link href="/admin/companies?action=new">
+       <Plus className="mr-1.5 h-3.5 w-3.5" />
+       Register Partner
+     </Link>
+   </Button>
+ </div>
+ ) : (
+ <div className="grid gap-4 sm:grid-cols-2">
+ {displayCompanies.map((company) => (
   <div
     key={company.id}
     className="premium-muted space-y-4 rounded-md border border-border/50 p-5 transition-all duration-300 hover:bg-card-hover hover:border-primary/30 hover:shadow-md"
@@ -104,18 +117,19 @@ export function CompanySection({ companies }: CompanySectionProps) {
  )}
 
  <div className="flex gap-2 pt-2">
- <Button variant="outline" size="sm" className="flex-1 bg-transparent">
- View Details
+ <Button variant="outline" size="sm" asChild className="flex-1 bg-transparent cursor-pointer">
+   <Link href="/admin/companies">View Details</Link>
  </Button>
  {company.status ==="upcoming" && (
- <Button size="sm" className="flex-1">
- Manage Drive
+ <Button size="sm" asChild className="flex-1 cursor-pointer">
+   <Link href="/admin/placements">Manage Drive</Link>
  </Button>
  )}
  </div>
  </div>
  ))}
  </div>
+ )}
  </CardContent>
  </Card>
  )

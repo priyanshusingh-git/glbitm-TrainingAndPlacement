@@ -69,33 +69,33 @@ export function RecentActivity({ activities }: RecentActivityProps) {
 
  return (
  <Card className="overflow-hidden">
- <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 bg-muted/10 pb-4">
+ <CardHeader className="flex flex-col gap-3 border-b border-border/60 bg-muted/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
  <CardTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
   <div className="rounded-sm border border-border/60 bg-primary/10 p-2 shadow-sm">
     <Activity className="h-5 w-5 text-primary" />
   </div>
  Live Feed
  </CardTitle>
- <div className="flex items-center gap-2">
+ <div className="flex items-center gap-2 overflow-x-auto">
   <div className="flex rounded-sm border border-border/60 bg-card/90 p-1 shadow-sm">
-    <button
-      onClick={() => setFilter('all')}
-      className={cn("rounded-sm px-3 py-1 text-xs font-medium transition-all duration-200", filter === 'all' ?"bg-primary/10 text-primary" :"text-muted-foreground hover:text-foreground")}
-    >
-      All
-    </button>
-    <button
-      onClick={() => setFilter('placement')}
-      className={cn("rounded-sm px-3 py-1 text-xs font-medium transition-all duration-200", filter === 'placement' ?"bg-primary/10 text-primary" :"text-muted-foreground hover:text-foreground")}
-    >
-      Placements
-    </button>
-    <button
-      onClick={() => setFilter('company')}
-      className={cn("rounded-sm px-3 py-1 text-xs font-medium transition-all duration-200", filter === 'company' ?"bg-primary/10 text-primary" :"text-muted-foreground hover:text-foreground")}
-    >
-      Companies
-    </button>
+    {[
+      { id: "all", label: "All" },
+      { id: "placement", label: "Placements" },
+      { id: "company", label: "Companies" },
+      { id: "student", label: "Students" },
+    ].map((tab) => (
+      <button
+        key={tab.id}
+        type="button"
+        onClick={() => setFilter(tab.id)}
+        className={cn(
+          "rounded-sm px-2.5 py-1 text-xs font-medium transition-all duration-200 cursor-pointer whitespace-nowrap",
+          filter === tab.id ? "bg-primary/10 text-primary font-semibold" : "text-muted-foreground hover:text-foreground"
+        )}
+      >
+        {tab.label}
+      </button>
+    ))}
   </div>
   <Badge variant="outline" className="hidden rounded-sm border-primary/20 bg-primary/5 text-[10px] font-semibold uppercase tracking-widest text-primary sm:flex">
     LIVE

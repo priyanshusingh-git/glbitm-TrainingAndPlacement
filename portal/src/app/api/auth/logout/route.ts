@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
+import prisma from "@/lib/db"
+import { invalidateAuthUserCache } from "@/lib/auth-middleware"
 import { logAuthEvent } from "@/lib/auth-audit"
 import { validateCsrfToken } from "@/lib/csrf"
 import { attachRequestContextHeaders, getIpAddress, getUserAgent } from "@/lib/request-context"
@@ -29,16 +31,22 @@ export async function POST(req: NextRequest) {
     if (sessionCookie) {
       try {
         const decoded = await verifyServerSession(sessionCookie)
-        // JWT is stateless; simply dropping the cookie acts as logout.
-        await logAuthEvent({
-          action: "SESSION_REVOKED",
-          ip,
-          userId: decoded.uid,
-          userAgent,
-          metadata: {
-            reason: "logout",
-          },
-        })
+        invalidateAuthUserCache(decoded.uid)
+        await Promise.allSettled([
+          prisma.user.update({
+            where: { id: decoded.uid },
+            data: { sessionVersion: { increment: 1 } },
+          }),
+          logAuthEvent({
+            action: "SESSION_REVOKED",
+            ip,
+            userId: decoded.uid,
+            userAgent,
+            metadata: {
+              reason: "logout",
+            },
+          }),
+        ])
       } catch {
         // Ignore invalid sessions on logout.
       }

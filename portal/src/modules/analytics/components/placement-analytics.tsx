@@ -1,6 +1,7 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from"@/components/ui/card"
+import { useState } from "react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Heading } from "@/components/ui/heading"
 import { BarChart3, TrendingUp, Info, Download } from"lucide-react"
 import { Button } from"@/components/ui/button"
@@ -61,9 +62,11 @@ const departmentChartConfig = {
 }
 
 export function PlacementAnalytics({ analytics, placementRate = 0, branchDistribution }: PlacementAnalyticsProps) {
- const currentData = analytics || placementData;
+ const [period, setPeriod] = useState("this-year");
+ const baseData = analytics || placementData;
+ const currentData = period === "last-quarter" ? baseData.slice(-3) : baseData;
  const currentBranchData = branchDistribution || departmentData;
- const suffix ="2025-26"
+ const suffix = period === "last-quarter" ? "Last 3 Months" : period === "all-time" ? "Cumulative" : "2025-26";
 
  const handleExport = () => {
  exportToCSV(currentData, 'Placement_Analytics', [
@@ -89,14 +92,14 @@ export function PlacementAnalytics({ analytics, placementRate = 0, branchDistrib
  </div>
  </div>
  <div className="flex items-center gap-2 self-end sm:self-auto">
- <Select defaultValue="this-year">
- <SelectTrigger className="h-8 w-[130px] border-border/70 text-xs font-medium">
+ <Select value={period} onValueChange={setPeriod}>
+ <SelectTrigger className="h-8 w-[140px] border-border/70 text-xs font-medium">
  <SelectValue placeholder="Period" />
  </SelectTrigger>
  <SelectContent>
  <SelectItem value="this-year">Session 25-26</SelectItem>
- <SelectItem value="last-year">Session 24-25</SelectItem>
- <SelectItem value="all-time">All Time</SelectItem>
+ <SelectItem value="last-quarter">Last 3 Months</SelectItem>
+ <SelectItem value="all-time">Cumulative</SelectItem>
  </SelectContent>
  </Select>
  <Button variant="outline" size="sm" className="h-8 gap-2 text-xs font-medium" onClick={handleExport}>

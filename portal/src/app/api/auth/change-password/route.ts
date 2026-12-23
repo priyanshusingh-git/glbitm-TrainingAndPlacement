@@ -22,6 +22,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null)
     const newPassword = body?.newPassword
+    const confirmPassword = body?.confirmPassword
     const csrfToken = body?.csrfToken ?? req.headers.get("x-csrf-token")
 
     if (!(await validateCsrfToken(req, csrfToken))) {
@@ -49,6 +50,15 @@ export async function POST(req: NextRequest) {
         code: "PASSWORD_WEAK",
         title: "Invalid request",
         detail: passwordError,
+      })
+    }
+
+    if (confirmPassword !== undefined && (typeof confirmPassword !== "string" || confirmPassword !== newPassword)) {
+      return createProblemResponse(req, {
+        status: 400,
+        code: "PASSWORD_MISMATCH",
+        title: "Invalid request",
+        detail: "Passwords do not match.",
       })
     }
 

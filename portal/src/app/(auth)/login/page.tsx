@@ -164,6 +164,18 @@ function LoginContent() {
     shakeTimerRef.current = window.setTimeout(() => setShaking(false), 400)
   }, [])
 
+  const getSafeRedirectPath = useCallback((requestedPath: string | null, role: string) => {
+    if (
+      requestedPath &&
+      requestedPath.startsWith("/") &&
+      !requestedPath.startsWith("//") &&
+      !requestedPath.startsWith("/\\")
+    ) {
+      return requestedPath
+    }
+    return getDashboardPath(role)
+  }, [])
+
   // ── Redirects ─────────────────────────────────────
   useEffect(() => {
     if (!isAuthenticated || isLoading || !user) return
@@ -171,10 +183,9 @@ function LoginContent() {
       window.location.href = "/change-password"
       return
     }
-    const requestedPath = searchParams.get("redirect")
-    const targetUrl = requestedPath || getDashboardPath(user.role)
+    const targetUrl = getSafeRedirectPath(searchParams.get("redirect"), user.role)
     window.location.href = targetUrl
-  }, [isAuthenticated, isLoading, searchParams, user])
+  }, [getSafeRedirectPath, isAuthenticated, isLoading, searchParams, user])
 
   // ── Security bootstrap ────────────────────────────
   useEffect(() => {
@@ -242,8 +253,7 @@ function LoginContent() {
       }, { skipRedirect: true })
       login(response.user)
       setSuccess("Login successful! Redirecting to your dashboard…")
-      const requestedPath = searchParams.get("redirect")
-      const targetUrl = response.redirectUrl || requestedPath || getDashboardPath(response.user.role)
+      const targetUrl = response.redirectUrl || getSafeRedirectPath(searchParams.get("redirect"), response.user.role)
       window.location.href = targetUrl
     } catch (err: any) {
       const nextCaptchaRequired = Boolean(err.captchaRequired || err.code === "CAPTCHA_REQUIRED")

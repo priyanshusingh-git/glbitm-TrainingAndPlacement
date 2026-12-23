@@ -6,7 +6,7 @@ import { logger } from '@/lib/logger';
 const PLACED_STATUSES = ['offered', 'placed', 'OFFERED', 'PLACED'];
 
 let adminDashboardCache: { data: any; expiresAt: number } | null = null;
-const ADMIN_CACHE_TTL_MS = 15000;
+const ADMIN_CACHE_TTL_MS = 45000;
 
 export async function GET(req: NextRequest) {
  const authResult = await authorize(req, ['ADMIN']);
@@ -35,6 +35,15 @@ export async function GET(req: NextRequest) {
       recentCompaniesQuery,
       recentUsers,
       companies,
+      totalDrives,
+      upcomingDrivesCount,
+      upcomingTestsCount,
+      totalTrainersCount,
+      trainingGroupsCount,
+      totalRecruitersCount,
+      unlockedProfilesCount,
+      upcomingDrivesRaw,
+      recentStudentsRaw,
     ] = await Promise.all([
       prisma.studentProfile.count(),
       prisma.application.count({
@@ -76,9 +85,45 @@ export async function GET(req: NextRequest) {
         include: { studentProfile: true },
       }),
       prisma.company.findMany({
-        take: 5,
+        take: 4,
         orderBy: { createdAt: 'desc' },
         include: { placementDrives: true },
+      }),
+      prisma.placementDrive.count(),
+      prisma.placementDrive.count({
+        where: { date: { gte: new Date() } },
+      }),
+      prisma.test.count({
+        where: { date: { gte: new Date() } },
+      }),
+      prisma.trainerProfile.count(),
+      prisma.trainingGroup.count(),
+      prisma.user.count({
+        where: { role: 'RECRUITER' },
+      }),
+      prisma.studentProfile.count({
+        where: { isProfileLocked: false },
+      }),
+      prisma.placementDrive.findMany({
+        where: { date: { gte: new Date() } },
+        take: 4,
+        orderBy: { date: 'asc' },
+        include: {
+          company: { select: { name: true, industry: true } },
+          _count: { select: { applications: true } },
+        },
+      }),
+      prisma.studentProfile.findMany({
+        take: 5,
+        orderBy: { user: { createdAt: 'desc' } },
+        select: {
+          id: true,
+          name: true,
+          branch: true,
+          admissionId: true,
+          isProfileLocked: true,
+          user: { select: { email: true, createdAt: true } },
+        },
       }),
     ]);
 
@@ -171,6 +216,26 @@ export async function GET(req: NextRequest) {
       package: c.placementDrives?.[0]?.ctc || "TBD",
     }));
 
+    const upcomingDrives = upcomingDrivesRaw.map((d: any) => ({
+      id: d.id,
+      role: d.role,
+      ctc: d.ctc,
+      location: d.location,
+      date: d.date ? new Date(d.date).toISOString() : new Date().toISOString(),
+      status: d.status,
+      companyName: d.company?.name || "Partner Company",
+      applicantCount: d._count?.applications || 0,
+    }));
+
+    const recentStudents = recentStudentsRaw.map((s: any) => ({
+      id: s.id,
+      name: s.name || "Unnamed Student",
+      branch: s.branch || "General",
+      admissionId: s.admissionId || null,
+      email: s.user?.email || "",
+      isProfileLocked: Boolean(s.isProfileLocked),
+    }));
+
     const payload = {
       overview: {
         totalStudents: totalStudents.toLocaleString(),
@@ -179,10 +244,22 @@ export async function GET(req: NextRequest) {
         activeCompanies: activeCompanies,
         placementRate: placementRate,
       },
+      erpMetrics: {
+        totalStudentsCount: totalStudents,
+        totalDrives,
+        upcomingDrives: upcomingDrivesCount,
+        upcomingTests: upcomingTestsCount,
+        totalTrainers: totalTrainersCount,
+        trainingGroups: trainingGroupsCount,
+        totalRecruiters: totalRecruitersCount,
+        unlockedProfiles: unlockedProfilesCount,
+      },
       placementAnalytics: monthlyData,
       branchDistribution: branchDistribution,
       recentActivity: recentActivities,
       companies: companyList,
+      upcomingDrives,
+      recentStudents,
     };
 
     adminDashboardCache = { data: payload, expiresAt: now + ADMIN_CACHE_TTL_MS };

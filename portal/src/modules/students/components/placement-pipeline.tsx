@@ -50,7 +50,7 @@ export function PlacementPipeline({
   return (
     <div className={cn(
       "card-base p-4 sm:p-6 flex flex-col gap-5 sm:gap-6 transition-all duration-300 border min-w-0",
-      isPlaced ? "border-emerald-500/40 bg-emerald-500/5 shadow-md" : "border-border/70 bg-card"
+      isPlaced ? "border-success/40 bg-success/5 shadow-md" : "border-border/70 bg-card"
     )}>
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -69,7 +69,7 @@ export function PlacementPipeline({
         </div>
 
         {isPlaced ? (
-          <Badge className="bg-emerald-600 text-white font-bold text-xs uppercase tracking-wider gap-1 shadow-sm animate-bounce">
+          <Badge className="bg-success text-success-foreground font-bold text-xs uppercase tracking-wider gap-1 shadow-sm animate-bounce">
             <Trophy className="h-3.5 w-3.5" /> Offered &amp; Placed
           </Badge>
         ) : isRejected ? (
@@ -101,7 +101,7 @@ export function PlacementPipeline({
                       aria-hidden="true"
                       className={cn(
                         "absolute left-4 top-8 -bottom-3 w-0.5 -translate-x-1/2",
-                        isCompleted ? "bg-emerald-500" : "bg-muted/70"
+                        isCompleted ? "bg-success" : "bg-muted/70"
                       )}
                     />
                   )}
@@ -109,7 +109,7 @@ export function PlacementPipeline({
                     className={cn(
                       "relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold transition-all",
                       isCompleted
-                        ? "bg-emerald-600 border-emerald-600 text-white"
+                        ? "bg-success border-success text-success-foreground"
                         : isCurrent
                         ? "bg-brown-900 border-amber-400 text-amber-300 ring-4 ring-amber-400/20"
                         : isStageRejected
@@ -142,7 +142,7 @@ export function PlacementPipeline({
                       className={cn(
                         "shrink-0 rounded-sm px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider",
                         isCompleted
-                          ? "bg-emerald-500/10 text-emerald-700"
+                          ? "bg-success/10 text-success"
                           : isCurrent
                           ? "bg-amber-500/15 text-amber-800"
                           : isStageRejected
@@ -165,7 +165,7 @@ export function PlacementPipeline({
             <div
               className={cn(
                 "absolute left-8 top-7 h-0.5 transition-all duration-500",
-                isPlaced ? "bg-emerald-500" : "bg-brown-800"
+                isPlaced ? "bg-success" : "bg-brown-800"
               )}
               style={{ width: `calc(${Math.min(100, Math.max(0, completedRatio))}% * 0.85)` }}
             />
@@ -181,7 +181,7 @@ export function PlacementPipeline({
                     className={cn(
                       "flex h-10 w-10 items-center justify-center rounded-full border-2 text-xs font-bold transition-all duration-300 shadow-sm",
                       isCompleted
-                        ? "bg-emerald-600 border-emerald-600 text-white shadow-emerald-500/20"
+                        ? "bg-success border-success text-success-foreground shadow-success/20"
                         : isCurrent
                         ? "bg-brown-900 border-amber-400 text-amber-300 ring-4 ring-amber-400/20 scale-110 shadow-lg"
                         : isStageRejected
@@ -222,13 +222,13 @@ export function PlacementPipeline({
 
       {/* Interview Ticket / Next Action Box */}
       {isPlaced ? (
-        <div className="flex items-center gap-3 rounded-md bg-emerald-500/10 border border-emerald-500/20 p-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
+        <div className="flex items-center gap-3 rounded-md bg-success/10 border border-success/20 p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground shadow-sm">
             <Trophy className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-xs font-bold text-emerald-900 uppercase tracking-wider">Congratulations!</p>
-            <p className="text-xs text-emerald-800 mt-0.5">
+            <p className="text-xs font-bold text-success uppercase tracking-wider">Congratulations!</p>
+            <p className="text-xs text-foreground/80 mt-0.5">
               You have been placed at <span className="font-bold text-foreground">{company}</span> for the role of <span className="font-bold text-foreground">{role}</span> ({ctc}).
             </p>
           </div>

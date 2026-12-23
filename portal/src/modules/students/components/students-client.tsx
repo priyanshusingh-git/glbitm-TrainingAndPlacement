@@ -55,6 +55,7 @@ import { Progress } from"@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from"@/components/ui/tabs"
 import { ScrollArea } from"@/components/ui/scroll-area"
 import { EditStudentDialog } from "./edit-student-dialog"
+import { PromoteStudentsDialog } from "./promote-students-dialog"
 import {
  AlertDialog,
  AlertDialogAction,
@@ -575,9 +576,9 @@ export default function StudentsClient() {
 
   const ALL_EXTRA_FILTERS = [
     { id: "cgpaRange", title: "Exact CGPA Range (Min / Max)", icon: <Award className="h-3.5 w-3.5 text-amber-500" /> },
-    { id: "attendance", title: "Minimum Attendance %", icon: <Calendar className="h-3.5 w-3.5 text-blue-500" /> },
-    { id: "schooling", title: "10th & 12th Board Cutoffs (%)", icon: <GraduationCap className="h-3.5 w-3.5 text-emerald-500" /> },
-    { id: "profiles", title: "Coding Profiles & Portfolio Presence", icon: <Code className="h-3.5 w-3.5 text-purple-500" /> },
+    { id: "attendance", title: "Minimum Attendance %", icon: <Calendar className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" /> },
+    { id: "schooling", title: "10th & 12th Board Cutoffs (%)", icon: <GraduationCap className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> },
+    { id: "profiles", title: "Coding Profiles & Portfolio Presence", icon: <Code className="h-3.5 w-3.5 text-brown-700 dark:text-amber-400" /> },
     { id: "gender", title: "Student Gender", icon: <User className="h-3.5 w-3.5 text-rose-500" /> },
   ]
 
@@ -640,7 +641,7 @@ export default function StudentsClient() {
       list.push({
         id: "attendance",
         title: "Minimum Attendance Percentage",
-        icon: <Calendar className="h-3.5 w-3.5 text-blue-500" />,
+        icon: <Calendar className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" />,
         isActive: attendanceMin !== "",
         onReset: () => setAttendanceMin(""),
         onRemove: () => {
@@ -669,7 +670,7 @@ export default function StudentsClient() {
       list.push({
         id: "schooling",
         title: "Schooling Cutoffs (10th & 12th %)",
-        icon: <GraduationCap className="h-3.5 w-3.5 text-emerald-500" />,
+        icon: <GraduationCap className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />,
         isActive: class10Min !== "" || class12Min !== "",
         onReset: () => {
           setClass10Min("")
@@ -717,7 +718,7 @@ export default function StudentsClient() {
       list.push({
         id: "profiles",
         title: "Coding Profiles & Portfolio",
-        icon: <Code className="h-3.5 w-3.5 text-purple-500" />,
+        icon: <Code className="h-3.5 w-3.5 text-brown-700 dark:text-amber-400" />,
         isActive: profilePresence !== "all",
         onReset: () => setProfilePresence("all"),
         onRemove: () => {
@@ -849,6 +850,7 @@ export default function StudentsClient() {
         title="Manage Students"
         action={
           <div className="flex gap-2">
+            <PromoteStudentsDialog branches={BRANCHES} onSuccess={fetchStudents} />
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
               <DialogTrigger asChild>
                 <Button className="shadow-lg shadow-primary/20">
@@ -943,7 +945,7 @@ export default function StudentsClient() {
                             </div>
                             <div className="space-y-1">
                               <p className="text-sm font-medium leading-none">Failed Rows</p>
-                              <p className="text-2xl font-bold text-red-600">{importResults.failed}</p>
+                              <p className="text-2xl font-bold text-destructive">{importResults.failed}</p>
                             </div>
                           </div>
                           {importResults.errors && importResults.errors.length > 0 && (
@@ -1194,11 +1196,11 @@ export default function StudentsClient() {
             className={cn(
               "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
               statusFilter === "placed"
-                ? "bg-emerald-700 text-white border-emerald-700 dark:bg-emerald-600 dark:text-white dark:border-emerald-600 shadow-xs"
+                ? "bg-success text-success-foreground border-success shadow-xs"
                 : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            <CheckCircle2 className="h-3 w-3 text-emerald-500" /> Placed
+            <CheckCircle2 className="h-3 w-3 text-success" /> Placed
             <span className="text-[10px] opacity-80 font-mono">({filterStats.placed})</span>
           </button>
 
@@ -1456,7 +1458,7 @@ export default function StudentsClient() {
  <div className="p-6 space-y-5">
  <div className="flex items-center justify-between p-4 bg-muted/40 rounded-md border border-brown-800/10">
  <div className="flex items-center gap-3">
- <div className={`p-2 rounded-full ${student.isProfileLocked ? 'bg-rose-500/10 text-rose-600' : 'bg-emerald-500/10 text-emerald-600'}`}>
+ <div className={`p-2 rounded-full ${student.isProfileLocked ? 'bg-destructive/10 text-destructive' : 'bg-success/10 text-success'}`}>
  {student.isProfileLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
  </div>
  <div>
@@ -1485,13 +1487,13 @@ export default function StudentsClient() {
  ].map(section => (
  <div key={section.id} className="flex items-center justify-between p-3 rounded-md border border-border/50 hover:bg-muted/30 transition-colors">
  <div className="flex items-center gap-3">
- <div className={`h-1.5 w-1.5 rounded-full ${section.locked ? 'bg-rose-500' : 'bg-emerald-500'}`} />
+ <div className={`h-1.5 w-1.5 rounded-full ${section.locked ? 'bg-destructive' : 'bg-success'}`} />
  <span className="text-xs font-bold">{section.label}</span>
  </div>
  <Button
  size="sm"
  variant="ghost"
- className={`h-7 px-3 text-[10px] font-bold uppercase tracking-tight ${section.locked ? 'text-emerald-600' : 'text-rose-600'}`}
+ className={`h-7 px-3 text-[10px] font-bold uppercase tracking-tight ${section.locked ? 'text-success' : 'text-destructive'}`}
  onClick={() => section.locked ? handleUnlockSection(section.id) : handleLockSection(section.id)}
  disabled={lockingAction === `section-${section.id}`}
  >

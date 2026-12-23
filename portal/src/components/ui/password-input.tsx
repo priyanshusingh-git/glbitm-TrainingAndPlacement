@@ -6,16 +6,19 @@ import { Input } from"@/components/ui/input"
 import { api } from"@/lib/api"
 import { getAuthErrorMessage } from"@/lib/auth-ui-messages"
 import { cn } from"@/lib/utils"
-import { checkPasswordStrength } from"@/lib/validators"
+import { checkPasswordStrength, validateStrongPassword } from"@/lib/validators"
+
+export type PasswordBreachStatus = "idle" | "checking" | "safe" | "breached" | "unavailable"
 
 export interface PasswordInputProps
  extends React.InputHTMLAttributes<HTMLInputElement> {
  showStrength?: boolean
  showBreachCheck?: boolean
+ onBreachStatusChange?: (status: PasswordBreachStatus) => void
 }
 
 export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
- ({ className, showStrength = false, showBreachCheck = false, onChange, value, ...props }, ref) => {
+ ({ className, showStrength = false, showBreachCheck = false, onBreachStatusChange, onChange, value, ...props }, ref) => {
  const [showPassword, setShowPassword] = React.useState(false)
  const [strength, setStrength] = React.useState(0)
  const [requirements, setRequirements] = React.useState({
@@ -25,8 +28,19 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
  number: false,
  special: false,
  })
- const [breachStatus, setBreachStatus] = React.useState<"idle" | "checking" | "safe" | "breached" | "unavailable">("idle")
+ const [breachStatus, setBreachStatus] = React.useState<PasswordBreachStatus>("idle")
  const [breachMessage, setBreachMessage] = React.useState("")
+ const onBreachStatusChangeRef = React.useRef(onBreachStatusChange)
+
+ React.useEffect(() => {
+ onBreachStatusChangeRef.current = onBreachStatusChange
+ }, [onBreachStatusChange])
+
+ const updateBreachState = React.useCallback((status: PasswordBreachStatus, message = "") => {
+ setBreachStatus(status)
+ setBreachMessage(message)
+ onBreachStatusChangeRef.current?.(status)
+ }, [])
 
  const calculateStrength = (value: string) => {
  const { score, requirements: newRequirements } = checkPasswordStrength(value)
@@ -38,34 +52,29 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
  const rawValue = typeof value === "string" ? value : ""
 
  if (!showBreachCheck) {
- setBreachStatus("idle")
- setBreachMessage("")
+ updateBreachState("idle", "")
  return
  }
 
- if (rawValue.length < 8) {
- setBreachStatus("idle")
- setBreachMessage("")
+ if (validateStrongPassword(rawValue) !== null) {
+ updateBreachState("idle", "")
  return
  }
 
  let active = true
- setBreachStatus("checking")
- setBreachMessage("Checking breached-password database...")
+ updateBreachState("checking", "Checking breached-password database...")
 
  const timer = window.setTimeout(async () => {
  try {
  const response = await api.post("/auth/password-check", { password: rawValue }, { skipRedirect: true })
  if (!active) return
 
- setBreachStatus(response.breached ? "breached" : "safe")
- setBreachMessage(response.message)
+ updateBreachState(response.breached ? "breached" : "safe", response.message)
  } catch (error: any) {
  if (!active) return
 
  const message = getAuthErrorMessage(error, { flow: "change-password" })
- setBreachStatus(error?.code === "PASSWORD_CHECK_UNAVAILABLE" ? "unavailable" : "idle")
- setBreachMessage(message)
+ updateBreachState("unavailable", message)
  }
  }, 700)
 
@@ -73,7 +82,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
  active = false
  window.clearTimeout(timer)
  }
- }, [showBreachCheck, value])
+ }, [showBreachCheck, value, updateBreachState])
 
  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
  if (showStrength) {
@@ -113,7 +122,8 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputPro
  />
 	 <button
 	 type="button"
-	 className="absolute right-0 top-0 flex h-full w-11 items-center justify-center rounded-r-lg border-0 bg-transparent text-brown-500 shadow-none transition-colors hover:bg-transparent hover:text-brown-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-inset"
+	 disabled={props.disabled}
+	 className="absolute right-0 top-0 flex h-full w-11 items-center justify-center rounded-r-lg border-0 bg-transparent text-brown-500 shadow-none transition-colors hover:bg-transparent hover:text-brown-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50"
 	 onClick={() => setShowPassword(!showPassword)}
 	 aria-label={showPassword ? "Hide password" : "Show password"}
 	 aria-pressed={showPassword}

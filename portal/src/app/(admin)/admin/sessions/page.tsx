@@ -174,7 +174,7 @@ export default function AdminSessionsPage() {
  </div>
 
  {/* Main Content Area */}
- <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+ <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
  {/* Search & Tabs */}
  <div className="lg:col-span-12 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
  <div className="flex p-1 bg-muted border border-border rounded-md w-fit">
@@ -374,10 +374,10 @@ export default function AdminSessionsPage() {
 
  {/* Weekly Schedule Dialog */}
  <Dialog open={weeklyDialogOpen} onOpenChange={setWeeklyDialogOpen}>
- <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-0 border-none shadow-2xl">
- <DialogHeader className="p-8 bg-muted border-b">
- <div className="flex items-center gap-4">
- <div className="h-12 w-12 rounded-md bg-brown-800/10 flex items-center justify-center border border-brown-800/20">
+ <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-0 gap-0 border-border/80 shadow-xl">
+ <DialogHeader className="p-6 pb-4 bg-muted/20 border-b border-border/50">
+ <div className="flex items-center gap-3">
+ <div className="h-10 w-10 rounded-sm bg-brown-800/10 text-brown-800 dark:bg-amber-400/10 dark:text-amber-400 flex items-center justify-center border border-brown-800/20 dark:border-amber-400/20 shrink-0">
  <CalendarIcon className="h-6 w-6 text-brown-800" />
  </div>
  <div>
@@ -389,7 +389,7 @@ export default function AdminSessionsPage() {
  </div>
  </DialogHeader>
 
- <div className="flex-1 overflow-y-auto p-8">
+ <div className="flex-1 overflow-y-auto p-6">
  <div className="grid grid-cols-1 md:grid-cols-7 gap-4">
  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, idx) => {
  // Find sessions for this day of week (simplified - just showing logic)

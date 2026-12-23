@@ -211,7 +211,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
 
  try {
  await api.delete(`/training/groups/${id}/assign`, {
- body: { studentIds: [admissionId] }
+ body: { studentIds: [studentId || admissionId] }
  });
  toast({ title:"Success", description:"Student removed successfully" });
  } catch (error: any) {
@@ -292,72 +292,70 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  };
 
  return (
- <div className="document-page pb-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
- <div className="document-hero flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
- <div className="space-y-4">
+ <div className="space-y-5 pb-8">
+ <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-4">
+ <div className="space-y-1.5">
  <Button
  variant="ghost"
  size="sm"
  onClick={() => router.push('/admin/training')}
- className="-ml-3 h-10 px-4 font-semibold text-sm text-muted-foreground hover:text-brown-800 transition-all"
+ className="-ml-2 h-8 px-2.5 font-semibold text-xs text-muted-foreground hover:text-brown-800 transition-all cursor-pointer"
  >
- <ArrowLeft className="mr-2 h-4 w-4" /> Back to Training
+ <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Training
  </Button>
- <div className="flex flex-col gap-2">
- <div className="flex items-center gap-3">
-        <Heading variant="page-title">
-          {group.name} <span className="text-brown-800 italic">Batch</span>
-        </Heading>
- <Badge variant="outline" className="px-3 py-1 rounded-full border-brown-800/20 bg-brown-800/10 text-brown-800 text-xs font-semibold">
- {group.branch} • {group.year}
+ <div className="flex flex-wrap items-center gap-2.5">
+ <Heading variant="page-title">
+ {group.name} <span className="text-brown-800 dark:text-amber-400 italic">Cohort</span>
+ </Heading>
+ <Badge variant="outline" className="rounded-sm border-brown-800/20 bg-brown-800/10 text-brown-800 dark:text-amber-400 text-xs font-semibold">
+ {group.branch === "ALL" ? "All Branches" : group.branch} • Year {group.year || "—"}
  </Badge>
  </div>
  </div>
  </div>
- </div>
 
 
- <Tabs defaultValue="overview" className="space-y-6">
- <div className="flex items-center justify-between border-b border-border pb-1">
- <TabsList className="mb-2 grid w-full grid-cols-2 h-auto p-1 sm:inline-flex sm:w-auto">
- <TabsTrigger value="overview" className="px-3 py-2 sm:px-6 text-xs sm:text-sm font-semibold">Overview</TabsTrigger>
- <TabsTrigger value="students" className="px-3 py-2 sm:px-6 text-xs sm:text-sm font-semibold">Students ({group._count.students})</TabsTrigger>
- <TabsTrigger value="sessions" className="px-3 py-2 sm:px-6 text-xs sm:text-sm font-semibold">Sessions ({sessions.length})</TabsTrigger>
- <TabsTrigger value="trainers" className="px-3 py-2 sm:px-6 text-xs sm:text-sm font-semibold">Trainers ({group.trainers.length})</TabsTrigger>
+ <Tabs defaultValue="overview" className="space-y-4">
+ <div className="flex items-center justify-between border-b border-border/60 pb-2">
+ <TabsList className="grid w-full grid-cols-2 h-9 p-0.5 sm:inline-flex sm:w-auto">
+ <TabsTrigger value="overview" className="px-3 sm:px-4 text-xs font-semibold">Overview</TabsTrigger>
+ <TabsTrigger value="students" className="px-3 sm:px-4 text-xs font-semibold">Students ({group._count.students})</TabsTrigger>
+ <TabsTrigger value="sessions" className="px-3 sm:px-4 text-xs font-semibold">Sessions ({sessions.length})</TabsTrigger>
+ <TabsTrigger value="trainers" className="px-3 sm:px-4 text-xs font-semibold">Trainers ({group.trainers.length})</TabsTrigger>
  </TabsList>
  </div>
 
  {/* OVERVIEW TAB */}
- <TabsContent value="overview" className="animate-in fade-in slide-in-from-bottom-2 duration-500">
- <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
- <Card className="document-panel lg:col-span-2 overflow-hidden">
- <CardHeader className="border-b border-border bg-muted/20 pb-8">
+ <TabsContent value="overview" className="animate-in fade-in duration-300">
+ <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+ <Card className="lg:col-span-2 overflow-hidden border-border/60 py-0 gap-0">
+ <CardHeader className="border-b border-border/60 bg-muted/20 p-5">
  <div className="flex items-center justify-between">
- <div className="space-y-1">
- <CardTitle className="text-xl font-semibold uppercase tracking-[0.18em]">Group Details</CardTitle>
- <CardDescription>Comprehensive information and configuration for this group.</CardDescription>
+ <div className="space-y-0.5">
+ <CardTitle className="text-base font-bold font-display">Cohort Details</CardTitle>
+ <CardDescription className="text-xs">Configuration and metadata for this training cohort.</CardDescription>
  </div>
- <Settings2 className="h-6 w-6 text-muted-foreground/30" />
+ <Settings2 className="h-5 w-5 text-muted-foreground/40" />
  </div>
  </CardHeader>
- <CardContent className="pt-8 space-y-8">
- <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+ <CardContent className="p-5 space-y-5">
+ <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
  {[
- { label:"Batch Year", value: `${group.year}`, icon: Calendar },
- { label:"Department", value: group.branch, icon: MapPin },
+ { label:"Batch Year", value: `${group.year || "—"}`, icon: Calendar },
+ { label:"Department", value: group.branch === "ALL" ? "All Branches" : group.branch, icon: MapPin },
  { label:"Created On", value: new Date(group.createdAt).toLocaleDateString(), icon: Clock },
  { label:"Status", value:"Active", icon: CheckCircle },
  ].map((spec, i) => (
- <div key={i} className="space-y-2 group/spec">
- <div className="flex items-center gap-2 text-muted-foreground/60 group-hover/spec:text-brown-800 transition-colors">
+ <div key={i} className="space-y-1 rounded-sm border border-border/50 bg-muted/15 p-3">
+ <div className="flex items-center gap-1.5 text-muted-foreground">
  <spec.icon className="h-3.5 w-3.5" />
- <span className="text-[10px] font-semibold uppercase tracking-[0.15em]">{spec.label}</span>
+ <span className="text-[10px] font-bold uppercase tracking-wider">{spec.label}</span>
  </div>
- <p className="text-lg font-semibold tracking-tight">{spec.value}</p>
+ <p className="text-sm font-bold tracking-tight text-foreground">{spec.value}</p>
  </div>
  ))}
  </div>
- <div className="pt-8 border-t border-border">
+ <div className="pt-4 border-t border-border/60">
  <h4 className="mb-4 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/60">Training Description</h4>
  <p className="document-subtle p-6 text-sm font-medium italic leading-relaxed text-foreground/80">
  {group.description ||"No description defined for this group. Training protocols are currently active across all assigned modules."}
@@ -406,40 +404,41 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  </TabsContent>
 
  {/* STUDENTS TAB */}
- <TabsContent value="students" className="animate-in fade-in slide-in-from-bottom-2 duration-500">
- <Card className="document-panel overflow-hidden">
- <CardHeader className="flex flex-col md:flex-row md:items-center justify-between space-y-4 md:space-y-0 pb-8 px-8 pt-8">
- <div className="space-y-1">
- <CardTitle className="text-xl font-semibold uppercase tracking-[0.18em]">Enrolled Students</CardTitle>
- <CardDescription>Managing {group._count.students} students in this group.</CardDescription>
+ <TabsContent value="students" className="animate-in fade-in duration-300">
+ <Card className="overflow-hidden border-border/60 py-0 gap-0">
+ <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-5 border-b border-border/60 bg-muted/15">
+ <div className="space-y-0.5">
+ <CardTitle className="text-base font-bold font-display">Enrolled Students</CardTitle>
+ <CardDescription className="text-xs">Managing {group._count.students} student(s) in this cohort.</CardDescription>
  </div>
- <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
- <div className="relative w-full md:w-64 group">
- <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-focus-within:text-brown-800 transition-colors" />
+ <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
+ <div className="relative w-full sm:w-56">
+ <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
  <Input
- placeholder="Search..."
- className="pl-11 h-12 rounded-md border-border bg-muted/50 focus:bg-background transition-all font-medium"
+ placeholder="Search name or ID..."
+ className="pl-9 h-9 rounded-sm border-border/80 bg-card text-xs"
  value={studentSearch}
  onChange={(e) => setStudentSearch(e.target.value)}
  />
  </div>
  <Button
+ size="sm"
  onClick={() => setAssignStudentOpen(true)}
- className="h-10 px-6 rounded-md shadow-sm font-semibold text-sm w-full md:w-auto"
+ className="h-9 px-4 rounded-sm shadow-xs font-semibold text-xs w-full sm:w-auto cursor-pointer"
  >
- <UserPlus className="mr-2 h-4 w-4" /> Assign Students
+ <UserPlus className="mr-1.5 h-3.5 w-3.5" /> Assign Students
  </Button>
  </div>
  </CardHeader>
- <CardContent className="px-1 border-t border-border">
+ <CardContent className="p-0">
  <Table>
  <TableHeader className="bg-muted/30">
- <TableRow className="hover:bg-transparent border-border/20">
- <TableHead className="py-4 px-8 font-semibold text-sm text-muted-foreground/70">Admission ID</TableHead>
- <TableHead className="py-4 font-semibold text-sm text-muted-foreground/70">Student Name</TableHead>
- <TableHead className="py-4 font-semibold text-sm text-muted-foreground/70">Email Address</TableHead>
- <TableHead className="py-4 font-semibold text-sm text-muted-foreground/70">Branch</TableHead>
- <TableHead className="py-4 px-8 text-right font-semibold text-sm text-muted-foreground/70">Actions</TableHead>
+ <TableRow className="hover:bg-transparent">
+ <TableHead className="text-[11px] font-bold uppercase tracking-wider px-4">Admission ID</TableHead>
+ <TableHead className="text-[11px] font-bold uppercase tracking-wider">Student Name</TableHead>
+ <TableHead className="text-[11px] font-bold uppercase tracking-wider">Email Address</TableHead>
+ <TableHead className="text-[11px] font-bold uppercase tracking-wider">Branch</TableHead>
+ <TableHead className="text-right text-[11px] font-bold uppercase tracking-wider px-4">Actions</TableHead>
  </TableRow>
  </TableHeader>
  <TableBody>
@@ -608,17 +607,17 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  </TabsContent>
 
  {/* TRAINERS TAB */}
- <TabsContent value="trainers" className="animate-in fade-in slide-in-from-bottom-2 duration-500">
- <Card className="document-panel overflow-hidden">
- <CardHeader className="pb-8 pt-8 px-8 flex flex-row items-center justify-between border-b border-border">
- <div className="space-y-1">
- <CardTitle className="text-xl font-semibold uppercase tracking-[0.18em]">Assigned Trainers</CardTitle>
- <CardDescription>Mentors and instructors assigned to this group.</CardDescription>
+ <TabsContent value="trainers" className="animate-in fade-in duration-300">
+ <Card className="overflow-hidden border-border/60 py-0 gap-0">
+ <CardHeader className="p-5 flex flex-row items-center justify-between border-b border-border/60 bg-muted/15">
+ <div className="space-y-0.5">
+ <CardTitle className="text-base font-bold font-display">Assigned Trainers</CardTitle>
+ <CardDescription className="text-xs">Mentors and instructors assigned to this cohort.</CardDescription>
  </div>
  <Button
  onClick={() => setAssignTrainerOpen(true)}
  size="sm"
- className="h-10 px-6 rounded-md font-semibold text-sm shadow-sm"
+ className="h-9 px-4 rounded-sm font-semibold text-xs shadow-xs cursor-pointer"
  >
  <UserPlus className="mr-2 h-4 w-4" /> Assign Trainer
  </Button>
