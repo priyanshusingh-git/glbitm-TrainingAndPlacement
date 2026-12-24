@@ -128,6 +128,7 @@ export default function AdminTrainersPage() {
  const formData = new FormData(e.target);
  const data = {
  name: formData.get('name'),
+ email: formData.get('email'),
  trainerType: formData.get('trainerType'),
  specialization: formData.get('specialization'),
  department: formData.get('department'),
@@ -160,6 +161,7 @@ export default function AdminTrainersPage() {
  const formData = new FormData(e.target);
  const data = {
  name: formData.get('name'),
+ email: formData.get('email'),
  trainerType: formData.get('trainerType'),
  specialization: formData.get('specialization'),
  department: formData.get('department'),
@@ -424,20 +426,6 @@ export default function AdminTrainersPage() {
  <SelectItem value="Other">Other</SelectItem>
  </SelectContent>
  </Select>
- {(searchQuery || trainerTypeFilter !== "all") && (
- <Button
- type="button"
- variant="ghost"
- size="sm"
- onClick={() => {
- setSearchQuery("");
- setTrainerTypeFilter("all");
- }}
- className="h-9 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
- >
- <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset
- </Button>
- )}
  </div>
  <div className="space-y-1.5 col-span-2 md:col-span-1">
  <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Email <span className="text-destructive">*</span></Label>
@@ -531,20 +519,6 @@ export default function AdminTrainersPage() {
  <SelectItem value="Other">Other</SelectItem>
  </SelectContent>
  </Select>
- {(searchQuery || trainerTypeFilter !== "all") && (
- <Button
- type="button"
- variant="ghost"
- size="sm"
- onClick={() => {
- setSearchQuery("");
- setTrainerTypeFilter("all");
- }}
- className="h-9 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
- >
- <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset
- </Button>
- )}
  </div>
  <div className="space-y-1.5">
  <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Email <span className="text-destructive">*</span></Label>
