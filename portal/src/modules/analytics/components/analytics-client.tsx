@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/use-toast"
 import { AnalyticsDetailed } from "@/types/training"
 import { PageHeader } from "@/components/layout/page-header"
 import { LoadingGrid, AnalyticsSkeleton } from "@/components/ui/loading-states"
+import { StatutoryReportsPanel } from "@/modules/analytics/components/statutory-reports-panel"
 
 const COLORS = ['var(--primary)', 'var(--accent)', 'var(--color-primary-700)', 'var(--color-accent-700)', 'var(--muted-foreground)'];
 
@@ -249,6 +250,8 @@ export default function AnalyticsPage() {
  </Card>
  </TabsContent>
  </Tabs>
+
+ <StatutoryReportsPanel />
  </div>
  )
 }

@@ -36,7 +36,7 @@ export function StudentOverview({ overview }: OverviewProps) {
  <div className="flex flex-col gap-1 mt-2">
  <div className="flex items-baseline gap-1">
  <span className="text-3xl font-bold text-foreground font-display">{overview?.avgTestScore || 0}</span>
- <span className="text-sm font-semibold text-amber-500 font-display">%</span>
+ <span className="text-sm font-semibold text-amber-700 dark:text-amber-400 font-display">%</span>
  </div>
  <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Consistency improving</span>
  </div>
@@ -45,7 +45,7 @@ export function StudentOverview({ overview }: OverviewProps) {
  <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(81,41,18,0.08),transparent)]" />
  <Trophy className="absolute -bottom-2 -right-2 h-24 w-24 text-brown-800/10 group-hover/header:scale-110 transition-transform duration-500" />
  </div>,
- icon: <Trophy className="h-4 w-4 text-amber-500" />,
+ icon: <Trophy className="h-4 w-4 text-amber-700 dark:text-amber-400" />,
  className:"md:col-span-1",
  },
  {
@@ -60,7 +60,7 @@ export function StudentOverview({ overview }: OverviewProps) {
  <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(245,158,11,0.1),transparent)]" />
  <Code2 className="absolute -bottom-2 -right-2 h-24 w-24 text-amber-500/10 group-hover/header:scale-110 transition-transform duration-500" />
  </div>,
- icon: <Code2 className="h-4 w-4 text-amber-500" />,
+ icon: <Code2 className="h-4 w-4 text-amber-700 dark:text-amber-400" />,
  className:"md:col-span-1",
  },
  {
@@ -75,7 +75,7 @@ export function StudentOverview({ overview }: OverviewProps) {
  <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(81,41,18,0.08),transparent)]" />
  <Briefcase className="absolute -bottom-2 -right-2 h-24 w-24 text-amber-500/10 group-hover/header:scale-110 transition-transform duration-500" />
  </div>,
- icon: <Briefcase className="h-4 w-4 text-amber-500" />,
+ icon: <Briefcase className="h-4 w-4 text-amber-700 dark:text-amber-400" />,
  className:"md:col-span-1",
  },
  ];

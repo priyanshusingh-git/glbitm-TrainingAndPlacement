@@ -432,11 +432,11 @@ export function PromoteStudentsDialog({ branches, onSuccess }: PromoteStudentsDi
                       <p className="text-sm font-bold font-mono text-foreground mt-1 flex items-center gap-1">
                         {preview.isGraduation ? (
                           <>
-                            Sem 8 <ArrowRight className="h-3.5 w-3.5 text-amber-500" /> Grad
+                            Sem 8 <ArrowRight className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> Grad
                           </>
                         ) : (
                           <>
-                            Sem {preview.fromSemester} <ArrowRight className="h-3.5 w-3.5 text-amber-500" /> Sem {preview.toSemester}
+                            Sem {preview.fromSemester} <ArrowRight className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> Sem {preview.toSemester}
                           </>
                         )}
                       </p>

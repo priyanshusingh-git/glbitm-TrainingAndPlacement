@@ -15,6 +15,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Table,
   TableBody,
   TableCell,
@@ -25,7 +35,7 @@ import {
 import {
   Plus, Calendar as CalendarIcon, Loader2,
   Trash2, Edit, MoreHorizontal,
-  Users, Info
+  Users, Info, AlertTriangle
 } from "lucide-react";
 import { fetchBootcamps } from "@/services/training.client";
 import {
@@ -52,6 +62,7 @@ export default function AdminBootcampsPage() {
   const [groups, setGroups] = useState<any[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [editingBootcamp, setEditingBootcamp] = useState<any>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
@@ -112,13 +123,17 @@ export default function AdminBootcampsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this bootcamp?")) return;
+  const handleDelete = (id: string) => {
+    setDeleteTargetId(id);
+  };
 
+  const confirmDelete = async () => {
+    if (!deleteTargetId) return;
     setIsDeleting(true);
     try {
-      await api.delete(`/bootcamps/${id}`);
+      await api.delete(`/bootcamps/${deleteTargetId}`);
       toast({ title: "Deleted", description: "Bootcamp removed successfully" });
+      setDeleteTargetId(null);
       loadBootcamps();
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: "Failed to delete bootcamp" });
@@ -360,6 +375,39 @@ export default function AdminBootcampsPage() {
           </TableBody>
         </Table>
       </div>
+
+      <AlertDialog open={!!deleteTargetId} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteTargetId(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Delete Bootcamp?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the bootcamp program.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting} onClick={() => setDeleteTargetId(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmDelete();
+              }}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
+            >
+              {isDeleting ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Deleting...
+                </span>
+              ) : (
+                "Delete Bootcamp"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

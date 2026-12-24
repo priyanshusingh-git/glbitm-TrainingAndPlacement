@@ -48,6 +48,7 @@ import { useRealtime } from "@/contexts/ably-context"
 import { cn } from "@/lib/utils"
 import { evaluateStudentEligibility, parseEligibilityCriteria, parseExternalPortalConfig, parseOfferDetails } from "@/lib/eligibility"
 import { buildStudentTimelineStages } from "@/lib/drive-stages"
+import { StudentOptOutBanner } from "@/modules/students/components/student-opt-out-card"
 
 export default function PlacementsPage() {
   const [drives, setDrives] = useState<any[]>([])
@@ -286,6 +287,8 @@ export default function PlacementsPage() {
         title="Campus Placement Drives"
         description="Explore active campus recruitment drives, verify your cutoffs, and track your multi-round application progress in real time."
       />
+
+      <StudentOptOutBanner profile={studentProfile} onUpdated={() => fetchInitialData()} />
 
       {/* Interactive KPI Telemetry Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -664,6 +667,63 @@ export default function PlacementsPage() {
                   />
                 )
               })}
+              {appliedDrives.some((d) => ["offered", "placed"].includes((d.applications?.[0]?.status || "").toLowerCase())) && (
+                <div className="space-y-2 pt-2">
+                  {appliedDrives
+                    .filter((d) => ["offered", "placed"].includes((d.applications?.[0]?.status || "").toLowerCase()))
+                    .map((d) => {
+                      const app = d.applications[0]
+                      return (
+                        <div key={`offer-${app.id}`} className="rounded-md border border-success/30 bg-success/5 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                          <div>
+                            <p className="font-bold text-foreground">
+                              Offer Details — {d.company?.name} ({d.role})
+                            </p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                              Type: {app.offerType || "FTE"} • Status: <strong>{app.offerStatus || "PENDING"}</strong>
+                              {app.offeredCtc ? ` • CTC: ${app.offeredCtc}` : ""}
+                              {app.joiningDate ? ` • Joining: ${new Date(app.joiningDate).toLocaleDateString("en-IN")}` : ""}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {app.offerLetterUrl && (
+                              <Button variant="outline" size="sm" asChild className="h-7 text-[11px]">
+                                <a href={app.offerLetterUrl} target="_blank" rel="noreferrer">View Offer Letter</a>
+                              </Button>
+                            )}
+                            {app.offerStatus !== "ACCEPTED" && (
+                              <Button
+                                size="sm"
+                                onClick={async () => {
+                                  await api.patch(`/placements/applications/${app.id}/offer`, { offerStatus: "ACCEPTED" })
+                                  toast({ title: "Offer Accepted", description: `You accepted the offer from ${d.company?.name}.` })
+                                  fetchDrives(true)
+                                }}
+                                className="h-7 text-[11px] bg-success text-white hover:bg-success/90 cursor-pointer"
+                              >
+                                Accept Offer
+                              </Button>
+                            )}
+                            {app.offerStatus !== "DECLINED" && app.offerStatus !== "ACCEPTED" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={async () => {
+                                  await api.patch(`/placements/applications/${app.id}/offer`, { offerStatus: "DECLINED" })
+                                  toast({ title: "Offer Declined", description: `Recorded your response for ${d.company?.name}.` })
+                                  fetchDrives(true)
+                                }}
+                                className="h-7 text-[11px] text-destructive border-destructive/30 cursor-pointer"
+                              >
+                                Decline
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                </div>
+              )}
             </div>
           )}
         </TabsContent>

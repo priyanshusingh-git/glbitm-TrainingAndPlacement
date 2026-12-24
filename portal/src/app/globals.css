@@ -43,6 +43,7 @@
  --color-brown-950: rgb(var(--color-primary-950));
  --color-brown-900: rgb(var(--color-primary-900));
  --color-brown-800: rgb(var(--color-primary-800));
+ --color-brown-800-foreground: rgb(var(--primary-foreground));
  --color-brown-700: rgb(var(--color-primary-700));
  --color-brown-600: rgb(var(--color-primary-600));
  --color-brown-500: rgb(var(--color-primary-500));
@@ -186,8 +187,8 @@
  --destructive-foreground: 255 255 255;
  --success: 16 185 129;
  --success-foreground: 255 255 255;
- --warning: 245 158 11;
- --warning-foreground: 30 15 5;
+ --warning: 180 83 9; /* #B45309 — high-contrast dark amber on light backgrounds */
+ --warning-foreground: 255 255 255;
 
  /* ── TYPOGRAPHY ─────────────────────── */
  --font-display: 'Fraunces', Georgia, serif;
@@ -1287,19 +1288,25 @@
    border-color: rgba(16, 185, 129, 0.15);
  }
  .tone-amber {
-   color: rgb(var(--color-accent-500));
-   background-color: rgba(232, 160, 32, 0.08);
-   border-color: rgba(232, 160, 32, 0.15);
+   color: rgb(var(--color-accent-900));
+   background-color: rgba(232, 160, 32, 0.12);
+   border-color: rgba(192, 122, 16, 0.25);
+ }
+ .dark .tone-amber {
+   color: rgb(var(--color-accent-400));
  }
  .tone-warning {
    color: rgb(var(--warning));
-   background-color: rgba(245, 158, 11, 0.08);
-   border-color: rgba(245, 158, 11, 0.15);
+   background-color: rgba(180, 83, 9, 0.10);
+   border-color: rgba(180, 83, 9, 0.22);
  }
  .tone-accent {
-   color: rgb(var(--accent));
-   background-color: rgba(232, 160, 32, 0.08);
-   border-color: rgba(232, 160, 32, 0.15);
+   color: rgb(var(--color-accent-900));
+   background-color: rgba(232, 160, 32, 0.12);
+   border-color: rgba(192, 122, 16, 0.25);
+ }
+ .dark .tone-accent {
+   color: rgb(var(--color-accent-400));
  }
  .tone-neutral {
    color: rgb(var(--muted-foreground));

@@ -23,6 +23,9 @@ model User {
   suspendedAt        DateTime?
   magicToken         String?             @unique
   magicTokenExpires  DateTime?
+  staffRole          String?             @default("SUPER_ADMIN")
+  staffPermissions   String[]            @default([])
+  staffDepartment    String?
   auditLogs          AuditLog[]
   authAuditLogs      AuthAuditLog[]
   createdBootcamps   Bootcamp[]          @relation("BootcampCreator")
@@ -242,7 +245,17 @@ model StudentProfile {
   diplomaPercentage     Float?
   diplomaYear           Int?
   rollNo                String?          @unique
+  isCoordinator         Boolean          @default(false)
+  coordinatorRole       String?
+  isOptedOut            Boolean          @default(false)
+  optOutReason          String?
+  optOutDeclaredAt      DateTime?
+  isDebarred            Boolean          @default(false)
+  debarReason           String?
+  debarredUntil         DateTime?
+  noShowCount           Int              @default(0)
   applications          Application[]
+  coordinatorAssignments PlacementCoordinatorAssignment[]
   attendances           Attendance[]
   certifications        Certification[]
   codingProfiles        CodingProfile[]
@@ -473,6 +486,7 @@ model PlacementDrive {
   status              String        @default("scheduled")
   companyId           String
   applications        Application[]
+  coordinators        PlacementCoordinatorAssignment[]
   company             Company       @relation(fields: [companyId], references: [id])
 
   @@index([status])
@@ -480,20 +494,100 @@ model PlacementDrive {
   @@index([companyId])
 }
 
+model CampusVenue {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  type         String
+  building     String?
+  floor        String?
+  capacity     Int      @default(30)
+  hasComputers Boolean  @default(false)
+  hasProjector Boolean  @default(false)
+  facilities   String[] @default([])
+  isActive     Boolean  @default(true)
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([type])
+  @@index([isActive])
+}
+
+model PlacementCoordinatorAssignment {
+  id         String         @id @default(uuid())
+  driveId    String
+  studentId  String
+  role       String         @default("Drive Coordinator")
+  assignedAt DateTime       @default(now())
+  drive      PlacementDrive @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([driveId, studentId])
+  @@index([studentId])
+  @@index([driveId])
+}
+
 model Application {
   id        String         @id @default(uuid())
   driveId   String
   studentId String
-  status    String         @default("applied")
-  appliedAt DateTime       @default(now())
-  drive     PlacementDrive @relation(fields: [driveId], references: [id])
-  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status           String         @default("applied")
+  appliedAt        DateTime       @default(now())
+  offerLetterUrl   String?
+  offerStatus      String?
+  offerRespondedAt DateTime?
+  joiningDate      DateTime?
+  offerType        String?
+  offeredCtc       String?
+  checkedIn        Boolean        @default(false)
+  checkedInAt      DateTime?
+  checkedInBy      String?
+  isNoShow         Boolean        @default(false)
+  drive            PlacementDrive @relation(fields: [driveId], references: [id])
+  student          StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([driveId, studentId])
   @@index([studentId])
   @@index([driveId])
   @@index([status])
   @@index([appliedAt])
+}
+
+model RecruiterSlotRequest {
+  id             String    @id @default(uuid())
+  userId         String
+  companyName    String
+  roleTitle      String
+  proposedDate   DateTime
+  alternateDate  DateTime?
+  mode           String    @default("ON_CAMPUS")
+  pptRequired    Boolean   @default(true)
+  expectedPanels Int       @default(2)
+  notes          String?
+  status         String    @default("PENDING")
+  adminRemarks   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model DriveFeedback {
+  id                  String   @id @default(uuid())
+  driveId             String?
+  userId              String
+  companyName         String
+  technicalScore      Int      @default(4)
+  communicationScore  Int      @default(4)
+  aptitudeScore       Int      @default(4)
+  overallScore        Int      @default(4)
+  comments            String?
+  trainingSuggestions String?
+  createdAt           DateTime @default(now())
+
+  @@index([driveId])
+  @@index([userId])
 }
 
 model Notification {

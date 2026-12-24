@@ -15,7 +15,7 @@ const getIcon = (type: string, iconStr: string) => {
  case"Trophy": return <Trophy className="h-4 w-4 text-emerald-500" />;
  case"Building2": return <Building2 className="h-4 w-4 text-brown-800" />;
   case "UserPlus": return <UserPlus className="h-4 w-4 text-primary" />;
-  case "FileCheck": return <FileCheck className="h-4 w-4 text-amber-500" />;
+  case "FileCheck": return <FileCheck className="h-4 w-4 text-amber-700 dark:text-amber-400" />;
   default: return <Activity className="h-4 w-4 text-primary" />;
  }
 }

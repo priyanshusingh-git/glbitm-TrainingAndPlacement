@@ -23,6 +23,10 @@ export async function GET(req: NextRequest) {
           year: true,
           class10Percentage: true,
           class12Percentage: true,
+          attendancePercentage: true,
+          isOptedOut: true,
+          isDebarred: true,
+          debarredUntil: true,
           semesterResults: {
             select: {
               sgpa: true,

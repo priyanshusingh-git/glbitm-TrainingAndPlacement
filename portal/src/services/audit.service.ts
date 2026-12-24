@@ -2,7 +2,7 @@ import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 
 export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'LOCK' | 'UNLOCK' | 'EXPORT' | 'IMPORT' | 'PROMOTE' | 'ROLLBACK';
-export type EntityType = 'STUDENT' | 'COMPANY' | 'PLACEMENT_DRIVE' | 'TRAINER' | 'RECRUITER' | 'USER' | 'BOOTCAMP' | 'TEST' | 'APPLICATION';
+export type EntityType = 'STUDENT' | 'COMPANY' | 'PLACEMENT_DRIVE' | 'TRAINER' | 'RECRUITER' | 'USER' | 'BOOTCAMP' | 'TEST' | 'APPLICATION' | 'CAMPUS_VENUE';
 
 interface LogAuditParams {
  action: AuditAction;

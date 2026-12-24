@@ -46,6 +46,27 @@ export async function POST(req: NextRequest) {
     if (!student) return NextResponse.json({ error: 'Student profile not found' }, { status: 404 });
     if (!drive) return NextResponse.json({ error: 'Placement drive not found' }, { status: 404 });
 
+    if (student.isOptedOut) {
+      return NextResponse.json(
+        { error: 'You have formally opted out of campus placements. Contact the T&P Office to reinstate eligibility.' },
+        { status: 400 }
+      );
+    }
+
+    if (student.isDebarred) {
+      const until = student.debarredUntil ? new Date(student.debarredUntil) : null;
+      if (!until || until > new Date()) {
+        return NextResponse.json(
+          {
+            error: student.debarReason
+              ? `Placement Access Restricted: ${student.debarReason}`
+              : 'You are currently debarred from applying to campus placement drives. Contact the T&P Office.',
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     if (drive.status === 'completed') {
       return NextResponse.json({ error: 'This placement drive is already completed and closed for applications.' }, { status: 400 });
     }

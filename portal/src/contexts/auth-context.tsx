@@ -11,6 +11,11 @@ type User = {
   name?: string;
   photoUrl?: string;
   mustChangePassword?: boolean;
+  isCoordinator?: boolean;
+  coordinatorRole?: string | null;
+  staffRole?: string | null;
+  staffPermissions?: string[];
+  staffDepartment?: string | null;
 };
 
 type AuthContextType = {

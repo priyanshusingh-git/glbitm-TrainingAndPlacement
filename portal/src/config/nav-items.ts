@@ -16,10 +16,14 @@ import {
  Code,
  Trophy,
  UserCheck,
+ ClipboardList,
+ UserCog,
+ MapPin,
 } from"lucide-react"
+import type { StaffPermission } from "@/lib/staff-permissions"
 
 export type NavItem =
-  | { type: "header"; label: string; hideInSidebar?: boolean }
+  | { type: "header"; label: string; hideInSidebar?: boolean; coordinatorOnly?: boolean; requiredPermission?: StaffPermission }
   | {
       type?: undefined
       label: string
@@ -28,6 +32,8 @@ export type NavItem =
       bottomNav?: boolean
       bottomNavLabel?: string
       hideInSidebar?: boolean
+      coordinatorOnly?: boolean
+      requiredPermission?: StaffPermission
     }
 
 export const studentNavItems: NavItem[] = [
@@ -41,11 +47,13 @@ export const studentNavItems: NavItem[] = [
 
   { type: "header", label: "PLACEMENT" },
   { label: "Placements", href: "/student/placements", icon: Briefcase, bottomNav: true, bottomNavLabel: "Drives" },
+  { label: "Coordinator Desk", href: "/student/coordinator", icon: ClipboardList, coordinatorOnly: true },
 
   { type: "header", label: "PROFILE", hideInSidebar: true },
   { label: "My Profile", href: "/student/profile", icon: User, hideInSidebar: true },
 
   { type: "header", label: "TECHNICAL PROFILE" },
+  { label: "Resume Builder", href: "/student/resume", icon: FileText },
   { label: "My Projects", href: "/student/portfolio/projects", icon: FolderKanban },
   { label: "Certifications", href: "/student/portfolio/certifications", icon: Award },
   { label: "Coding Profiles", href: "/student/portfolio/coding-profiles", icon: Code },
@@ -55,26 +63,29 @@ export const studentNavItems: NavItem[] = [
 export const adminNavItems: NavItem[] = [
  { type:"header", label:"Overview" },
  { label:"Dashboard", href:"/admin", icon: LayoutDashboard, bottomNav: true, bottomNavLabel: "Overview" },
- { label:"Analytics", href:"/admin/analytics", icon: BarChart3 },
+ { label:"Analytics", href:"/admin/analytics", icon: BarChart3, requiredPermission: "view_analytics" },
 
  { type:"header", label:"Management" },
- { label:"Manage Students", href:"/admin/students", icon: Users, bottomNav: true, bottomNavLabel: "Students" },
- { label:"Manage Trainers", href:"/admin/trainers", icon: User },
+ { label:"Manage Students", href:"/admin/students", icon: Users, bottomNav: true, bottomNavLabel: "Students", requiredPermission: "manage_students" },
+ { label:"Manage Trainers", href:"/admin/trainers", icon: User, requiredPermission: "manage_trainers" },
+ { label:"Staff & Access", href:"/admin/staff", icon: UserCog, requiredPermission: "manage_staff" },
+ { label:"Venues & Labs", href:"/admin/venues", icon: MapPin, requiredPermission: "manage_drives" },
 
  { type:"header", label:"Learning & Logistics" },
- { label:"Training Groups", href:"/admin/training", icon: BookOpen },
- { label:"Manage Sessions", href:"/admin/sessions", icon: Calendar },
- { label:"Bootcamps", href:"/admin/bootcamps", icon: Award },
- { label:"Tests", href:"/admin/tests", icon: FileText },
+ { label:"Training Groups", href:"/admin/training", icon: BookOpen, requiredPermission: "manage_training" },
+ { label:"Manage Sessions", href:"/admin/sessions", icon: Calendar, requiredPermission: "manage_training" },
+ { label:"Bootcamps", href:"/admin/bootcamps", icon: Award, requiredPermission: "manage_tests" },
+ { label:"Tests", href:"/admin/tests", icon: FileText, requiredPermission: "manage_tests" },
 
   { type: "header", label: "Corporate Relations" },
-  { label: "Companies", href: "/admin/companies", icon: Building2, bottomNav: true, bottomNavLabel: "Companies" },
-  { label: "Placements", href: "/admin/placements", icon: Briefcase, bottomNav: true, bottomNavLabel: "Drives" },
-  { label: "Recruiters", href: "/admin/recruiters", icon: UserCheck },
+  { label: "Companies", href: "/admin/companies", icon: Building2, bottomNav: true, bottomNavLabel: "Companies", requiredPermission: "manage_companies" },
+  { label: "Placements", href: "/admin/placements", icon: Briefcase, bottomNav: true, bottomNavLabel: "Drives", requiredPermission: "manage_drives" },
+  { label: "Coordinators", href: "/admin/coordinators", icon: ClipboardList, requiredPermission: "manage_coordinators" },
+  { label: "Recruiters", href: "/admin/recruiters", icon: UserCheck, requiredPermission: "manage_recruiters" },
 
  { type:"header", label:"System Administration" },
- { label:"Activity Log", href:"/admin/activity", icon: Activity },
- { label:"Settings", href:"/admin/settings", icon: Settings },
+ { label:"Activity Log", href:"/admin/activity", icon: Activity, requiredPermission: "view_analytics" },
+ { label:"Settings", href:"/admin/settings", icon: Settings, requiredPermission: "system_settings" },
 ]
 
 export const trainerNavItems: NavItem[] = [

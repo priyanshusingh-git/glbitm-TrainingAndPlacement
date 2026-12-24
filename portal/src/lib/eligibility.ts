@@ -24,6 +24,7 @@ export interface EligibilityCriteria {
   maxBacklogs?: number;
   minClass10?: number;
   minClass12?: number;
+  minAttendance?: number;
   tier?: string;
   externalPortal?: ExternalPortalConfig;
   offerDetails?: OfferDetails;
@@ -91,6 +92,10 @@ export interface StudentEligibilityProfile {
   year?: number | null;
   class10Percentage?: number | null;
   class12Percentage?: number | null;
+  attendancePercentage?: number | null;
+  isOptedOut?: boolean | null;
+  isDebarred?: boolean | null;
+  debarredUntil?: string | Date | null;
   semesterResults?: Array<{
     sgpa?: number | null;
     backlogs?: number | null;
@@ -128,6 +133,9 @@ export function parseEligibilityCriteria(raw?: string | null): EligibilityCriter
           : undefined,
         minClass12: parsed.minClass12 !== undefined && parsed.minClass12 !== null && parsed.minClass12 !== ''
           ? Number(parsed.minClass12)
+          : undefined,
+        minAttendance: parsed.minAttendance !== undefined && parsed.minAttendance !== null && parsed.minAttendance !== ''
+          ? Number(parsed.minAttendance)
           : undefined,
         tier: parsed.tier,
       };
@@ -250,6 +258,32 @@ export function evaluateStudentEligibility(
     reasons.push(
       `Requires Class 12 ≥ ${criteria.minClass12}% (Your Score: ${student.class12Percentage ?? 'N/A'}%)`
     );
+  }
+
+  if (
+    criteria.minAttendance !== undefined &&
+    !Number.isNaN(criteria.minAttendance) &&
+    criteria.minAttendance > 0 &&
+    (student.attendancePercentage || 0) < criteria.minAttendance
+  ) {
+    reasons.push(
+      `Requires CDC Attendance ≥ ${criteria.minAttendance}% (Your Attendance: ${(student.attendancePercentage ?? 0).toFixed(1)}%)`
+    );
+  }
+
+  if (student.isOptedOut) {
+    reasons.push('You have opted out of campus placements.');
+  }
+
+  if (student.isDebarred) {
+    const until = student.debarredUntil ? new Date(student.debarredUntil) : null;
+    if (!until || until > new Date()) {
+      reasons.push(
+        until
+          ? `Temporarily debarred from placements until ${until.toLocaleDateString('en-IN')}.`
+          : 'Currently debarred from campus placements. Contact the T&P Office.'
+      );
+    }
   }
 
   return {

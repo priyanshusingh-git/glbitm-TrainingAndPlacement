@@ -7,7 +7,7 @@ import { Badge } from"@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Heading } from "@/components/ui/heading"
 import { Input } from"@/components/ui/input"
-import { Search, Filter, MoreHorizontal, User, UserPlus, GraduationCap, BookOpen, Shield, Download, Upload, Plus, FileSpreadsheet, Send, SearchCode, Loader2, Mail, Phone, Calendar, MapPin, Building, Trash2, Edit, Pencil, Eye, CheckCircle2, XCircle, AlertCircle, Info, Lock, Unlock, ShieldAlert, ScrollText, Award, FileText, ExternalLink, Briefcase, Globe, Code, Sparkles, Layers } from"lucide-react"
+import { Search, Filter, MoreHorizontal, User, UserPlus, GraduationCap, BookOpen, Shield, Download, Upload, Plus, FileSpreadsheet, Send, SearchCode, Loader2, Mail, Phone, Calendar, MapPin, Building, Trash2, Edit, Pencil, Eye, CheckCircle2, XCircle, AlertCircle, AlertTriangle, Info, Lock, Unlock, ShieldAlert, ScrollText, Award, FileText, ExternalLink, Briefcase, Globe, Code, Sparkles, Layers } from"lucide-react"
 import { LoadingTable } from"@/components/ui/loading-states"
 import { EmptyState } from"@/components/ui/empty-state"
 import { DataTableToolbar } from"@/components/layout/dashboard/data-table-toolbar"
@@ -122,6 +122,10 @@ export default function StudentsClient() {
   const [class12Min, setClass12Min] = useState("")
   const [profilePresence, setProfilePresence] = useState("all")
   const [genderFilter, setGenderFilter] = useState("all")
+  const [policyStudent, setPolicyStudent] = useState<any | null>(null)
+  const [policyReason, setPolicyReason] = useState("")
+  const [policyUntil, setPolicyUntil] = useState("")
+  const [savingPolicy, setSavingPolicy] = useState(false)
 
   // Reset page when filters or search change
   useEffect(() => {
@@ -592,7 +596,7 @@ export default function StudentsClient() {
   ])
 
   const ALL_EXTRA_FILTERS = [
-    { id: "cgpaRange", title: "Exact CGPA Range (Min / Max)", icon: <Award className="h-3.5 w-3.5 text-amber-500" /> },
+    { id: "cgpaRange", title: "Exact CGPA Range (Min / Max)", icon: <Award className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> },
     { id: "attendance", title: "Minimum Attendance %", icon: <Calendar className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" /> },
     { id: "schooling", title: "10th & 12th Board Cutoffs (%)", icon: <GraduationCap className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> },
     { id: "profiles", title: "Coding Profiles & Portfolio Presence", icon: <Code className="h-3.5 w-3.5 text-brown-700 dark:text-amber-400" /> },
@@ -610,7 +614,7 @@ export default function StudentsClient() {
       list.push({
         id: "cgpaRange",
         title: "Exact CGPA Range",
-        icon: <Award className="h-3.5 w-3.5 text-amber-500" />,
+        icon: <Award className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />,
         isActive: cgpaMin !== "" || cgpaMax !== "",
         onReset: () => {
           setCgpaMin("")
@@ -1175,7 +1179,7 @@ export default function StudentsClient() {
                 : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            <Award className="h-3 w-3 text-amber-500" /> Eligible (≥7.0 CGPA)
+            <Award className="h-3 w-3 text-amber-700 dark:text-amber-400" /> Eligible (≥7.0 CGPA)
             <span className="text-[10px] opacity-80 font-mono">({filterStats.eligible})</span>
           </button>
 
@@ -1189,7 +1193,7 @@ export default function StudentsClient() {
                 : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            <Sparkles className="h-3 w-3 text-amber-400" /> Star (≥8.5 CGPA)
+            <Sparkles className="h-3 w-3 text-amber-700 dark:text-amber-400" /> Star (≥8.5 CGPA)
             <span className="text-[10px] opacity-80 font-mono">({filterStats.star})</span>
           </button>
 
@@ -1231,7 +1235,7 @@ export default function StudentsClient() {
                 : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            <Lock className="h-3 w-3 text-amber-500" /> Locked Profiles
+            <Lock className="h-3 w-3 text-amber-700 dark:text-amber-400" /> Locked Profiles
             <span className="text-[10px] opacity-80 font-mono">({filterStats.locked})</span>
           </button>
 
@@ -1348,9 +1352,26 @@ export default function StudentsClient() {
                         Year {student.year || "N/A"}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary" className="font-bold text-[10px] bg-brown-800/5 text-brown-800 border-brown-800/10 uppercase tabular-nums">
-                          {student.cgpa !== null && student.cgpa !== undefined && Number(student.cgpa) > 0 ? `${Number(student.cgpa).toFixed(2)} CGPA` : "N/A"}
-                        </Badge>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Badge variant="secondary" className="font-bold text-[10px] bg-brown-800/5 text-brown-800 border-brown-800/10 uppercase tabular-nums">
+                            {student.cgpa !== null && student.cgpa !== undefined && Number(student.cgpa) > 0 ? `${Number(student.cgpa).toFixed(2)} CGPA` : "N/A"}
+                          </Badge>
+                          {student.isDebarred && (
+                            <Badge variant="outline" className="text-[9px] font-bold uppercase border-destructive/40 bg-destructive/10 text-destructive">
+                              Debarred
+                            </Badge>
+                          )}
+                          {student.isOptedOut && (
+                            <Badge variant="outline" className="text-[9px] font-bold uppercase border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                              Opted Out
+                            </Badge>
+                          )}
+                          {(student.noShowCount || 0) > 0 && (
+                            <Badge variant="outline" className="text-[9px] font-bold uppercase border-border text-muted-foreground">
+                              {student.noShowCount} No-Show
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <DropdownMenu>
@@ -1366,10 +1387,13 @@ export default function StudentsClient() {
                               <Eye className="h-3.5 w-3.5 text-brown-600" /> View Profile
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => { setEditingStudentId(student.id); setEditOpen(true); }} className="text-xs font-bold gap-2 cursor-pointer">
-                              <Edit className="h-3.5 w-3.5 text-amber-500" /> Edit Record
+                              <Edit className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> Edit Record
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => { setEditingStudentId(student.id); setManageLocksOpen(true); }} className="text-xs font-bold gap-2 cursor-pointer">
                               <Lock className="h-3.5 w-3.5 text-rose-500" /> Lock Management
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => { setPolicyStudent(student); setPolicyReason(student.debarReason || ""); setPolicyUntil(student.debarredUntil ? new Date(student.debarredUntil).toISOString().slice(0, 10) : ""); }} className="text-xs font-bold gap-2 cursor-pointer">
+                              <AlertTriangle className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> Placement Policy
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleResetPassword(student.id, student.name)} className="text-xs font-bold gap-2 cursor-pointer">
                               <Send className="h-3.5 w-3.5 text-amber-700" /> Send Password
@@ -1560,7 +1584,7 @@ export default function StudentsClient() {
  >
  <AlertDialogContent>
  <AlertDialogHeader>
- <AlertDialogTitle className="text-amber-500 flex items-center gap-2">
+ <AlertDialogTitle className="text-amber-700 dark:text-amber-400 flex items-center gap-2">
  <Lock className="h-5 w-5" /> Reset Password?
  </AlertDialogTitle>
  <AlertDialogDescription>
@@ -1604,6 +1628,103 @@ export default function StudentsClient() {
  </ScrollArea>
  </div>
  </DialogContent>
+ </Dialog>
+
+ {/* Placement Policy / Debar / Reinstate Dialog */}
+ <Dialog open={!!policyStudent} onOpenChange={(open) => { if (!open && !savingPolicy) setPolicyStudent(null) }}>
+   <DialogContent className="sm:max-w-md">
+     <DialogHeader>
+       <DialogTitle className="font-display">Placement Policy — {policyStudent?.name}</DialogTitle>
+       <DialogDescription className="text-xs">
+         Debar or reinstate placement eligibility, clear opt-out status, or reset no-show count ({policyStudent?.noShowCount || 0} recorded).
+       </DialogDescription>
+     </DialogHeader>
+     <div className="space-y-3 py-2 text-xs">
+       <div className="space-y-1">
+         <Label className="text-[11px] font-bold uppercase tracking-wider">Reason / Remarks</Label>
+         <Input value={policyReason} onChange={(e) => setPolicyReason(e.target.value)} placeholder="e.g. Missed drive OA without prior notice" className="h-9 text-xs" />
+       </div>
+       <div className="space-y-1">
+         <Label className="text-[11px] font-bold uppercase tracking-wider">Debar Until (Optional)</Label>
+         <Input type="date" value={policyUntil} onChange={(e) => setPolicyUntil(e.target.value)} className="h-9 text-xs" />
+       </div>
+       <div className="flex flex-wrap gap-2 pt-2">
+         <Button
+           type="button"
+           variant={policyStudent?.isDebarred ? "outline" : "destructive"}
+           size="sm"
+           disabled={savingPolicy}
+           onClick={async () => {
+             if (!policyStudent) return
+             setSavingPolicy(true)
+             try {
+               await api.patch("/students/placement-policy", {
+                 studentId: policyStudent.id,
+                 isDebarred: !policyStudent.isDebarred,
+                 debarReason: policyReason,
+                 debarredUntil: policyUntil || null,
+               })
+               toast({ title: policyStudent.isDebarred ? "Debarment Cleared" : "Student Debarred" })
+               setPolicyStudent(null)
+               fetchStudents(true)
+             } catch (err: any) {
+               toast({ title: "Failed", description: err?.message, variant: "destructive" })
+             } finally {
+               setSavingPolicy(false)
+             }
+           }}
+           className="cursor-pointer"
+         >
+           {savingPolicy && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+           {policyStudent?.isDebarred ? "Clear Debarment" : "Debar Student"}
+         </Button>
+         {policyStudent?.isOptedOut && (
+           <Button
+             type="button"
+             variant="outline"
+             size="sm"
+             disabled={savingPolicy}
+             onClick={async () => {
+               setSavingPolicy(true)
+               try {
+                 await api.patch("/students/placement-policy", { studentId: policyStudent.id, isOptedOut: false })
+                 toast({ title: "Opt-Out Cleared", description: "Student reinstated into placement pool." })
+                 setPolicyStudent(null)
+                 fetchStudents(true)
+               } finally {
+                 setSavingPolicy(false)
+               }
+             }}
+             className="cursor-pointer"
+           >
+             Reinstate from Opt-Out
+           </Button>
+         )}
+         {(policyStudent?.noShowCount || 0) > 0 && (
+           <Button
+             type="button"
+             variant="ghost"
+             size="sm"
+             disabled={savingPolicy}
+             onClick={async () => {
+               setSavingPolicy(true)
+               try {
+                 await api.patch("/students/placement-policy", { studentId: policyStudent.id, resetNoShow: true })
+                 toast({ title: "No-Show Reset" })
+                 setPolicyStudent(null)
+                 fetchStudents(true)
+               } finally {
+                 setSavingPolicy(false)
+               }
+             }}
+             className="cursor-pointer"
+           >
+             Reset No-Shows
+           </Button>
+         )}
+       </div>
+     </div>
+   </DialogContent>
  </Dialog>
  </div>
  );

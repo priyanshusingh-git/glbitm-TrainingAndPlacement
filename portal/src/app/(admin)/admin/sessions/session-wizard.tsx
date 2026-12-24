@@ -330,7 +330,7 @@ export function SessionWizard({ isOpen, onClose, onSuccess, groups }: SessionWiz
  isSelected ?"bg-brown-800/5 border-brown-800 shadow-sm" :"bg-background hover:border-brown-800/30"
  )}
  >
- <Checkbox checked={isSelected} className={cn("rounded-md border-2", isSelected &&"bg-brown-800 border-brown-800")} />
+ <Checkbox checked={isSelected} className="rounded-md border-2" />
  <div className="flex flex-col">
  <span className="font-bold text-sm tracking-tight">{g.name} <span className="text-brown-800 italic">({g.branch})</span></span>
  <span className="text-[10px] font-bold text-muted-foreground uppercase">{g.year} Batch</span>

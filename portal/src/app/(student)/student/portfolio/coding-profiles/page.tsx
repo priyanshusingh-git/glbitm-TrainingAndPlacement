@@ -772,7 +772,7 @@ export default function CodingProfilesPage() {
                   <span className="text-xs font-medium text-muted-foreground">Repositories</span>
                 </div>
                 <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground font-medium">
-                  <span className="flex items-center gap-1 text-amber-500 font-semibold">
+                  <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400 font-semibold">
                     <Star className="h-3.5 w-3.5 fill-amber-500" /> {aggregateMetrics.githubStars} Stars
                   </span>
                   <span>•</span>
@@ -975,7 +975,7 @@ export default function CodingProfilesPage() {
                         </div>
                         <div className="p-2 rounded-lg bg-muted/50 border">
                           <span className="text-[10px] uppercase font-bold text-muted-foreground block">Stars</span>
-                          <span className="text-base font-extrabold text-amber-500">{stats.totalStars || stats.medium || 0}</span>
+                          <span className="text-base font-extrabold text-amber-700 dark:text-amber-400">{stats.totalStars || stats.medium || 0}</span>
                         </div>
                         <div className="p-2 rounded-lg bg-muted/50 border">
                           <span className="text-[10px] uppercase font-bold text-muted-foreground block">Followers</span>
@@ -995,7 +995,7 @@ export default function CodingProfilesPage() {
                             <div className="text-right">
                               <span className="text-[11px] font-semibold uppercase text-muted-foreground block">Rating / Rank</span>
                               <div className="flex items-center gap-1 justify-end font-bold text-sm">
-                                {stats.stars && <span className="text-amber-500">{stats.stars}</span>}
+                                {stats.stars && <span className="text-amber-700 dark:text-amber-400">{stats.stars}</span>}
                                 {stats.rating > 0 && <span className="text-foreground">{stats.rating}</span>}
                                 {stats.rankTitle && (
                                   <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-semibold ml-1">
@@ -1151,7 +1151,7 @@ export default function CodingProfilesPage() {
                           </div>
                           <div className="p-3 rounded-xl bg-muted/50 border text-center">
                             <span className="text-[11px] font-bold text-muted-foreground uppercase block">Stars</span>
-                            <span className="text-2xl font-extrabold text-amber-500">{stats.totalStars || 0}</span>
+                            <span className="text-2xl font-extrabold text-amber-700 dark:text-amber-400">{stats.totalStars || 0}</span>
                           </div>
                           <div className="p-3 rounded-xl bg-muted/50 border text-center">
                             <span className="text-[11px] font-bold text-muted-foreground uppercase block">Followers</span>
@@ -1272,7 +1272,7 @@ export default function CodingProfilesPage() {
                     {(stats.rankTitle || stats.maxRating || stats.attendedContests || stats.topPercentage || stats.stars) && (
                       <div className="rounded-xl border p-4 space-y-3 bg-card">
                         <h3 className="font-bold text-sm flex items-center gap-2">
-                          <Award className="h-4 w-4 text-amber-500" /> Badges & Achievements
+                          <Award className="h-4 w-4 text-amber-700 dark:text-amber-400" /> Badges & Achievements
                         </h3>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                           {stats.rankTitle && (
@@ -1284,7 +1284,7 @@ export default function CodingProfilesPage() {
                           {stats.stars && (
                             <div className="p-2.5 rounded-lg bg-muted/40 border">
                               <span className="text-muted-foreground block text-[10px] font-semibold uppercase">Stars</span>
-                              <span className="font-bold text-amber-500">{stats.stars}</span>
+                              <span className="font-bold text-amber-700 dark:text-amber-400">{stats.stars}</span>
                             </div>
                           )}
                           {stats.maxRating && (

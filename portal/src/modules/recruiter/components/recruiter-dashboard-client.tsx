@@ -58,6 +58,7 @@ interface DashboardData {
 }
 
 import { DriveOperationsDrawer } from "@/modules/applications/components/drive-operations-drawer"
+import { RecruiterSlotsFeedbackPanel } from "@/modules/recruiter/components/recruiter-slots-feedback-panel"
 
 function getInitials(name: string) {
   return name.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase()
@@ -381,6 +382,8 @@ export default function RecruiterDashboardClient() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <RecruiterSlotsFeedbackPanel mode="recruiter" />
 
       {/* Recruiter Drive Operations Workspace */}
       {activeDrive && (

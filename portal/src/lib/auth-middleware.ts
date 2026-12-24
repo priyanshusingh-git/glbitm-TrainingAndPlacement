@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/db"
 import { parseRoleClaim } from "@/lib/auth-claims"
+import { hasStaffPermission, type StaffPermission } from "@/lib/staff-permissions"
 import { logger } from "@/lib/logger"
 import { createProblemResponse } from "@/lib/problem-details"
 import { getIpAddress, getRequestId, getUserAgent } from "@/lib/request-context"
@@ -187,4 +188,32 @@ export async function authorize(req: NextRequest, roles: string[]): Promise<Auth
  }
 
  return authResult
+}
+
+/**
+ * Authorizes an ADMIN user who holds a specific granular staff permission
+ * (SUPER_ADMIN / legacy main admins with no staffRole always pass).
+ */
+export async function authorizeStaffPermission(
+  req: NextRequest,
+  permission: StaffPermission
+): Promise<AuthUser | NextResponse> {
+  const authResult = await authorize(req, ["ADMIN"])
+  if (authResult instanceof NextResponse) return authResult
+
+  const dbStaff = await prisma.user.findUnique({
+    where: { id: authResult.id },
+    select: { role: true, staffRole: true, staffPermissions: true },
+  })
+
+  if (!hasStaffPermission(dbStaff, permission)) {
+    return createProblemResponse(req, {
+      status: 403,
+      code: "FORBIDDEN",
+      title: "Access denied",
+      detail: `Missing required permission: ${permission}.`,
+    })
+  }
+
+  return authResult
 }

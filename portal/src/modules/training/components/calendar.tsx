@@ -112,7 +112,7 @@ export function TrainingCalendar({ sessions }: TrainingCalendarProps) {
  className={cn(
 "text-[9px] p-2 rounded-md border-l-2 font-black uppercase tracking-tight truncate leading-none shadow-sm",
  s.type === 'Technical' ?"bg-brown-800/5 border-brown-800/20 text-brown-800" :
- s.type === 'Aptitude' ?"bg-amber-500/10 border-amber-500/40 text-amber-500" :
+ s.type === 'Aptitude' ?"bg-amber-500/10 border-amber-500/40 text-amber-700 dark:text-amber-400" :
 "bg-emerald-500/10 border-emerald-500/40 text-emerald-500"
  )}
  >

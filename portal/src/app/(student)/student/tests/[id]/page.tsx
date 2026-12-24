@@ -271,7 +271,7 @@ export default function TestPage() {
  handleAnswerChange(currentQuestion.id, updated)
  }}
  >
- <Checkbox checked={isSelected} id={opt.id} className="data-[state=checked]:bg-brown-800 rounded-md" />
+ <Checkbox checked={isSelected} id={opt.id} className="rounded-md" />
  <Label htmlFor={opt.id} className="text-base flex-1 cursor-pointer font-medium leading-normal">
  {opt.text}
  </Label>

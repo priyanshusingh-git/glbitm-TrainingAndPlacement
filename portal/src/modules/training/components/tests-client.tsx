@@ -264,7 +264,7 @@ export default function AdminTestsPage() {
  <Card className="bg-amber-500/5 border-amber-500/10 transition-all hover:bg-amber-500/10 backdrop-blur-sm">
  <CardContent className="p-4 flex items-center gap-4">
  <div className="p-2 bg-amber-500/20 rounded-md">
- <Calendar className="h-5 w-5 text-amber-500" />
+ <Calendar className="h-5 w-5 text-amber-700 dark:text-amber-400" />
  </div>
  <div>
  <p className="text-xs font-medium text-muted-foreground uppercase">Scheduled</p>
@@ -275,7 +275,7 @@ export default function AdminTestsPage() {
  <Card className="bg-amber-500/5 border-amber-500/10 transition-all hover:bg-amber-500/10 backdrop-blur-sm">
  <CardContent className="p-4 flex items-center gap-4">
  <div className="p-2 bg-amber-500/20 rounded-md">
- <PlayCircle className="h-5 w-5 text-amber-500" />
+ <PlayCircle className="h-5 w-5 text-amber-700 dark:text-amber-400" />
  </div>
  <div>
  <p className="text-xs font-medium text-muted-foreground uppercase">Active Now</p>

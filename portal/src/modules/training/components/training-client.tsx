@@ -185,6 +185,8 @@ export default function AdminTrainingPage() {
   const [isCreatingIdentity, setIsCreatingIdentity] = useState(false)
   const [deletingIdentityId, setDeletingIdentityId] = useState<string | null>(null)
   const [isDeletingGroup, setIsDeletingGroup] = useState(false)
+  const [campusVenues, setCampusVenues] = useState<any[]>([])
+  const [sessionLocation, setSessionLocation] = useState("")
 
   useEffect(() => {
     fetchStats()
@@ -192,6 +194,7 @@ export default function AdminTrainingPage() {
     fetchGroupMasters()
     fetchTrainers()
     fetchSessions()
+    api.get("/admin/venues").then((d) => setCampusVenues(Array.isArray(d) ? d.filter((v: any) => v.isActive) : [])).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -1613,9 +1616,25 @@ export default function AdminTrainingPage() {
                 </Label>
                 <Input
                   name="location"
+                  value={sessionLocation}
+                  onChange={(e) => setSessionLocation(e.target.value)}
                   placeholder="e.g. Lab 302"
                   className="h-10 rounded-sm bg-card border-border/80 text-xs"
                 />
+                {campusVenues.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {campusVenues.slice(0, 6).map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setSessionLocation(v.building ? `${v.name} (${v.building})` : v.name)}
+                        className="rounded-sm border border-border/70 bg-muted/30 px-2 py-0.5 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:border-brown-800/40 cursor-pointer"
+                      >
+                        {v.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

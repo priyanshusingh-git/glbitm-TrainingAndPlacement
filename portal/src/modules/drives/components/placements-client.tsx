@@ -74,9 +74,22 @@ import { api } from "@/lib/api"
 import { useRealtime } from "@/contexts/ably-context"
 import { exportToCSV } from "@/lib/export-utils"
 import { cn } from "@/lib/utils"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { COMMON_ROUND_PRESETS } from "@/lib/drive-stages"
 import { format } from "date-fns"
 import { DriveOperationsDrawer } from "@/modules/applications/components/drive-operations-drawer"
+import { CoordinatorsDialog } from "@/modules/drives/components/coordinators-dialog"
+import { RecruiterSlotsFeedbackPanel } from "@/modules/recruiter/components/recruiter-slots-feedback-panel"
+import { UserCheck } from "lucide-react"
 
 const BRANCH_OPTIONS = ["CSE", "IT", "ECE", "AI/DS", "ME", "CE", "EEE"]
 
@@ -103,6 +116,11 @@ export default function AdminPlacementsPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [tierFilter, setTierFilter] = useState("all")
+  const [deleteDriveTargetId, setDeleteDriveTargetId] = useState<string | null>(null)
+  const [isDeletingDrive, setIsDeletingDrive] = useState(false)
+  const [cleanAllConfirmOpen, setCleanAllConfirmOpen] = useState(false)
+  const [isCleaningAll, setIsCleaningAll] = useState(false)
+  const [coordinatorsOpen, setCoordinatorsOpen] = useState(false)
   const [viewMode, setViewMode] = useState<"grid" | "table">("table")
 
   // Selected Drive for Workspace Drawer
@@ -133,6 +151,7 @@ export default function AdminPlacementsPage() {
     maxBacklogs: "0",
     minClass10: "",
     minClass12: "",
+    minAttendance: "",
     selectedBranches: ["CSE", "IT", "ECE"],
     selectedPassingYears: [] as number[],
     status: "scheduled",
@@ -235,6 +254,7 @@ export default function AdminPlacementsPage() {
       maxBacklogs,
       minClass10,
       minClass12,
+      minAttendance,
       selectedBranches,
       selectedPassingYears,
       status,
@@ -286,6 +306,7 @@ export default function AdminPlacementsPage() {
         maxBacklogs: parseInt(maxBacklogs, 10) || 0,
         ...(minClass10 ? { minClass10: parseFloat(minClass10) } : {}),
         ...(minClass12 ? { minClass12: parseFloat(minClass12) } : {}),
+        ...(minAttendance ? { minAttendance: parseFloat(minAttendance) } : {}),
         allowedBranches: selectedBranches,
         ...(selectedPassingYears.length > 0 ? { allowedPassingYears: selectedPassingYears } : {}),
         tier,
@@ -352,6 +373,7 @@ export default function AdminPlacementsPage() {
         maxBacklogs: "0",
         minClass10: "",
         minClass12: "",
+    minAttendance: "",
         selectedBranches: ["CSE", "IT", "ECE"],
         selectedPassingYears: [],
         status: "scheduled",
@@ -402,32 +424,43 @@ export default function AdminPlacementsPage() {
     }
   }
 
-  const handleDeleteDrive = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this placement drive? All candidate applications for this drive will also be permanently deleted.")) {
-      return
-    }
+  const handleDeleteDrive = (id: string) => {
+    setDeleteDriveTargetId(id)
+  }
+
+  const confirmDeleteDrive = async () => {
+    if (!deleteDriveTargetId) return
+    setIsDeletingDrive(true)
     try {
-      await api.delete(`/placements/${id}`)
+      await api.delete(`/placements/${deleteDriveTargetId}`)
       toast({ title: "Drive Deleted", description: "Placement drive and its candidate applications have been removed." })
+      setDeleteDriveTargetId(null)
       fetchData(true)
     } catch (error: any) {
       toast({ title: "Delete Failed", description: error.message || "Failed to delete drive", variant: "destructive" })
+    } finally {
+      setIsDeletingDrive(false)
     }
   }
 
-  const handleCleanAllDrives = async () => {
-    if (!confirm("⚠️ CAUTION: Are you sure you want to delete ALL previous placement drives and applications? This cannot be undone.")) {
-      return
-    }
+  const handleCleanAllDrives = () => {
+    setCleanAllConfirmOpen(true)
+  }
+
+  const confirmCleanAllDrives = async () => {
+    setIsCleaningAll(true)
     try {
       const res = await api.post("/placements/clean-all", {})
       toast({
         title: "All Previous Drives Removed",
         description: `Successfully cleaned ${res.deletedDrives || 0} drive(s) and ${res.deletedApplications || 0} application(s).`,
       })
+      setCleanAllConfirmOpen(false)
       fetchData(true)
     } catch (error: any) {
       toast({ title: "Cleanup Error", description: error.message || "Failed to clean all drives", variant: "destructive" })
+    } finally {
+      setIsCleaningAll(false)
     }
   }
 
@@ -493,6 +526,15 @@ export default function AdminPlacementsPage() {
         className="mb-6"
         action={
           <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCoordinatorsOpen(true)}
+              className="h-9 gap-1.5 font-semibold text-xs border-border/80 hover:bg-muted/60 cursor-pointer"
+            >
+              <UserCheck className="h-3.5 w-3.5" /> Coordinators
+            </Button>
+
             <Button
               variant="outline"
               size="sm"
@@ -929,6 +971,32 @@ export default function AdminPlacementsPage() {
                           placeholder="e.g. 60"
                           className="h-9 bg-card"
                         />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1">
+                      <Label className="text-[11px] font-semibold text-muted-foreground">
+                        Minimum CDC Attendance % <span className="font-normal">(Optional gate)</span>
+                      </Label>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {["", "60", "75", "80"].map((val) => {
+                          const active = formData.minAttendance === val
+                          return (
+                            <button
+                              key={val || "none"}
+                              type="button"
+                              onClick={() => setFormData((prev) => ({ ...prev, minAttendance: val }))}
+                              className={cn(
+                                "rounded-sm border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
+                                active
+                                  ? "border-brown-800 bg-brown-800 text-white"
+                                  : "border-border bg-card text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              {val ? `≥ ${val}%` : "No Minimum"}
+                            </button>
+                          )
+                        })}
                       </div>
                     </div>
 
@@ -1645,6 +1713,101 @@ export default function AdminPlacementsPage() {
           onDriveUpdated={() => fetchData(true)}
         />
       )}
+
+      <CoordinatorsDialog
+        open={coordinatorsOpen}
+        onOpenChange={setCoordinatorsOpen}
+        drives={drives}
+      />
+
+      {/* Recruiter Slot Requests & Post-Drive Feedback */}
+      <div className="pt-2">
+        <RecruiterSlotsFeedbackPanel
+          mode="admin"
+          onCreateDriveFromSlot={(slot) => {
+            const matchedCompany = companies.find(
+              (c) => (c.name || "").toLowerCase() === (slot.companyName || "").toLowerCase()
+            )
+            setFormData((prev) => ({
+              ...prev,
+              companyId: matchedCompany?.id || prev.companyId,
+              role: slot.roleTitle || prev.role,
+              date: slot.proposedDate ? new Date(slot.proposedDate).toISOString().slice(0, 10) : prev.date,
+              location: slot.mode === "VIRTUAL" ? "Virtual / Online" : "GLBITM Campus",
+            }))
+            setCreateStep(1)
+            setIsDialogOpen(true)
+          }}
+        />
+      </div>
+
+      {/* Delete Single Drive Confirmation */}
+      <AlertDialog open={!!deleteDriveTargetId} onOpenChange={(open) => { if (!open && !isDeletingDrive) setDeleteDriveTargetId(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Delete Placement Drive?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the placement drive and all candidate applications associated with it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingDrive} onClick={() => setDeleteDriveTargetId(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void confirmDeleteDrive()
+              }}
+              disabled={isDeletingDrive}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
+            >
+              {isDeletingDrive ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Deleting...
+                </span>
+              ) : (
+                "Delete Drive"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Clean All Drives Confirmation */}
+      <AlertDialog open={cleanAllConfirmOpen} onOpenChange={(open) => { if (!open && !isCleaningAll) setCleanAllConfirmOpen(false) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Delete All Placement Drives?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Caution: This will permanently delete ALL placement drives and candidate applications across the portal. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isCleaningAll} onClick={() => setCleanAllConfirmOpen(false)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void confirmCleanAllDrives()
+              }}
+              disabled={isCleaningAll}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
+            >
+              {isCleaningAll ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Cleaning...
+                </span>
+              ) : (
+                "Delete All Drives"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

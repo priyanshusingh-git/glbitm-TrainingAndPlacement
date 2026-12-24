@@ -90,6 +90,16 @@ import { useRealtime } from "@/contexts/ably-context"
 import { exportToCSV } from "@/lib/export-utils"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { buildDriveStages } from "@/lib/drive-stages"
 import { parseOfferDetails } from "@/lib/eligibility"
 
@@ -115,6 +125,8 @@ export default function AdminDrivePipelinePage() {
   // Modal Dialog states
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [submittingEdit, setSubmittingEdit] = useState(false)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [isDeletingDrive, setIsDeletingDrive] = useState(false)
   const [isBulkMoveOpen, setIsBulkMoveOpen] = useState(false)
   const [isImportShortlistOpen, setIsImportShortlistOpen] = useState(false)
   const [bulkTargetStage, setBulkTargetStage] = useState("shortlisted")
@@ -137,6 +149,12 @@ export default function AdminDrivePipelinePage() {
   const [panelNotifyStudents, setPanelNotifyStudents] = useState(true)
   const [submittingPanels, setSubmittingPanels] = useState(false)
   const [allocationsByStage, setAllocationsByStage] = useState<Record<string, any>>({})
+  const [campusVenues, setCampusVenues] = useState<any[]>([])
+  const [offerUrlInput, setOfferUrlInput] = useState("")
+  const [offerTypeInput, setOfferTypeInput] = useState("FTE")
+  const [offerCtcInput, setOfferCtcInput] = useState("")
+  const [offerJoiningInput, setOfferJoiningInput] = useState("")
+  const [savingOffer, setSavingOffer] = useState(false)
 
   // Student Profile Inspection Sheet
   const [inspectedCandidate, setInspectedCandidate] = useState<any | null>(null)
@@ -187,14 +205,16 @@ export default function AdminDrivePipelinePage() {
   const fetchDriveAndApplications = async (silent = false) => {
     try {
       if (!silent) setLoading(true)
-      const [driveData, appsData, panelsData] = await Promise.all([
+      const [driveData, appsData, panelsData, venuesData] = await Promise.all([
         api.get(`/placements/${driveId}`, { fresh: silent }),
         api.get(`/placements/applications?driveId=${driveId}`, { fresh: silent }),
         api.get(`/placements/${driveId}/panels`, { fresh: silent }).catch(() => ({ allocationsByStage: {} })),
+        api.get(`/admin/venues`, { fresh: silent }).catch(() => []),
       ])
       setDrive(driveData)
       setApplications(Array.isArray(appsData) ? appsData : [])
       setAllocationsByStage(panelsData?.allocationsByStage || {})
+      setCampusVenues(Array.isArray(venuesData) ? venuesData.filter((v: any) => v.isActive) : [])
 
       let criteria: any = {}
       if (driveData.eligibilityCriteria) {
@@ -493,16 +513,21 @@ export default function AdminDrivePipelinePage() {
     }
   }
 
-  const handleDeleteDrive = async () => {
-    if (!confirm("Are you sure you want to delete this placement drive? All candidate applications for this drive will be permanently removed.")) {
-      return
-    }
+  const handleDeleteDrive = () => {
+    setDeleteConfirmOpen(true)
+  }
+
+  const confirmDeleteDrive = async () => {
+    setIsDeletingDrive(true)
     try {
       await api.delete(`/placements/${driveId}`)
       toast({ title: "Drive Deleted", description: "Placement drive removed." })
+      setDeleteConfirmOpen(false)
       router.push("/admin/placements")
     } catch (error: any) {
       toast({ title: "Delete Failed", description: error.message || "Failed to delete drive", variant: "destructive" })
+    } finally {
+      setIsDeletingDrive(false)
     }
   }
 
@@ -1360,6 +1385,35 @@ export default function AdminDrivePipelinePage() {
                     placeholder="e.g. Room 101, Room 102, Room 103..."
                     className="h-10 rounded-sm bg-card border-border/80 text-xs"
                   />
+                  {campusVenues.filter((v) => v.type !== "LAB").length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const rooms = campusVenues.filter((v) => v.type === "INTERVIEW_ROOM" || v.type === "GD_ROOM")
+                          const list = rooms.length > 0 ? rooms : campusVenues.filter((v) => v.type !== "LAB")
+                          setPanelVenues(list.map((v) => v.building ? `${v.name} (${v.building})` : v.name).join(", "))
+                          setPanelCount(String(list.length))
+                        }}
+                        className="rounded-sm border border-brown-800/30 bg-brown-800/5 px-2 py-0.5 text-[10px] font-semibold text-brown-800 dark:text-amber-400 hover:bg-brown-800/10 cursor-pointer"
+                      >
+                        + Use All Saved Rooms ({campusVenues.filter((v) => v.type !== "LAB").length})
+                      </button>
+                      {campusVenues.filter((v) => v.type !== "LAB").slice(0, 6).map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => {
+                            const label = v.building ? `${v.name} (${v.building})` : v.name
+                            setPanelVenues((prev) => (prev ? `${prev}, ${label}` : label))
+                          }}
+                          className="rounded-sm border border-border/70 bg-muted/30 px-2 py-0.5 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          + {v.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -1373,6 +1427,33 @@ export default function AdminDrivePipelinePage() {
                   placeholder="Lab 1: 40, Lab 2: 40, Lab 3: 30"
                   className="h-10 rounded-sm bg-card border-border/80 font-mono text-xs"
                 />
+                {campusVenues.filter((v) => v.type === "LAB").length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const labs = campusVenues.filter((v) => v.type === "LAB")
+                        setPanelLabsInput(labs.map((v) => `${v.name}: ${v.capacity}`).join(", "))
+                      }}
+                      className="rounded-sm border border-brown-800/30 bg-brown-800/5 px-2 py-0.5 text-[10px] font-semibold text-brown-800 dark:text-amber-400 hover:bg-brown-800/10 cursor-pointer"
+                    >
+                      + Use All Saved Labs ({campusVenues.filter((v) => v.type === "LAB").length})
+                    </button>
+                    {campusVenues.filter((v) => v.type === "LAB").slice(0, 6).map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => {
+                          const entry = `${v.name}: ${v.capacity}`
+                          setPanelLabsInput((prev) => (prev ? `${prev}, ${entry}` : entry))
+                        }}
+                        className="rounded-sm border border-border/70 bg-muted/30 px-2 py-0.5 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        + {v.name} ({v.capacity})
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <p className="text-[11px] text-muted-foreground">
                   Students will be assigned sequentially to each lab up to its seat capacity with seat numbers.
                 </p>
@@ -1863,6 +1944,85 @@ export default function AdminDrivePipelinePage() {
                 </div>
               )}
 
+              {/* Offer Letter & Joining Details */}
+              <div className="rounded-md border border-border/70 bg-muted/15 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-bold text-xs uppercase tracking-wider text-foreground">Offer Letter &amp; Joining</h4>
+                  <Badge variant="outline" className="text-[9px] font-bold uppercase">
+                    {inspectedCandidate.offerStatus || "PENDING"}
+                  </Badge>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-bold uppercase text-muted-foreground">Offer Letter PDF Link</Label>
+                  <Input
+                    value={offerUrlInput}
+                    onChange={(e) => setOfferUrlInput(e.target.value)}
+                    placeholder={inspectedCandidate.offerLetterUrl || "https://drive.google.com/..."}
+                    className="h-8 text-xs bg-card"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-bold uppercase text-muted-foreground">Offer Type</Label>
+                    <Select value={offerTypeInput} onValueChange={setOfferTypeInput}>
+                      <SelectTrigger className="h-8 text-xs bg-card"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="FTE">Full-Time (FTE)</SelectItem>
+                        <SelectItem value="INTERNSHIP">Internship</SelectItem>
+                        <SelectItem value="INTERNSHIP_PPO">Internship + PPO</SelectItem>
+                        <SelectItem value="PPO">PPO Converted</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-bold uppercase text-muted-foreground">Joining Date</Label>
+                    <Input
+                      type="date"
+                      value={offerJoiningInput}
+                      onChange={(e) => setOfferJoiningInput(e.target.value)}
+                      className="h-8 text-xs bg-card"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[10px] font-bold uppercase text-muted-foreground">Final Offered CTC (Optional)</Label>
+                  <Input
+                    value={offerCtcInput}
+                    onChange={(e) => setOfferCtcInput(e.target.value)}
+                    placeholder={inspectedCandidate.offeredCtc || drive?.ctc || "e.g. 8 LPA"}
+                    className="h-8 text-xs bg-card"
+                  />
+                </div>
+                <Button
+                  size="sm"
+                  disabled={savingOffer}
+                  onClick={async () => {
+                    setSavingOffer(true)
+                    try {
+                      await api.patch(`/placements/applications/${inspectedCandidate.id}/offer`, {
+                        offerLetterUrl: offerUrlInput || inspectedCandidate.offerLetterUrl,
+                        offerType: offerTypeInput,
+                        offeredCtc: offerCtcInput || inspectedCandidate.offeredCtc,
+                        joiningDate: offerJoiningInput || undefined,
+                      })
+                      toast({ title: "Offer Details Saved", description: "Student has been notified if an offer letter was attached." })
+                      setOfferUrlInput("")
+                      setOfferCtcInput("")
+                      setOfferJoiningInput("")
+                      fetchDriveAndApplications(true)
+                    } catch (err: any) {
+                      toast({ title: "Save Failed", description: err?.message, variant: "destructive" })
+                    } finally {
+                      setSavingOffer(false)
+                    }
+                  }}
+                  className="w-full h-8 text-xs cursor-pointer"
+                >
+                  {savingOffer ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                  Save Offer Details
+                </Button>
+              </div>
+
               {/* Key Projects */}
               {inspectedCandidate.student?.projects && inspectedCandidate.student.projects.length > 0 && (
                 <div className="space-y-2">
@@ -1881,6 +2041,40 @@ export default function AdminDrivePipelinePage() {
           </SheetContent>
         </Sheet>
       )}
+
+      {/* Delete Drive Confirmation */}
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={(open) => { if (!open && !isDeletingDrive) setDeleteConfirmOpen(false) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Delete Placement Drive?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently remove the placement drive and all candidate applications for it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingDrive} onClick={() => setDeleteConfirmOpen(false)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void confirmDeleteDrive()
+              }}
+              disabled={isDeletingDrive}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
+            >
+              {isDeletingDrive ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Deleting...
+                </span>
+              ) : (
+                "Delete Drive"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

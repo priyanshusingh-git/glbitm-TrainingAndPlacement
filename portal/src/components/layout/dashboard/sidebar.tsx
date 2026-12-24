@@ -11,19 +11,24 @@ import { studentNavItems, adminNavItems, trainerNavItems, recruiterNavItems } fr
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { useAuth } from "@/contexts/auth-context"
 import { api } from "@/lib/api"
+import { hasStaffPermission } from "@/lib/staff-permissions"
 import { LogOut, Loader2 } from "lucide-react"
 
 const ROUTE_PREFETCH_APIS: Record<string, string[]> = {
   "/admin": ["/dashboard/admin"],
   "/admin/students": ["/students"],
   "/admin/placements": ["/placements", "/companies", "/placements/stats"],
+  "/admin/coordinators": ["/placements/coordinators", "/placements", "/students"],
+  "/admin/venues": ["/admin/venues"],
   "/admin/training": ["/training/groups", "/training/stats"],
   "/admin/trainers": ["/training/trainers"],
   "/admin/companies": ["/companies"],
   "/admin/recruiters": ["/recruiters"],
   "/admin/sessions": ["/training/sessions"],
+  "/admin/staff": ["/admin/staff"],
   "/student": ["/dashboard/student"],
   "/student/placements": ["/placements", "/students/profile"],
+  "/student/coordinator": ["/coordinator/drives"],
   "/student/profile": ["/students/profile"],
   "/trainer": ["/training/dashboard/trainer"],
   "/trainer/groups": ["/training/dashboard/trainer"],
@@ -216,16 +221,22 @@ export function Sidebar({ role }: SidebarProps) {
   const [optimisticPath, setOptimisticPath] = useState<string | null>(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const { collapsed, setCollapsed, mobileOpen, setMobileOpen, expandOnHover } = useSidebar()
-  const { logout, isLoggingOut: authLoggingOut } = useAuth()
+  const { user, logout, isLoggingOut: authLoggingOut } = useAuth()
   const activeLoggingOut = isSigningOut || authLoggingOut
 
-  const navItems = role === "student"
+  const rawNavItems = role === "student"
     ? studentNavItems
     : role === "admin"
       ? adminNavItems
       : role === "recruiter"
         ? recruiterNavItems
         : trainerNavItems
+
+  const navItems = rawNavItems.filter((item: any) => {
+    if (item.coordinatorOnly && !user?.isCoordinator) return false
+    if (item.requiredPermission && user && !hasStaffPermission(user, item.requiredPermission)) return false
+    return true
+  })
 
   // Proactively pre-fetch all sidebar routes into browser memory on mount
   useEffect(() => {

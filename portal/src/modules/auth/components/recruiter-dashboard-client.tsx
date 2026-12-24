@@ -175,9 +175,16 @@ export default function TrainerDashboardPage() {
                     <Clock className="h-3.5 w-3.5" />
                     {format(new Date(session.date), "PPP p")}
                   </div>
-                  <div className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                    <Users className="h-3 w-3" />
-                    Group: {group ? `${group.name} (${group.branch})` : "Unassigned"}
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+                      <Users className="h-3 w-3" />
+                      Group: {group ? `${group.name} (${group.branch})` : "Unassigned"}
+                    </div>
+                    {group && (
+                      <Button size="sm" variant="outline" asChild className="h-7 px-2.5 text-[10px] font-bold uppercase tracking-wider">
+                        <Link href={`/trainer/attendance/${session.id}`}>Take Attendance</Link>
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>

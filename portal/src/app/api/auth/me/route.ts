@@ -16,10 +16,15 @@ export async function GET(req: NextRequest) {
  email: true,
  role: true,
  mustChangePassword: true,
+ staffRole: true,
+ staffPermissions: true,
+ staffDepartment: true,
  studentProfile: {
  select: {
  name: true,
- photoUrl: true
+ photoUrl: true,
+ isCoordinator: true,
+ coordinatorRole: true,
  }
  }
  }
@@ -40,7 +45,12 @@ export async function GET(req: NextRequest) {
  role: authResult.role,
  mustChangePassword: authResult.mustChangePassword,
  name: dbUser.studentProfile?.name,
- photoUrl: dbUser.studentProfile?.photoUrl
+ photoUrl: dbUser.studentProfile?.photoUrl,
+ isCoordinator: dbUser.studentProfile?.isCoordinator ?? false,
+ coordinatorRole: dbUser.studentProfile?.coordinatorRole ?? null,
+ staffRole: dbUser.staffRole ?? "SUPER_ADMIN",
+ staffPermissions: dbUser.staffPermissions ?? [],
+ staffDepartment: dbUser.staffDepartment ?? null,
  }))
 
  } catch (error) {

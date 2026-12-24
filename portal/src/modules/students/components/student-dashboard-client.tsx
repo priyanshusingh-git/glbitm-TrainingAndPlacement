@@ -141,7 +141,7 @@ export default function StudentDashboard() {
         <div className="lg:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <Heading variant="section-title" as="h3" className="text-brown-800">Placement Pipeline</Heading>
-            <Link href="/student/placements" className="text-xs font-bold text-brown-800 hover:text-amber-500 hover:underline transition-colors">View Details</Link>
+            <Link href="/student/placements" className="text-xs font-bold text-brown-800 hover:text-amber-700 dark:text-amber-400 hover:underline transition-colors">View Details</Link>
           </div>
           <PlacementPipeline 
             company={dashboardData?.currentPipeline?.company || "No active pipeline"} 
@@ -153,7 +153,7 @@ export default function StudentDashboard() {
         <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <Heading variant="section-title" as="h3" className="text-brown-800">Upcoming Drives</Heading>
-            <Link href="/student/placements" className="text-xs font-bold text-brown-800 hover:text-amber-500 hover:underline transition-colors">View All</Link>
+            <Link href="/student/placements" className="text-xs font-bold text-brown-800 hover:text-amber-700 dark:text-amber-400 hover:underline transition-colors">View All</Link>
           </div>
           <div className="card-base p-6 flex flex-col gap-4">
             {dashboardData?.placements?.length > 0 ? (
@@ -177,7 +177,7 @@ export default function StudentDashboard() {
 }
 
 function getIcon(tag: string, badgeColor: string) {
-  const colorClass = badgeColor === 'amber' ? 'text-amber-500' : 'text-brown-800';
+  const colorClass = badgeColor === 'amber' ? 'text-amber-700 dark:text-amber-400' : 'text-brown-800 dark:text-amber-300';
   const iconProps = { className: cn("h-6 w-6", colorClass) };
 
   switch (tag) {
@@ -227,7 +227,7 @@ function DriveItem({ name, role, package: pkg, date }: { name: string, role: str
         </div>
       </div>
       <div className="flex shrink-0 flex-col items-end">
-        <span className="text-sm font-bold text-amber-500 tabular-nums">{pkg}</span>
+        <span className="text-sm font-bold text-amber-700 dark:text-amber-400 tabular-nums">{pkg}</span>
         <span className="text-[10px] text-muted-foreground tabular-nums">{date}</span>
       </div>
     </div>
