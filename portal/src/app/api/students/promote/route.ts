@@ -25,6 +25,8 @@ interface PreviousStudentSnapshot {
   trainingGroupId: string | null;
   batchId: string | null;
   isProfileLocked: boolean;
+  isAlumni?: boolean;
+  graduatedAt?: string | null;
 }
 
 /**
@@ -135,6 +137,7 @@ export async function POST(req: NextRequest) {
               trainingGroupId: s.trainingGroupId ?? null,
               batchId: s.batchId ?? null,
               ...(typeof s.isProfileLocked === 'boolean' ? { isProfileLocked: s.isProfileLocked } : {}),
+              ...(typeof s.isAlumni === 'boolean' ? { isAlumni: s.isAlumni, graduatedAt: s.graduatedAt ? new Date(s.graduatedAt) : null } : {}),
             },
           })
         )
@@ -206,6 +209,8 @@ export async function POST(req: NextRequest) {
         trainingGroupId: true,
         batchId: true,
         isProfileLocked: true,
+        isAlumni: true,
+        graduatedAt: true,
         trainingGroup: {
           select: { id: true, name: true, branch: true, year: true },
         },
@@ -221,6 +226,8 @@ export async function POST(req: NextRequest) {
         trainingGroupId: string | null;
         batchId: string | null;
         isProfileLocked: boolean;
+        isAlumni: boolean;
+        graduatedAt: Date | null;
         trainingGroupBranch: string | null;
       }
     > = [];
@@ -259,6 +266,8 @@ export async function POST(req: NextRequest) {
           trainingGroupId: s.trainingGroupId,
           batchId: s.batchId,
           isProfileLocked: s.isProfileLocked,
+          isAlumni: s.isAlumni,
+          graduatedAt: s.graduatedAt,
           trainingGroupBranch: s.trainingGroup?.branch ?? s.branch,
         });
       }
@@ -297,6 +306,8 @@ export async function POST(req: NextRequest) {
         trainingGroupId: s.trainingGroupId,
         batchId: s.batchId,
         isProfileLocked: s.isProfileLocked,
+        isAlumni: s.isAlumni,
+        graduatedAt: s.graduatedAt ? s.graduatedAt.toISOString() : null,
       }));
 
       // Preload target-year training groups if syncing across a year boundary
@@ -320,6 +331,8 @@ export async function POST(req: NextRequest) {
               where: { id: s.id },
               data: {
                 isProfileLocked: true,
+                isAlumni: true,
+                graduatedAt: new Date(),
                 trainingGroupId: null,
                 batchId: null,
               },

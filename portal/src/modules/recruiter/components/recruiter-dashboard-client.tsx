@@ -317,7 +317,7 @@ export default function RecruiterDashboardClient() {
                   }
                   className="h-8 text-xs font-semibold gap-1.5 cursor-pointer"
                 >
-                  <Download className="h-3.5 w-3.5" /> Export CSV
+                  <Download className="h-3.5 w-3.5" /> Export XLSX
                 </Button>
               </div>
             </CardHeader>

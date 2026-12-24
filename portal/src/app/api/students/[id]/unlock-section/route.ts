@@ -2,12 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authorize } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 
-// Map frontend section names to Prisma field names
+// Map frontend section names to Prisma field names (only lockable student sections)
 const sectionFieldMap: Record<string, string> = {
- basic: 'isBasicInfoLocked',
- class10: 'isClass10Locked',
- class12: 'isClass12Locked',
- diploma: 'isDiplomaLocked',
+ personal: 'isPersonalInfoLocked',
+ family: 'isFamilyInfoLocked',
+ address: 'isAddressInfoLocked',
 };
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -8,6 +8,11 @@ import bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 import { publishBulkEmailTasks } from '@/services/qstash.service';
 
+export const maxDuration = 300;
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const BCRYPT_CHUNK_SIZE = 20;
+
 export async function POST(req: NextRequest) {
   const authResult = await authorize(req, ['ADMIN']);
   if (authResult instanceof NextResponse) return authResult;
@@ -73,6 +78,12 @@ export async function POST(req: NextRequest) {
       
       email = email.toLowerCase();
 
+      if (!EMAIL_REGEX.test(email)) {
+        results.failed++;
+        results.errors.push(`Row ${processedCount}: Invalid email format (${email})`);
+        continue;
+      }
+
       if (internalEmails.has(email)) {
         results.failed++;
         results.errors.push(`Row ${processedCount} Duplicate Email within file: ${email}`);
@@ -129,14 +140,15 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ message: 'No new records to insert.', results });
     }
 
-    // 4. Compute Password Hashes & Generate IDs efficiently
+    // 4. Compute Password Hashes & Generate IDs in bounded chunks to avoid CPU/RAM spikes
     const BCRYPT_SALT_ROUNDS = parseInt(process.env.BCRYPT_SALT_ROUNDS || '10', 10);
     const usersToInsert: any[] = [];
     const profilesToInsert: any[] = [];
     const emailsToInsert: any[] = [];
 
-    // Promise.all to compute hashes concurrently
-    await Promise.all(validRows.map(async (row) => {
+    for (let i = 0; i < validRows.length; i += BCRYPT_CHUNK_SIZE) {
+      const chunk = validRows.slice(i, i + BCRYPT_CHUNK_SIZE);
+      await Promise.all(chunk.map(async (row) => {
         const rawPassword = generateStrongPassword(12);
         const salt = await bcrypt.genSalt(BCRYPT_SALT_ROUNDS);
         const hashedPassword = await bcrypt.hash(rawPassword, salt);
@@ -162,7 +174,7 @@ export async function POST(req: NextRequest) {
 
         profilesToInsert.push({
             userId: userId,
-            admissionId: row.admissionId,
+            admissionId: row.admissionId || null,
             name: studentName,
             skills: []
         });
@@ -178,26 +190,56 @@ export async function POST(req: NextRequest) {
             }),
             status: "PENDING"
         });
-    }));
-
-    // 5. Bulk Matrix Insert against Database
-    await prisma.$transaction(async (tx) => {
-        await tx.user.createMany({ data: usersToInsert, skipDuplicates: true });
-        await tx.studentProfile.createMany({ data: profilesToInsert, skipDuplicates: true });
-        await tx.emailQueue.createMany({ data: emailsToInsert, skipDuplicates: true });
-    });
-
-    results.success = usersToInsert.length;
-
-    // 6. Asynchronously trigger QStash processing for bulk import
-    const emailQueueIds = emailsToInsert.map(e => e.id);
-    if (emailQueueIds.length > 0) {
-      publishBulkEmailTasks(emailQueueIds).catch(err => {
-        logger.error("Failed to asynchronously batch publish QStash email tasks during bulk import", err);
-      });
+      }));
     }
 
-    return NextResponse.json({ message: 'Import processing complete', results });
+    // 5. Bulk Matrix Insert against Database
+    const insertedCount = await prisma.$transaction(async (tx) => {
+        const createdUsers = await tx.user.createMany({ data: usersToInsert, skipDuplicates: true });
+        await tx.studentProfile.createMany({ data: profilesToInsert, skipDuplicates: true });
+        await tx.emailQueue.createMany({ data: emailsToInsert, skipDuplicates: true });
+        return createdUsers.count;
+    }, { timeout: 30000, maxWait: 10000 });
+
+    results.success = insertedCount;
+    const skippedCount = usersToInsert.length - insertedCount;
+    if (skippedCount > 0) {
+      results.failed += skippedCount;
+      results.errors.push(`${skippedCount} row(s) skipped due to concurrent duplicate records.`);
+    }
+
+    // 6. Dispatch invitation emails via QStash
+    const emailQueueIds = emailsToInsert.map(e => e.id);
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+    let emailsQueued = 0;
+    let emailWarning: string | null = null;
+
+    if (emailQueueIds.length > 0) {
+      if (siteUrl.includes("localhost")) {
+        // Local dev bypass sends sequentially via SMTP; don't block HTTP response for large imports
+        emailsQueued = emailQueueIds.length;
+        publishBulkEmailTasks(emailQueueIds).catch(err => {
+          logger.error("Failed to process local bulk email queue", err);
+        });
+      } else {
+        try {
+          await publishBulkEmailTasks(emailQueueIds);
+          emailsQueued = emailQueueIds.length;
+        } catch (err: any) {
+          logger.error("Failed to batch publish QStash email tasks during bulk import", err);
+          emailWarning = "Accounts were created, but email queue dispatch failed temporarily. Pending emails remain queued for retry.";
+        }
+      }
+    }
+
+    return NextResponse.json({
+      message: emailWarning ? 'Accounts created; email dispatch queued for retry' : 'Import processing complete',
+      results: {
+        ...results,
+        emailsQueued,
+        emailWarning
+      }
+    });
 
   } catch (error) {
     logger.error("Bulk Import Error:", error);

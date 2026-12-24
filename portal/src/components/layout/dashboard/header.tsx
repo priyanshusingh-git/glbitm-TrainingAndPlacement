@@ -2,7 +2,7 @@
 
 import React, { useState } from"react"
 import Image from"next/image"
-import { Bell, BellRing, CheckCheck, Search, PanelLeft, Home, ChevronLeft, Loader2 } from"lucide-react"
+import { Bell, BellRing, CheckCheck, Search, Home, ChevronLeft, Loader2 } from"lucide-react"
 import { usePathname } from"next/navigation"
 import {
  Breadcrumb,
@@ -38,7 +38,6 @@ import { Avatar, AvatarFallback, AvatarImage } from"@/components/ui/avatar"
 import { Badge } from"@/components/ui/badge"
 import Link from"next/link"
 import { useNotifications } from"@/contexts/notification-context"
-import { useSidebar } from"@/components/layout/dashboard/dashboard-layout"
 import { useAuth } from"@/contexts/auth-context"
 import { cn } from"@/lib/utils"
 import { NotificationContent } from "@/components/layout/dashboard/notification-content"
@@ -58,7 +57,6 @@ interface HeaderProps {
 }
 
 export function Header({ role, user, headerAction }: HeaderProps) {
- const { collapsed, setCollapsed } = useSidebar()
  const { notifications, unreadCount, isLoading: notificationsLoading, markAsRead, markAllAsRead } = useNotifications();
  const { logout, isLoggingOut } = useAuth();
 
@@ -228,18 +226,8 @@ export function Header({ role, user, headerAction }: HeaderProps) {
    </div>
  </Link>
 
- <div className="hidden shrink-0 items-center gap-1 md:flex">
- <Button
- variant="ghost"
- size="icon"
- className="h-9 w-9"
- onClick={() => setCollapsed(!collapsed)}
- >
- <PanelLeft className="h-5 w-5" />
- <span className="sr-only">Toggle sidebar</span>
- </Button>
-
  {breadcrumbs.length > 1 && (
+ <div className="hidden shrink-0 items-center gap-1 md:flex">
  <Button
  variant="ghost"
  size="icon"
@@ -250,8 +238,8 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  <ChevronLeft className="h-5 w-5" />
  <span className="sr-only">Back</span>
  </Button>
- )}
  </div>
+ )}
 
  <div className="xs:block ml-1 min-w-0 flex-1 md:ml-2">
  <Breadcrumb>

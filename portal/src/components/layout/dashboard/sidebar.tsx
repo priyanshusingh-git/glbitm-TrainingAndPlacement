@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/
 import { useAuth } from "@/contexts/auth-context"
 import { api } from "@/lib/api"
 import { hasStaffPermission } from "@/lib/staff-permissions"
-import { LogOut, Loader2 } from "lucide-react"
+import { LogOut, Loader2, ChevronLeft, ChevronRight } from "lucide-react"
 
 const ROUTE_PREFETCH_APIS: Record<string, string[]> = {
   "/admin": ["/dashboard/admin"],
@@ -50,8 +50,7 @@ interface SidebarProps {
 interface NavContentProps {
   role: "student" | "admin" | "trainer" | "recruiter"
   navItems: any[]
-  collapsed: boolean
-  mobileOpen: boolean
+  isCollapsed: boolean
   activePathname: string
   activeLoggingOut: boolean
   onLinkClick: (href: string) => void
@@ -61,43 +60,52 @@ interface NavContentProps {
 function NavContent({
   role,
   navItems,
-  collapsed,
-  mobileOpen,
+  isCollapsed,
   activePathname,
   activeLoggingOut,
   onLinkClick,
   onLogout,
 }: NavContentProps) {
-  const isSidebarCollapsed = collapsed && !mobileOpen
+  const homeHref = `/${role}`
 
   return (
-    <div className="flex h-full w-full flex-col bg-brown-900 text-white select-none">
-      {/* Brand Header */}
-      <div className={cn("flex h-20 shrink-0 items-center transition-all duration-300", isSidebarCollapsed ? "justify-center" : "px-6")}>
-        <Link 
-          href={role === "student" ? "/student" : role === "trainer" ? "/trainer" : role === "recruiter" ? "/recruiter" : "/admin"} 
-          className="flex items-center gap-3 overflow-hidden group"
-          onClick={() => onLinkClick(role === "student" ? "/student" : role === "trainer" ? "/trainer" : role === "recruiter" ? "/recruiter" : "/admin")}
+    <div className="flex h-full w-full flex-col bg-brown-900 text-white select-none overflow-hidden">
+      {/* Brand Header — exact h-16 to align hairline border with top Header */}
+      <div className="flex h-16 shrink-0 items-center border-b border-white/10 px-3.5">
+        <Link
+          href={homeHref}
+          onClick={() => onLinkClick(homeHref)}
+          className="flex min-w-0 items-center gap-2.5 overflow-hidden group"
         >
-          <div className={cn("relative shrink-0 transition-all duration-300", isSidebarCollapsed ? "h-10 w-10" : "h-10 w-10 ml-1")}>
-            <Image 
-              src="/glbitm-logo.png" 
-              alt="GL Bajaj Logo" 
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] ring-1 ring-white/10 transition-colors group-hover:bg-white/10">
+            <Image
+              src="/glbitm-logo.png"
+              alt="GL Bajaj Logo"
               fill
-              className="object-contain transition-transform duration-300 group-hover:scale-110"
+              sizes="40px"
+              className="object-contain p-1 transition-transform duration-300 group-hover:scale-105"
               priority
             />
           </div>
-          <div className={cn("flex flex-col justify-center transition-all duration-300 ml-1", (!collapsed || mobileOpen) ? "opacity-100" : "opacity-0 hidden")}>
-            <span className="whitespace-nowrap text-[1.1rem] font-bold tracking-tight leading-none">GL Bajaj</span>
-            <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-amber-500 mt-1.5 opacity-80 leading-none">Training & Placement</span>
+          <div
+            className={cn(
+              "flex min-w-0 flex-col justify-center overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              isCollapsed ? "w-0 opacity-0 -translate-x-2 pointer-events-none" : "w-40 opacity-100 translate-x-0"
+            )}
+          >
+            <span className="truncate whitespace-nowrap text-[15px] font-bold tracking-tight leading-none text-white">
+              GL Bajaj
+            </span>
+            <span className="mt-1 truncate whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.18em] text-amber-400 leading-none">
+              Training &amp; Placement
+            </span>
           </div>
         </Link>
       </div>
 
       {/* Navigation Links (Scrollable Container) */}
-      <TooltipProvider delayDuration={0}>
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-2 custom-scrollbar" aria-label="Main Navigation">
+      <TooltipProvider delayDuration={80}>
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 custom-scrollbar space-y-0.5" aria-label="Main Navigation">
           {navItems.map((item: any, index: number) => {
             if (item.hideInSidebar) return null
 
@@ -106,14 +114,27 @@ function NavContent({
                 <div
                   key={`header-${index}`}
                   className={cn(
-                    index === 0 ? "mt-2 mb-2" : "mt-6 mb-2",
-                    "px-3 transition-all duration-300",
-                    (!collapsed || mobileOpen) ? "opacity-100" : "opacity-0 hidden"
+                    "relative flex items-center overflow-hidden transition-all duration-300",
+                    index === 0 ? "h-6 mt-0.5 mb-0.5" : "h-7 mt-3 mb-0.5"
                   )}
                 >
-                  <h4 className="text-[10px] font-bold uppercase tracking-[0.25em] text-white/50">
+                  {/* Expanded section label */}
+                  <h4
+                    className={cn(
+                      "px-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/45 whitespace-nowrap transition-all duration-200",
+                      isCollapsed ? "opacity-0 -translate-x-2 pointer-events-none" : "opacity-100 translate-x-0"
+                    )}
+                  >
                     {item.label}
                   </h4>
+                  {/* Collapsed centered hairline divider */}
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute left-1/2 -translate-x-1/2 h-px w-6 bg-white/15 transition-opacity duration-200",
+                      isCollapsed && index !== 0 ? "opacity-100" : "opacity-0 pointer-events-none"
+                    )}
+                  />
                 </div>
               )
             }
@@ -132,39 +153,53 @@ function NavContent({
                 onMouseEnter={() => prefetchRouteData(item.href)}
                 onFocus={() => prefetchRouteData(item.href)}
                 onClick={() => onLinkClick(item.href)}
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "group relative flex items-center gap-3 rounded-md px-3 py-3 min-h-[44px] text-sm font-medium transition-colors duration-150 overflow-hidden border outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-500/40",
+                  "group relative flex h-9.5 items-center rounded-lg pl-3 pr-2.5 text-[13px] font-medium transition-all duration-150 overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50",
                   isActive
-                    ? "bg-amber-500/15 text-white font-bold border-amber-500/30"
-                    : "border-transparent text-white/80 hover:bg-white/10 hover:text-white",
-                  isSidebarCollapsed && "justify-center px-2"
+                    ? "bg-amber-500/15 text-white font-semibold ring-1 ring-inset ring-amber-500/30 shadow-xs"
+                    : "text-white/75 hover:bg-white/[0.08] hover:text-white"
                 )}
               >
-                {isActive && (
-                  <div className="absolute left-0 top-1/2 -translate-y-1/2 h-8 w-1 rounded-r-md bg-amber-500 shadow-[0_0_10px_rgba(232,160,32,0.5)]" />
-                )}
-                <item.icon className={cn("h-5 w-5 shrink-0 transition-colors z-10", isActive ? "text-amber-500" : "text-white/70 group-hover:text-amber-400")} />
-                <span className={cn(
-                  "truncate transition-all duration-300 z-10",
-                  (!collapsed || mobileOpen) ? "opacity-100 max-w-[200px]" : "opacity-0 max-w-0 pointer-events-none hidden"
-                )}>
+                {/* Left active pill indicator */}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute left-0 top-1/2 -translate-y-1/2 w-[3px] rounded-r-full bg-amber-400 transition-all duration-200",
+                    isActive ? "h-5 opacity-100 shadow-[0_0_8px_rgba(245,187,64,0.6)]" : "h-0 opacity-0"
+                  )}
+                />
+                <item.icon
+                  className={cn(
+                    "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
+                    isActive ? "text-amber-400" : "text-white/65 group-hover:text-amber-300"
+                  )}
+                />
+                <span
+                  className={cn(
+                    "ml-3 truncate whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    isCollapsed ? "w-0 opacity-0 -translate-x-1 pointer-events-none" : "flex-1 opacity-100 translate-x-0"
+                  )}
+                >
                   {item.label}
                 </span>
-                {item.count && (!collapsed || mobileOpen) && (
-                  <span className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-brown-900 z-10">
+                {item.count && !isCollapsed && (
+                  <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-brown-950">
                     {item.count}
                   </span>
                 )}
               </Link>
             )
 
-            if (isSidebarCollapsed) {
+            if (isCollapsed) {
               return (
                 <Tooltip key={item.label}>
-                  <TooltipTrigger asChild>
-                    {linkContent}
-                  </TooltipTrigger>
-                  <TooltipContent side="right" sideOffset={14} className="bg-brown-900 text-white font-bold text-xs border border-white/10 shadow-xl px-3 py-1.5 rounded-md">
+                  <TooltipTrigger asChild>{linkContent}</TooltipTrigger>
+                  <TooltipContent
+                    side="right"
+                    sideOffset={12}
+                    className="bg-brown-950 text-white font-semibold text-xs border border-white/15 shadow-xl px-2.5 py-1.5 rounded-md"
+                  >
                     {item.label}
                   </TooltipContent>
                 </Tooltip>
@@ -177,34 +212,41 @@ function NavContent({
       </TooltipProvider>
 
       {/* Sign Out Footer */}
-      <div className="mt-auto shrink-0 border-t border-white/5 p-4">
-        <TooltipProvider delayDuration={0}>
+      <div className="mt-auto shrink-0 border-t border-white/10 p-3">
+
+        <TooltipProvider delayDuration={80}>
           <Tooltip>
             <TooltipTrigger asChild>
               <button
+                type="button"
                 onClick={onLogout}
                 disabled={activeLoggingOut}
                 className={cn(
-                  "group relative flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-destructive/20 hover:text-red-300 disabled:opacity-70 disabled:cursor-not-allowed border border-transparent outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-destructive/40",
-                  isSidebarCollapsed && "justify-center px-2",
-                  activeLoggingOut && "bg-destructive/20 text-red-300 font-bold border-destructive/30"
+                  "group relative flex h-9 w-full items-center rounded-lg pl-3 pr-2.5 text-[13px] font-medium text-white/75 transition-colors hover:bg-destructive/20 hover:text-red-200 disabled:opacity-70 disabled:cursor-not-allowed overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-destructive/40",
+                  activeLoggingOut && "bg-destructive/20 text-red-200 font-semibold"
                 )}
               >
                 {activeLoggingOut ? (
-                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-amber-500" />
+                  <Loader2 className="h-[18px] w-[18px] shrink-0 animate-spin text-amber-400" />
                 ) : (
-                  <LogOut className="h-5 w-5 shrink-0" />
+                  <LogOut className="h-[18px] w-[18px] shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
                 )}
-                <span className={cn(
-                  "truncate transition-all duration-300",
-                  (!collapsed || mobileOpen) ? "opacity-100" : "opacity-0 hidden"
-                )}>
+                <span
+                  className={cn(
+                    "ml-3 truncate whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    isCollapsed ? "w-0 opacity-0 pointer-events-none" : "opacity-100"
+                  )}
+                >
                   {activeLoggingOut ? "Signing Out..." : "Sign Out"}
                 </span>
               </button>
             </TooltipTrigger>
-            {isSidebarCollapsed && (
-              <TooltipContent side="right" sideOffset={14} className="bg-destructive text-destructive-foreground font-bold text-xs border border-destructive shadow-xl px-3 py-1.5 rounded-md">
+            {isCollapsed && (
+              <TooltipContent
+                side="right"
+                sideOffset={12}
+                className="bg-destructive text-destructive-foreground font-semibold text-xs border border-destructive shadow-xl px-2.5 py-1.5 rounded-md"
+              >
                 {activeLoggingOut ? "Signing Out..." : "Sign Out"}
               </TooltipContent>
             )}
@@ -218,10 +260,11 @@ function NavContent({
 export function Sidebar({ role }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const [optimisticPath, setOptimisticPath] = useState<string | null>(null)
+  const [pendingNav, setPendingNav] = useState<{ from: string; target: string } | null>(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
+  const [isPeeking, setIsPeeking] = useState(false)
   const { collapsed, setCollapsed, mobileOpen, setMobileOpen, expandOnHover } = useSidebar()
-  const { user, logout, isLoggingOut: authLoggingOut } = useAuth()
+  const { user: authUser, logout, isLoggingOut: authLoggingOut } = useAuth()
   const activeLoggingOut = isSigningOut || authLoggingOut
 
   const rawNavItems = role === "student"
@@ -233,8 +276,8 @@ export function Sidebar({ role }: SidebarProps) {
         : trainerNavItems
 
   const navItems = rawNavItems.filter((item: any) => {
-    if (item.coordinatorOnly && !user?.isCoordinator) return false
-    if (item.requiredPermission && user && !hasStaffPermission(user, item.requiredPermission)) return false
+    if (item.coordinatorOnly && !authUser?.isCoordinator) return false
+    if (item.requiredPermission && authUser && !hasStaffPermission(authUser, item.requiredPermission)) return false
     return true
   })
 
@@ -247,32 +290,28 @@ export function Sidebar({ role }: SidebarProps) {
     })
   }, [navItems, router])
 
-  useEffect(() => {
-    setOptimisticPath(null)
-  }, [pathname])
-
-  // Close mobile nav on Escape key (accessibility — spec E.6.9)
+  // Close mobile nav on Escape key (accessibility)
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && mobileOpen) {
+      if (e.key === "Escape" && mobileOpen) {
         setMobileOpen(false)
       }
     }
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
+    document.addEventListener("keydown", handleEscape)
+    return () => document.removeEventListener("keydown", handleEscape)
   }, [mobileOpen, setMobileOpen])
 
   const handleMouseEnter = useCallback(() => {
     if (expandOnHover && collapsed) {
-      setCollapsed(false)
+      setIsPeeking(true)
     }
-  }, [expandOnHover, collapsed, setCollapsed])
+  }, [expandOnHover, collapsed])
 
   const handleMouseLeave = useCallback(() => {
-    if (expandOnHover && !collapsed) {
-      setCollapsed(true)
+    if (isPeeking) {
+      setIsPeeking(false)
     }
-  }, [expandOnHover, collapsed, setCollapsed])
+  }, [isPeeking])
 
   const handleLogout = useCallback(async () => {
     if (activeLoggingOut) return
@@ -285,31 +324,71 @@ export function Sidebar({ role }: SidebarProps) {
   }, [activeLoggingOut, logout])
 
   const handleLinkClick = useCallback((href: string) => {
-    setOptimisticPath(href)
+    setPendingNav(href !== pathname ? { from: pathname, target: href } : null)
     setMobileOpen(false)
-  }, [setMobileOpen])
+  }, [pathname, setMobileOpen])
 
-  const activePathname = optimisticPath || pathname
+  const activePathname = pendingNav && pendingNav.from === pathname ? pendingNav.target : pathname
+  const effectiveCollapsed = collapsed && !isPeeking
 
   return (
-    <aside
-      onMouseEnter={expandOnHover ? handleMouseEnter : undefined}
-      onMouseLeave={expandOnHover ? handleMouseLeave : undefined}
-      className={cn(
-        "fixed inset-y-0 left-0 z-40 hidden h-dvh max-h-screen flex-col border-r border-white/15 bg-brown-900 shadow-2xl transition-all duration-300 md:flex",
-        collapsed ? "w-16" : "w-64"
-      )}
-    >
-      <NavContent 
-        role={role}
-        navItems={navItems}
-        collapsed={collapsed}
-        mobileOpen={false}
-        activePathname={activePathname}
-        activeLoggingOut={activeLoggingOut}
-        onLinkClick={handleLinkClick}
-        onLogout={handleLogout}
-      />
-    </aside>
+    <>
+      {/* Desktop Collapsible Sidebar Rail */}
+      <aside
+        onMouseEnter={expandOnHover ? handleMouseEnter : undefined}
+        onMouseLeave={expandOnHover ? handleMouseLeave : undefined}
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 hidden h-dvh flex-col border-r border-white/10 bg-brown-900 shadow-2xl transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:flex",
+          effectiveCollapsed ? "w-[72px]" : "w-60",
+          isPeeking && "shadow-[8px_0_32px_rgba(0,0,0,0.35)]"
+        )}
+      >
+        <NavContent
+          role={role}
+          navItems={navItems}
+          isCollapsed={effectiveCollapsed}
+          activePathname={activePathname}
+          activeLoggingOut={activeLoggingOut}
+          onLinkClick={handleLinkClick}
+          onLogout={handleLogout}
+        />
+
+        {/* Sleek Floating Edge Collapse/Expand Toggle Button */}
+        <button
+          type="button"
+          onClick={() => {
+            setIsPeeking(false)
+            setCollapsed(!collapsed)
+          }}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand sidebar (Ctrl/⌘ + B)" : "Collapse sidebar (Ctrl/⌘ + B)"}
+          className="absolute -right-3 top-[22px] z-50 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-md transition-all duration-150 hover:scale-110 hover:border-amber-500/60 hover:text-brown-900 dark:hover:text-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50 cursor-pointer"
+        >
+          {collapsed ? (
+            <ChevronRight className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronLeft className="h-3.5 w-3.5" />
+          )}
+        </button>
+      </aside>
+
+      {/* Mobile Slide-Out Navigation Drawer */}
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent side="left" className="w-64 p-0 border-r border-white/10 bg-brown-900 text-white">
+          <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
+          <SheetDescription className="sr-only">Portal navigation links and account controls</SheetDescription>
+          <NavContent
+            role={role}
+            navItems={navItems}
+            isCollapsed={false}
+            activePathname={activePathname}
+            activeLoggingOut={activeLoggingOut}
+            onLinkClick={handleLinkClick}
+            onLogout={handleLogout}
+          />
+        </SheetContent>
+      </Sheet>
+    </>
   )
 }

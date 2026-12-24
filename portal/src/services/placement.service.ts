@@ -1,5 +1,6 @@
 import prisma from '@/lib/db';
 import { evaluateStudentEligibility } from '@/lib/eligibility';
+import { getCurrentPlacementCycle } from '@/lib/academic-cycle';
 import { broadcastMessage } from '@/lib/realtime';
 import { logger } from '@/lib/logger';
 
@@ -8,9 +9,11 @@ import { logger } from '@/lib/logger';
  * This service should only be used in API routes or Server Components.
  */
 
-export const getPlacementDrives = async (studentId?: string) => {
+export const getPlacementDrives = async (studentId?: string, cycle?: string) => {
+  const where = cycle && cycle !== 'all' ? { placementCycle: cycle } : undefined;
   if (studentId) {
     return prisma.placementDrive.findMany({
+      where,
       orderBy: { date: 'asc' },
       include: {
         company: true,
@@ -26,6 +29,7 @@ export const getPlacementDrives = async (studentId?: string) => {
 
   const [drives, students] = await Promise.all([
     prisma.placementDrive.findMany({
+      where,
       orderBy: { date: 'asc' },
       include: {
         company: true,
@@ -144,6 +148,7 @@ export const createPlacementDrive = async (data: {
   attachmentUrl?: string;
   eligibilityCriteria?: string;
   status?: string;
+  placementCycle?: string;
 }) => {
   const drive = await prisma.placementDrive.create({
     data: {
@@ -160,6 +165,7 @@ export const createPlacementDrive = async (data: {
       attachmentUrl: data.attachmentUrl || null,
       eligibilityCriteria: data.eligibilityCriteria || null,
       status: data.status || 'scheduled',
+      placementCycle: data.placementCycle || getCurrentPlacementCycle(new Date(data.date)),
     },
     include: {
       company: true,

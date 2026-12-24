@@ -967,7 +967,7 @@ export default function AdminTrainingPage() {
             <div>
               <Heading variant="section-title">Weekly Training Timetable</Heading>
               <p className="text-xs text-muted-foreground">
-                Regular Mon–Sat B.Tech training schedule with one-click attendance.
+                Regular Mon–Sat campus training schedule with one-click attendance.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -976,7 +976,7 @@ export default function AdminTrainingPage() {
                   <SelectValue placeholder="Filter Cohort" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">All B.Tech Cohorts</SelectItem>
+                  <SelectItem value="ALL">All Program Cohorts</SelectItem>
                   {groups.map((g) => (
                     <SelectItem key={g.id} value={g.id}>
                       {g.name} ({g.branch} {g.year || ""})
@@ -1012,7 +1012,7 @@ export default function AdminTrainingPage() {
             <div>
               <Heading variant="section-title">Sessions &amp; Attendance Ledger</Heading>
               <p className="text-xs text-muted-foreground">
-                Mark student attendance (Present, Absent, Late, Excused) for any B.Tech training session.
+                Mark student attendance (Present, Absent, Late, Excused) for any training session.
               </p>
             </div>
             <Button size="sm" onClick={() => setCreateSessionOpen(true)} className="cursor-pointer">
@@ -1441,7 +1441,7 @@ export default function AdminTrainingPage() {
                   Schedule Session &amp; Timetable
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                  Create a single class or repeat weekly across B.Tech cohorts.
+                  Create a single class or repeat weekly across program cohorts.
                 </DialogDescription>
               </div>
             </div>
@@ -1660,7 +1660,7 @@ export default function AdminTrainingPage() {
               </div>
               <div>
                 <DialogTitle className="text-xl font-bold font-display text-foreground">
-                  Enroll B.Tech Students
+                  Enroll Students
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                   Assign students to this training cohort using their Admission IDs.

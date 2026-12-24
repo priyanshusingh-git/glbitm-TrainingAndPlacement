@@ -85,13 +85,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { COMMON_ROUND_PRESETS } from "@/lib/drive-stages"
+import { PROGRAM_GROUPS } from "@/data/programs"
+import { getCurrentPlacementCycle, getPlacementCycleOptions } from "@/lib/academic-cycle"
 import { format } from "date-fns"
 import { DriveOperationsDrawer } from "@/modules/applications/components/drive-operations-drawer"
 import { CoordinatorsDialog } from "@/modules/drives/components/coordinators-dialog"
 import { RecruiterSlotsFeedbackPanel } from "@/modules/recruiter/components/recruiter-slots-feedback-panel"
 import { UserCheck } from "lucide-react"
-
-const BRANCH_OPTIONS = ["CSE", "IT", "ECE", "AI/DS", "ME", "CE", "EEE"]
 
 function formatEligibilityCriteria(raw: string): string {
   if (!raw.trim().startsWith("{")) return raw
@@ -116,6 +116,8 @@ export default function AdminPlacementsPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [tierFilter, setTierFilter] = useState("all")
+  const [cycleFilter, setCycleFilter] = useState("all")
+  const cycleOptions = useMemo(() => getPlacementCycleOptions(), [])
   const [deleteDriveTargetId, setDeleteDriveTargetId] = useState<string | null>(null)
   const [isDeletingDrive, setIsDeletingDrive] = useState(false)
   const [cleanAllConfirmOpen, setCleanAllConfirmOpen] = useState(false)
@@ -473,6 +475,7 @@ export default function AdminPlacementsPage() {
         drive.location?.toLowerCase().includes(searchQuery.toLowerCase())
 
       const matchesStatus = statusFilter === "all" || drive.status === statusFilter
+      const matchesCycle = cycleFilter === "all" || (drive.placementCycle || getCurrentPlacementCycle()) === cycleFilter
 
       let matchesTier = true
       if (tierFilter !== "all") {
@@ -483,9 +486,9 @@ export default function AdminPlacementsPage() {
         else if (tierFilter === "mass") matchesTier = ctcNum > 0 && ctcNum < 5
       }
 
-      return matchesSearch && matchesStatus && matchesTier
+      return matchesSearch && matchesStatus && matchesTier && matchesCycle
     })
-  }, [drives, searchQuery, statusFilter, tierFilter])
+  }, [drives, searchQuery, statusFilter, tierFilter, cycleFilter])
 
   const handleExportDrivesList = () => {
     if (drives.length === 0) return
@@ -541,7 +544,7 @@ export default function AdminPlacementsPage() {
               onClick={handleExportDrivesList}
               className="h-9 gap-1.5 font-semibold text-xs border-border/80 hover:bg-muted/60"
             >
-              <Download className="h-3.5 w-3.5" /> Export Drives CSV
+              <Download className="h-3.5 w-3.5" /> Export Drives (.xlsx)
             </Button>
 
             <Dialog
@@ -926,7 +929,7 @@ export default function AdminPlacementsPage() {
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1.5">
                         <Label className="text-[11px] font-semibold text-muted-foreground">
-                          Minimum B.Tech CGPA
+                          Minimum CGPA
                         </Label>
                         <Input
                           name="minCgpa"
@@ -1033,29 +1036,67 @@ export default function AdminPlacementsPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5 pt-1">
-                      <Label className="text-[11px] font-semibold text-muted-foreground">
-                        Eligible Branches
-                      </Label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {BRANCH_OPTIONS.map((branch) => {
-                          const isSelected = formData.selectedBranches.includes(branch)
-                          return (
-                            <button
-                              key={branch}
-                              type="button"
-                              onClick={() => handleBranchToggle(branch)}
-                              className={cn(
-                                "px-2.5 py-1 rounded-sm text-xs font-semibold border transition-all cursor-pointer",
-                                isSelected
-                                  ? "bg-brown-800 text-cream border-brown-800 shadow-xs"
-                                  : "bg-card text-muted-foreground border-border/70 hover:bg-muted/50"
-                              )}
-                            >
-                              {branch}
-                            </button>
-                          )
-                        })}
+                    <div className="space-y-2 pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Label className="text-[11px] font-semibold text-muted-foreground">
+                          Eligible Programs &amp; Branches ({formData.selectedBranches.length} selected)
+                        </Label>
+                        <div className="flex flex-wrap gap-1">
+                          {PROGRAM_GROUPS.map((group) => {
+                            const allSelected = group.branches.every((b) => formData.selectedBranches.includes(b))
+                            return (
+                              <button
+                                key={group.id}
+                                type="button"
+                                onClick={() =>
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    selectedBranches: allSelected
+                                      ? prev.selectedBranches.filter((b) => !group.branches.includes(b))
+                                      : Array.from(new Set([...prev.selectedBranches, ...group.branches])),
+                                  }))
+                                }
+                                className={cn(
+                                  "px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider border transition-colors cursor-pointer",
+                                  allSelected
+                                    ? "bg-brown-800/15 text-brown-800 dark:text-amber-400 border-brown-800/40"
+                                    : "bg-card text-muted-foreground border-border/70 hover:text-foreground"
+                                )}
+                              >
+                                {allSelected ? `✓ ${group.label}` : `+ ${group.label}`}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                      <div className="space-y-2 rounded-md border border-border/60 bg-card/60 p-2.5">
+                        {PROGRAM_GROUPS.map((group) => (
+                          <div key={group.id} className="space-y-1">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                              {group.label}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {group.branches.map((branch) => {
+                                const isSelected = formData.selectedBranches.includes(branch)
+                                return (
+                                  <button
+                                    key={branch}
+                                    type="button"
+                                    onClick={() => handleBranchToggle(branch)}
+                                    className={cn(
+                                      "px-2 py-0.5 rounded-sm text-[11px] font-semibold border transition-all cursor-pointer",
+                                      isSelected
+                                        ? "bg-brown-800 text-cream border-brown-800 shadow-xs"
+                                        : "bg-card text-muted-foreground border-border/70 hover:bg-muted/50"
+                                    )}
+                                  >
+                                    {branch}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -1318,27 +1359,21 @@ export default function AdminPlacementsPage() {
           />
         </div>
 
-        {/* Filter Pills & View Toggles */}
+        {/* Filter Controls & View Toggles */}
         <div className="flex w-full sm:w-auto items-center gap-2 flex-wrap">
-          {/* Status Pills */}
-          <div className="flex flex-wrap items-center rounded-md border border-border/70 bg-muted/30 p-0.5 gap-0.5">
-            {["all", "scheduled", "ongoing", "paused", "closed", "completed"].map((st) => (
-              <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={cn(
-                  "px-2.5 py-1 rounded-sm text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer",
-                  statusFilter === st
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {st}
-              </button>
-            ))}
-          </div>
+          <Select value={cycleFilter} onValueChange={setCycleFilter}>
+            <SelectTrigger className="h-8 w-[125px] text-xs bg-card">
+              <SelectValue placeholder="All Cycles" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Cycles</SelectItem>
+              {cycleOptions.map((c) => (
+                <SelectItem key={c} value={c}>{c}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-          {(statusFilter !== "all" || tierFilter !== "all" || searchQuery.trim() !== "") && (
+          {(statusFilter !== "all" || tierFilter !== "all" || cycleFilter !== "all" || searchQuery.trim() !== "") && (
             <Button
               type="button"
               variant="ghost"
@@ -1346,6 +1381,7 @@ export default function AdminPlacementsPage() {
               onClick={() => {
                 setStatusFilter("all")
                 setTierFilter("all")
+                setCycleFilter("all")
                 setSearchQuery("")
               }}
               className="h-8 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
@@ -1456,9 +1492,11 @@ export default function AdminPlacementsPage() {
                           <Building2 className="h-5 w-5" />
                         </div>
                         <div>
-                          <CardTitle className="text-base font-bold font-display line-clamp-1">{drive.role}</CardTitle>
-                          <CardDescription className="text-xs font-semibold text-foreground/80">
+                          <CardTitle className="text-base font-bold font-display line-clamp-1">
                             {drive.company?.name}
+                          </CardTitle>
+                          <CardDescription className="text-xs font-semibold text-foreground/80 line-clamp-1">
+                            {drive.role}
                           </CardDescription>
                         </div>
                       </div>
@@ -1602,8 +1640,8 @@ export default function AdminPlacementsPage() {
                         <Building2 className="h-4 w-4" />
                       </div>
                       <div className="flex flex-col">
-                        <span className="font-bold text-sm text-foreground">{drive.role}</span>
-                        <span className="text-xs text-muted-foreground">{drive.company?.name}</span>
+                        <span className="font-bold text-sm text-foreground">{drive.company?.name}</span>
+                        <span className="text-xs text-muted-foreground">{drive.role}</span>
                       </div>
                     </div>
                   </TableCell>

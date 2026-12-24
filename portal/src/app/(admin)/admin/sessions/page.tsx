@@ -57,10 +57,9 @@ import { cn } from"@/lib/utils";
 import { TrainingCalendar } from"@/modules/training/components/calendar";
 import { SessionWizard } from"@/app/(admin)/admin/sessions/session-wizard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from"@/components/ui/tabs";
+import { TRAINING_BRANCHES } from "@/data/training";
 
-const BRANCHES = [
-"CSE","CSAI","CSDS","CSAIML","AIML","AIDS","IT","ECE","EEE","ME"
-];
+const BRANCHES = TRAINING_BRANCHES;
 
 const getYearOptions = () => {
  const currentYear = new Date().getFullYear();

@@ -256,9 +256,10 @@ export function PromoteStudentsDialog({ branches, onSuccess }: PromoteStudentsDi
       <DialogTrigger asChild>
         <Button
           variant="outline"
-          className="border-brown-800/30 text-brown-800 hover:bg-brown-800/5 dark:border-amber-400/30 dark:text-amber-400 cursor-pointer"
+          size="sm"
+          className="h-8 px-2.5 text-xs font-semibold gap-1.5 border-brown-800/30 text-brown-800 hover:bg-brown-800/5 dark:border-amber-400/30 dark:text-amber-400 cursor-pointer"
         >
-          <TrendingUp className="mr-2 h-4 w-4" /> Promote Students
+          <TrendingUp className="h-3.5 w-3.5" /> Promote
         </Button>
       </DialogTrigger>
 

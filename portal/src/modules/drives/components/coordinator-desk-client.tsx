@@ -71,6 +71,8 @@ export function CoordinatorDeskClient() {
   const [announceTitle, setAnnounceTitle] = useState("")
   const [announceMessage, setAnnounceMessage] = useState("")
   const [sendingAnnouncement, setSendingAnnouncement] = useState(false)
+  const [team, setTeam] = useState<any[]>([])
+  const [teamBusyId, setTeamBusyId] = useState<string | null>(null)
 
   const fetchAssignedDrives = useCallback(async (silent = false) => {
     try {
@@ -80,6 +82,9 @@ export function CoordinatorDeskClient() {
       const list = Array.isArray(res.drives) ? res.drives : []
       setDrives(list)
       setSelectedDriveId((prev) => (prev && list.some((d: any) => d.id === prev) ? prev : list[0]?.id || ""))
+      if (res.coordinator?.isLead) {
+        api.get("/coordinator/team", { fresh: silent }).then((t) => setTeam(Array.isArray(t) ? t : [])).catch(() => {})
+      }
     } catch (error: any) {
       if (!silent) {
         toast({
@@ -405,6 +410,9 @@ export function CoordinatorDeskClient() {
                 <TabsTrigger value="pipeline">Candidate Pipeline ({applications.length})</TabsTrigger>
                 <TabsTrigger value="panels">Panel &amp; Lab Rosters ({allocationEntries.length})</TabsTrigger>
                 <TabsTrigger value="announce">Drive Announcements</TabsTrigger>
+                {coordinatorInfo.isLead && (
+                  <TabsTrigger value="team">Coordinator Team ({team.length})</TabsTrigger>
+                )}
               </TabsList>
 
               <TabsContent value="pipeline" className="space-y-4">
@@ -459,7 +467,7 @@ export function CoordinatorDeskClient() {
                           </div>
                         )}
                         <Button variant="outline" size="sm" onClick={handleExportApplicants} className="h-9 text-xs gap-1.5 cursor-pointer">
-                          <Download className="h-3.5 w-3.5" /> Export CSV
+                          <Download className="h-3.5 w-3.5" /> Export XLSX
                         </Button>
                       </div>
                     </div>
@@ -718,6 +726,120 @@ export function CoordinatorDeskClient() {
                   </CardContent>
                 </Card>
               </TabsContent>
+              {coordinatorInfo.isLead && (
+                <TabsContent value="team">
+                  <Card className="overflow-hidden py-0 gap-0">
+                    <CardHeader className="border-b border-border/60 bg-muted/10 py-3 px-4">
+                      <CardTitle className="text-base font-bold">Coordinator Team Directory</CardTitle>
+                      <CardDescription className="text-xs">
+                        As Lead Coordinator, you can view all coordinators across branches and assign/remove them from the currently selected drive.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-0 overflow-x-auto">
+                      <Table>
+                        <TableHeader className="bg-muted/30">
+                          <TableRow>
+                            <TableHead>Coordinator</TableHead>
+                            <TableHead>Branch</TableHead>
+                            <TableHead>Role</TableHead>
+                            <TableHead>Assigned Drives</TableHead>
+                            <TableHead className="text-right">Current Drive</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {team.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={5} className="py-8 text-center text-xs text-muted-foreground">
+                                No other coordinators registered yet.
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            team.map((member) => {
+                              const currentAssignment = (member.coordinatorAssignments || []).find(
+                                (a: any) => a.drive?.id === selectedDriveId
+                              )
+                              return (
+                                <TableRow key={member.id}>
+                                  <TableCell>
+                                    <div className="font-semibold text-xs text-foreground">{member.name}</div>
+                                    <div className="text-[11px] text-muted-foreground font-mono">
+                                      {member.rollNo || member.admissionId} • {member.user?.email}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="text-xs">{member.branch || "N/A"}</TableCell>
+                                  <TableCell>
+                                    <Badge variant="outline" className="text-[10px] font-bold uppercase">
+                                      {member.coordinatorRole || "Drive Coordinator"}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell>
+                                    {member.coordinatorRole === "Lead Coordinator" ? (
+                                      <span className="text-xs text-muted-foreground">All active drives</span>
+                                    ) : (member.coordinatorAssignments || []).length === 0 ? (
+                                      <span className="text-xs italic text-muted-foreground">Unassigned</span>
+                                    ) : (
+                                      <div className="flex flex-wrap gap-1">
+                                        {member.coordinatorAssignments.map((a: any) => (
+                                          <Badge key={a.id} variant="secondary" className="text-[10px]">
+                                            {a.drive?.company?.name} — {a.drive?.role}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    {member.coordinatorRole === "Lead Coordinator" ? (
+                                      <span className="text-[11px] text-muted-foreground">Lead Access</span>
+                                    ) : currentAssignment ? (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={teamBusyId === member.id}
+                                        onClick={async () => {
+                                          setTeamBusyId(member.id)
+                                          try {
+                                            await api.delete(`/coordinator/team?assignmentId=${currentAssignment.id}`)
+                                            toast({ title: "Removed from drive" })
+                                            await fetchAssignedDrives(true)
+                                          } finally {
+                                            setTeamBusyId(null)
+                                          }
+                                        }}
+                                        className="h-7 text-[11px] text-destructive border-destructive/30 cursor-pointer"
+                                      >
+                                        {teamBusyId === member.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "Remove"}
+                                      </Button>
+                                    ) : (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={teamBusyId === member.id || !selectedDriveId}
+                                        onClick={async () => {
+                                          setTeamBusyId(member.id)
+                                          try {
+                                            await api.post("/coordinator/team", { studentId: member.id, driveId: selectedDriveId })
+                                            toast({ title: "Assigned to current drive" })
+                                            await fetchAssignedDrives(true)
+                                          } finally {
+                                            setTeamBusyId(null)
+                                          }
+                                        }}
+                                        className="h-7 text-[11px] cursor-pointer"
+                                      >
+                                        {teamBusyId === member.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "+ Assign Drive"}
+                                      </Button>
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              )
+                            })
+                          )}
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+              )}
             </Tabs>
           )}
         </>

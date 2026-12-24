@@ -63,12 +63,48 @@ model Company {
   email           String?
   phone           String?
   status          String           @default("Active")
+  tier            String?
+  notes           String?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   placementDrives PlacementDrive[]
+  contacts        CompanyContact[]
+  panels          CompanyPanel[]
 
   @@index([status])
   @@index([createdAt])
+}
+
+model CompanyContact {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  designation String?
+  email       String
+  phone       String?
+  isPrimary   Boolean  @default(false)
+  userId      String?
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, email])
+  @@index([companyId])
+  @@index([userId])
+}
+
+model CompanyPanel {
+  id          String   @id @default(uuid())
+  companyId   String
+  name        String
+  panelType   String   @default("TECHNICAL")
+  interviewer String
+  email       String?
+  phone       String?
+  meetingLink String?
+  createdAt   DateTime @default(now())
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
 }
 
 model CodingProfile {
@@ -217,9 +253,14 @@ model StudentProfile {
   presentState          String?
   course                String?          @default("Bachelor of Technology")
   isBasicInfoLocked     Boolean          @default(false)
+  isAcademicInfoLocked  Boolean          @default(false)
+  isJeeInfoLocked       Boolean          @default(false)
   isClass10Locked       Boolean          @default(false)
   isClass12Locked       Boolean          @default(false)
   isDiplomaLocked       Boolean          @default(false)
+  isPersonalInfoLocked  Boolean          @default(false)
+  isFamilyInfoLocked    Boolean          @default(false)
+  isAddressInfoLocked   Boolean          @default(false)
   studentType           String?          @default("Regular Entry")
   permanentCity         String?
   permanentLocality     String?
@@ -245,6 +286,13 @@ model StudentProfile {
   diplomaPercentage     Float?
   diplomaYear           Int?
   rollNo                String?          @unique
+  jeeApplicationNo      String?
+  jeeRank               Int?
+  jeePercentile         Float?
+  jeeQuota              String?
+  jeeQuotaRank          Int?
+  jeeAllotmentCategory  String?
+  jeeAllotmentQuota     String?
   isCoordinator         Boolean          @default(false)
   coordinatorRole       String?
   isOptedOut            Boolean          @default(false)
@@ -254,6 +302,8 @@ model StudentProfile {
   debarReason           String?
   debarredUntil         DateTime?
   noShowCount           Int              @default(0)
+  isAlumni              Boolean          @default(false)
+  graduatedAt           DateTime?
   applications          Application[]
   coordinatorAssignments PlacementCoordinatorAssignment[]
   attendances           Attendance[]
@@ -484,6 +534,7 @@ model PlacementDrive {
   attachmentUrl       String?
   eligibilityCriteria String?
   status              String        @default("scheduled")
+  placementCycle      String?       @default("2026-27")
   companyId           String
   applications        Application[]
   coordinators        PlacementCoordinatorAssignment[]
@@ -492,6 +543,7 @@ model PlacementDrive {
   @@index([status])
   @@index([date])
   @@index([companyId])
+  @@index([placementCycle])
 }
 
 model CampusVenue {

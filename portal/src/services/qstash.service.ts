@@ -41,6 +41,14 @@ export const processEmailQueueItem = async (emailQueueId: string) => {
     }
   } catch (error: any) {
     logger.error(`Error processing email queue item ${emailQueueId}:`, error);
+    await prisma.emailQueue.update({
+      where: { id: emailQueueId },
+      data: {
+        status: 'FAILED',
+        retries: { increment: 1 },
+        error: (error?.message || 'Unknown email dispatch error').slice(0, 500),
+      }
+    }).catch((dbErr) => logger.error(`Failed to mark EmailQueue ${emailQueueId} as FAILED:`, dbErr));
     throw error;
   }
 };
@@ -92,10 +100,9 @@ export const publishBulkEmailTasks = async (emailQueueIds: string[]) => {
     return [{ success: true, local: true }];
   }
 
-  // Throttle to approx 2 emails per second max to avoid SMTP bans
+  // Throttle to 1 email per second to stay within SMTP burst limits (Gmail/Workspace)
   const messages = emailQueueIds.map((id, index) => {
-    // Math.floor(index / 2) means 2 per second staggered
-    const delaySeconds = Math.floor(index / 2);
+    const delaySeconds = index;
     
     return {
       url,

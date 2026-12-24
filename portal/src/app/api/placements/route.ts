@@ -13,6 +13,7 @@ export async function GET(req: NextRequest) {
   if (authResult instanceof NextResponse) return authResult;
 
   try {
+    const cycle = new URL(req.url).searchParams.get('cycle') || undefined;
     if (authResult.role === 'STUDENT' && authResult.id) {
       const student = await prisma.studentProfile.findUnique({
         where: { userId: authResult.id },
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json([]);
       }
 
-      const drives = await getPlacementDrives(student.id);
+      const drives = await getPlacementDrives(student.id, cycle);
       const eligibleDrives = drives.filter(
         (drive) =>
           evaluateStudentEligibility(student, drive).isEligible ||
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(eligibleDrives);
     }
 
-    const drives = await getPlacementDrives();
+    const drives = await getPlacementDrives(undefined, cycle);
     return NextResponse.json(drives);
   } catch (error) {
     logger.error("GET Placements Error:", error);

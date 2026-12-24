@@ -27,11 +27,14 @@ import { ImageCropper } from "@/components/ui/image-cropper";
 import { UploadingOverlay } from "@/components/ui/uploading-overlay";
 import { LoadingProfile } from "@/components/ui/loading-states";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OccupationSelect } from "@/components/ui/occupation-select";
+import { AddressFields } from "@/components/ui/address-fields";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useSidebar } from "@/components/layout/dashboard/dashboard-layout";
 import { INDIAN_STATES, DISTRICTS_BY_STATE } from "@/lib/indian-locations";
+import { PROGRAM_BRANCH_OPTIONS, LEGACY_BRANCH_OPTIONS, inferDegreeFromBranch, JEE_QUOTA_OPTIONS, JEE_ALLOTMENT_CATEGORIES, JEE_ALLOTMENT_QUOTAS } from "@/data/programs";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -64,9 +67,14 @@ type StudentProfile = {
   photoUrl?: string | null;
   isProfileLocked: boolean;
   isBasicInfoLocked?: boolean;
+  isAcademicInfoLocked?: boolean;
+  isJeeInfoLocked?: boolean;
   isClass10Locked?: boolean;
   isClass12Locked?: boolean;
   isDiplomaLocked?: boolean;
+  isPersonalInfoLocked?: boolean;
+  isFamilyInfoLocked?: boolean;
+  isAddressInfoLocked?: boolean;
   studentType?: string;
   course?: string;
   dob?: string | null;
@@ -126,32 +134,18 @@ type StudentProfile = {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const BRANCH_OPTIONS = [
-  { value: "CSE", label: "CSE - Computer Science & Engineering" },
-  { value: "CS", label: "CS - Computer Science" },
-  { value: "CSAI", label: "CSAI - Computer Science & AI" },
-  { value: "CSDS", label: "CSDS - Computer Science & Data Science" },
-  { value: "CSAIML", label: "CSAIML - Computer Science (AI & ML)" },
-  { value: "AIML", label: "AIML - Artificial Intelligence & ML" },
-  { value: "AIDS", label: "AIDS - AI & Data Science" },
-  { value: "IT", label: "IT - Information Technology" },
-  { value: "ECE", label: "ECE - Electronics & Communication Engineering" },
-  { value: "EEE", label: "EEE - Electrical & Electronics Engineering" },
-  { value: "ME", label: "ME - Mechanical Engineering" },
-  { value: "CE", label: "CE - Civil Engineering" },
-  { value: "MCA", label: "MCA - Master of Computer Applications" },
-  { value: "MBA", label: "MBA - Master of Business Administration" },
-  { value: "Computer Science and Engineering", label: "Computer Science and Engineering" },
-  { value: "Information Technology", label: "Information Technology" },
-  { value: "Electronics and Communication Engineering", label: "Electronics and Communication Engineering" },
-  { value: "Mechanical Engineering", label: "Mechanical Engineering" },
-  { value: "Civil Engineering", label: "Civil Engineering" },
-  { value: "Electrical Engineering", label: "Electrical Engineering" }
+  ...PROGRAM_BRANCH_OPTIONS.map((b) => ({ value: b.value, label: b.label })),
+  ...LEGACY_BRANCH_OPTIONS,
 ];
 const BRANCHES = BRANCH_OPTIONS.map(b => b.value);
 const CURRENT_YEAR = new Date().getFullYear();
 const PASSING_YEARS = Array.from({ length: 11 }, (_, i) => (CURRENT_YEAR - i).toString());
 const getYearOptions = () => Array.from({ length: 4 }, (_, i) => (CURRENT_YEAR + i).toString());
-const getSemesterOptions = (type?: string) => (type === "Lateral Entry" ? [3, 4, 5, 6, 7, 8] : [1, 2, 3, 4, 5, 6, 7, 8]);
+const getSemesterOptions = (type?: string, branch?: string, course?: string) => {
+  const { totalSemesters } = inferDegreeFromBranch(branch, course);
+  const start = type === "Lateral Entry" && totalSemesters === 8 ? 3 : 1;
+  return Array.from({ length: totalSemesters - start + 1 }, (_, i) => start + i);
+};
 const BOARDS = [
   "CBSE",
   "ICSE/ISC",
@@ -266,9 +260,12 @@ export default function StudentProfilePage() {
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [semesterResults, setSemesterResults] = useState<any[]>([]);
   const [showClass12ForLateral, setShowClass12ForLateral] = useState(false);
+  const [admissionMode, setAdmissionMode] = useState<"JEE" | "MANAGEMENT">("JEE");
+  const [presentAddressType, setPresentAddressType] = useState<"URBAN" | "RURAL">("URBAN");
+  const [permanentAddressType, setPermanentAddressType] = useState<"URBAN" | "RURAL">("URBAN");
+  const [isEditingPresentAddress, setIsEditingPresentAddress] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | boolean>(false);
-  const [isEditingPersonal, setIsEditingPersonal] = useState(false);
   const [isEditingProfiles, setIsEditingProfiles] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [isDeletingPhoto, setIsDeletingPhoto] = useState(false);
@@ -283,6 +280,8 @@ export default function StudentProfilePage() {
   const [formData, setFormData] = useState({
     name: "", dob: "", gender: "", rollNo: "", admissionId: "", course: "Bachelor of Technology",
     studentType: "", branch: "",
+    jeeApplicationNo: "", jeeRank: "", jeePercentile: "", jeeQuota: "", jeeQuotaRank: "",
+    jeeAllotmentCategory: "", jeeAllotmentQuota: "",
     year: "", currentSemester: "",
     githubId: "", leetcodeId: "", codechefId: "", linkedinId: "",
     bio: "", skills: [] as string[], resumeLink: "",
@@ -301,7 +300,7 @@ export default function StudentProfilePage() {
     motherName: "", motherOccupation: "", motherMobile: "", motherEmail: "",
   });
 
-  const [confirmDialog, setConfirmDialog] = useState<{ open: boolean; title: string; onConfirm: () => void } | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{ open: boolean; title: string; actionLabel?: string; showDisciplinaryNotice?: boolean; onConfirm: () => void } | null>(null);
 
   // Dynamic branch list including current student's branch if unlisted
   const activeBranchOptions = useMemo(() => {
@@ -351,6 +350,13 @@ export default function StudentProfilePage() {
         gender: data.gender || "", 
         rollNo: data.rollNo?.toString() || "", admissionId: data.admissionId || "",
         course: data.course || "Bachelor of Technology", studentType: data.studentType || "",
+        jeeApplicationNo: data.jeeApplicationNo || "",
+        jeeRank: data.jeeRank !== null && data.jeeRank !== undefined ? data.jeeRank.toString() : "",
+        jeePercentile: data.jeePercentile !== null && data.jeePercentile !== undefined ? data.jeePercentile.toString() : "",
+        jeeQuota: data.jeeQuota || "",
+        jeeQuotaRank: data.jeeQuotaRank !== null && data.jeeQuotaRank !== undefined ? data.jeeQuotaRank.toString() : "",
+        jeeAllotmentCategory: data.jeeAllotmentCategory || "",
+        jeeAllotmentQuota: data.jeeAllotmentQuota || "",
         branch: data.branch || "", year: data.year?.toString() || "",
         currentSemester: data.currentSemester?.toString() || "",
         githubId: data.githubId || "", leetcodeId: data.leetcodeId || "",
@@ -382,6 +388,11 @@ export default function StudentProfilePage() {
         sameAsPresent: !!(data.presentState && data.presentState === data.permanentState &&
           data.presentDistrict === data.permanentDistrict && data.presentPincode === data.permanentPincode),
       }));
+      if (data.jeeAllotmentQuota === "Direct / Management" && !data.jeeApplicationNo && !data.jeeRank) {
+        setAdmissionMode("MANAGEMENT");
+      } else {
+        setAdmissionMode("JEE");
+      }
       const initialResults = Array.from({ length: 8 }, (_, i) => {
         const ex = data.semesterResults?.find((r: any) => r.semester === i + 1);
         return { semester: i+1, sgpa: ex?.sgpa || null, backlogs: ex?.backlogs || 0,
@@ -416,7 +427,13 @@ export default function StudentProfilePage() {
 
     if (!formData.dob) e.dob = "Please select your date of birth";
     if (!formData.gender) e.gender = "Please select your gender";
+    if (!formData.fatherName?.trim()) e.fatherName = "Please enter your father's name";
+    if (!formData.motherName?.trim()) e.motherName = "Please enter your mother's name";
+    return e;
+  };
 
+  const validateAcademicInfo = () => {
+    const e: Record<string, string> = {};
     if (!formData.rollNo?.trim()) e.rollNo = "Please enter your University Roll No";
     else if (!ROLL_NO_REGEX.test(formData.rollNo)) e.rollNo = "Roll No must be exactly 13 digits";
 
@@ -426,6 +443,27 @@ export default function StudentProfilePage() {
     if (!formData.branch) e.branch = "Please select your academic branch";
     if (!formData.year) e.year = "Please select your passing year";
     if (!formData.currentSemester) e.currentSemester = "Please select your current semester";
+    return e;
+  };
+
+  const validateJeeInfo = () => {
+    const e: Record<string, string> = {};
+    const isLateral = formData.studentType === "Lateral Entry";
+    const exam = isLateral ? "CUET" : "JEE";
+    if (admissionMode === "MANAGEMENT") {
+      if (!formData.jeeQuota?.trim()) e.jeeQuota = "Please select your category";
+      return e;
+    }
+    if (!formData.jeeApplicationNo?.trim()) e.jeeApplicationNo = `Please enter your ${exam} application number`;
+    const rankNum = parseInt(formData.jeeRank, 10);
+    if (!formData.jeeRank?.trim() || isNaN(rankNum) || rankNum < 1) e.jeeRank = `Please enter a valid ${exam} rank`;
+    const pctNum = parseFloat(formData.jeePercentile);
+    if (!formData.jeePercentile?.trim() || isNaN(pctNum) || pctNum < 0 || pctNum > 100) e.jeePercentile = "Enter a valid percentile (0–100)";
+    if (!formData.jeeQuota?.trim()) e.jeeQuota = "Please select your category";
+    const quotaRankNum = parseInt(formData.jeeQuotaRank, 10);
+    if (!formData.jeeQuotaRank?.trim() || isNaN(quotaRankNum) || quotaRankNum < 1) e.jeeQuotaRank = "Please enter a valid category rank";
+    if (!formData.jeeAllotmentCategory?.trim()) e.jeeAllotmentCategory = "Please select your allotment category";
+    if (!formData.jeeAllotmentQuota?.trim()) e.jeeAllotmentQuota = "Please select your allotment quota";
     return e;
   };
 
@@ -439,12 +477,46 @@ export default function StudentProfilePage() {
 
   const handleSaveBasicInfo = () => {
     const errs = validateBasicInfo();
-    if (Object.keys(errs).length > 0) { setErrors(errs); return; }
+    if (Object.keys(errs).length > 0) { setErrors(prev => ({ ...prev, ...errs })); return; }
     setConfirmDialog({
       open: true,
-      title: "Lock Basic Details?",
+      title: "Save Core Identity Details?",
+      actionLabel: "Save",
       onConfirm: async () => {
         await saveBasicInfo();
+        setConfirmDialog(null);
+      }
+    });
+  };
+
+  const handleSaveAcademicInfo = () => {
+    const errs = validateAcademicInfo();
+    if (Object.keys(errs).length > 0) { setErrors(prev => ({ ...prev, ...errs })); return; }
+    setConfirmDialog({
+      open: true,
+      title: "Save Academic Standing Details?",
+      actionLabel: "Save",
+      onConfirm: async () => {
+        await saveAcademicInfo();
+        setConfirmDialog(null);
+      }
+    });
+  };
+
+  const handleSaveJeeInfo = () => {
+    const errs = validateJeeInfo();
+    if (Object.keys(errs).length > 0) { setErrors(prev => ({ ...prev, ...errs })); return; }
+    const isLateral = formData.studentType === "Lateral Entry";
+    setConfirmDialog({
+      open: true,
+      title: admissionMode === "MANAGEMENT"
+        ? "Save Direct / Management Admission Details?"
+        : isLateral
+          ? "Save CUET / Lateral Entry Admission Details?"
+          : "Save JEE Admission Details?",
+      actionLabel: "Save",
+      onConfirm: async () => {
+        await saveJeeInfo();
         setConfirmDialog(null);
       }
     });
@@ -453,35 +525,103 @@ export default function StudentProfilePage() {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     let v = value;
-    if (name === "admissionId") v = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (name === "admissionId" || name === "jeeApplicationNo") v = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (name === "name") v = value.replace(/\b\w/g, (c) => c.toUpperCase());
     setFormData(prev => ({ ...prev, [name]: v }));
     clearFieldError(name);
   };
 
-  // ─── Save: Basic Info ──────────────────────────────────────────────────────
+  // ─── Save: Basic Info (Core Identity) ──────────────────────────────────────
   const saveBasicInfo = async () => {
     const errs = validateBasicInfo();
-    if (Object.keys(errs).length > 0) { setErrors(errs); return; }
+    if (Object.keys(errs).length > 0) { setErrors(prev => ({ ...prev, ...errs })); return; }
     setSaving("basic");
-    const payload: any = { 
-        name: formData.name, 
+    const payload: any = {
+        name: formData.name,
         dob: formData.dob ? new Date(formData.dob).toISOString() : null,
         gender: formData.gender,
-        rollNo: formData.rollNo, 
-        course: formData.course || "Bachelor of Technology", 
-        studentType: formData.studentType, 
-        branch: formData.branch, 
-        admissionId: formData.admissionId, 
-        year: parseInt(formData.year, 10), 
-        currentSemester: parseInt(formData.currentSemester, 10), 
-        isBasicInfoLocked: true 
+        fatherName: formData.fatherName.trim(),
+        motherName: formData.motherName.trim(),
+        isBasicInfoLocked: true,
     };
     const prev = profile ? { ...profile } : null;
     setProfile(p => p ? { ...p, ...payload } : p);
     try {
       await api.put("/students/profile", payload);
-      toast({ title: "Basic Details locked ✓" });
+      toast({ title: "Core Identity saved ✓", description: "This section is now read-only. Contact Admin or the Placement Department for edits." });
+    } catch (err: any) {
+      if (prev) setProfile(prev);
+      const msg = err.response?.data?.error || err.message || "Failed to save";
+      toast({ title: "Error", description: msg, variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
+  // ─── Save: Academic Standing & University Info ─────────────────────────────
+  const saveAcademicInfo = async () => {
+    const errs = validateAcademicInfo();
+    if (Object.keys(errs).length > 0) { setErrors(prev => ({ ...prev, ...errs })); return; }
+    setSaving("academic");
+    const payload: any = {
+        rollNo: formData.rollNo,
+        course: formData.course || "Bachelor of Technology",
+        studentType: formData.studentType,
+        branch: formData.branch,
+        admissionId: formData.admissionId,
+        year: parseInt(formData.year, 10),
+        currentSemester: parseInt(formData.currentSemester, 10),
+        isAcademicInfoLocked: true,
+    };
+    const prev = profile ? { ...profile } : null;
+    setProfile(p => p ? { ...p, ...payload } : p);
+    try {
+      await api.put("/students/profile", payload);
+      toast({ title: "Academic Standing saved ✓", description: "This section is now read-only. Contact Admin or the Placement Department for edits." });
+    } catch (err: any) {
+      if (prev) setProfile(prev);
+      const msg = err.response?.data?.error || err.message || "Failed to save";
+      toast({ title: "Error", description: msg, variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
+  // ─── Save: Admission Details (JEE or Direct / Management) ──────────────────
+  const saveJeeInfo = async () => {
+    const errs = validateJeeInfo();
+    if (Object.keys(errs).length > 0) { setErrors(prev => ({ ...prev, ...errs })); return; }
+    setSaving("jee");
+    const payload: any =
+      admissionMode === "MANAGEMENT"
+        ? {
+            jeeApplicationNo: null,
+            jeeRank: null,
+            jeePercentile: null,
+            jeeQuota: formData.jeeQuota,
+            jeeQuotaRank: null,
+            jeeAllotmentCategory: "Direct / Management",
+            jeeAllotmentQuota: "Direct / Management",
+            isJeeInfoLocked: true,
+          }
+        : {
+            jeeApplicationNo: formData.jeeApplicationNo.trim().toUpperCase(),
+            jeeRank: parseInt(formData.jeeRank, 10),
+            jeePercentile: parseFloat(formData.jeePercentile),
+            jeeQuota: formData.jeeQuota,
+            jeeQuotaRank: parseInt(formData.jeeQuotaRank, 10),
+            jeeAllotmentCategory: formData.jeeAllotmentCategory,
+            jeeAllotmentQuota: formData.jeeAllotmentQuota,
+            isJeeInfoLocked: true,
+          };
+    const prev = profile ? { ...profile } : null;
+    setProfile(p => p ? { ...p, ...payload } : p);
+    try {
+      await api.put("/students/profile", payload);
+      toast({
+        title: admissionMode === "MANAGEMENT"
+          ? "Admission Details saved ✓"
+          : formData.studentType === "Lateral Entry"
+            ? "CUET Admission Details saved ✓"
+            : "JEE Admission Details saved ✓",
+        description: "This section is now read-only. Contact Admin or the Placement Department for edits.",
+      });
     } catch (err: any) {
       if (prev) setProfile(prev);
       const msg = err.response?.data?.error || err.message || "Failed to save";
@@ -509,7 +649,7 @@ export default function StudentProfilePage() {
     setProfile(p => p ? { ...p, ...payload } : p);
     try {
       await api.put("/students/profile", payload);
-      toast({ title: "Class 10 locked ✓" });
+      toast({ title: "Class 10 saved ✓", description: "This section is now read-only. Contact Admin or the Placement Department for edits." });
     } catch (err: any) { 
         if (prev) setProfile(prev);
         const msg = err.response?.data?.error || err.message || "Failed to save";
@@ -527,7 +667,8 @@ export default function StudentProfilePage() {
     if (Object.keys(e).length) { setErrors(prev => ({ ...prev, ...e })); return; }
     setConfirmDialog({
       open: true,
-      title: "Lock Class 10 Details?",
+      title: "Save Class 10 Details?",
+      actionLabel: "Save",
       onConfirm: async () => {
         await saveClass10();
         setConfirmDialog(null);
@@ -559,7 +700,7 @@ export default function StudentProfilePage() {
     setProfile(p => p ? { ...p, ...payload } : p);
     try {
       await api.put("/students/profile", payload);
-      toast({ title: "Class 12 locked ✓" });
+      toast({ title: "Class 12 saved ✓", description: "This section is now read-only. Contact Admin or the Placement Department for edits." });
     } catch (err: any) { 
         if (prev) setProfile(prev);
         const msg = err.response?.data?.error || err.message || "Failed to save";
@@ -579,7 +720,8 @@ export default function StudentProfilePage() {
     if (Object.keys(e).length) { setErrors(prev => ({ ...prev, ...e })); return; }
     setConfirmDialog({
       open: true,
-      title: "Lock Class 12 Details?",
+      title: "Save Class 12 Details?",
+      actionLabel: "Save",
       onConfirm: async () => {
         await saveClass12();
         setConfirmDialog(null);
@@ -607,7 +749,7 @@ export default function StudentProfilePage() {
     setProfile(p => p ? { ...p, ...payload } : p);
     try {
       await api.put("/students/profile", payload);
-      toast({ title: "Diploma locked ✓" });
+      toast({ title: "Diploma saved ✓", description: "This section is now read-only. Contact Admin or the Placement Department for edits." });
     } catch (err: any) { 
         if (prev) setProfile(prev);
         const msg = err.response?.data?.error || err.message || "Failed to save";
@@ -625,7 +767,8 @@ export default function StudentProfilePage() {
     if (Object.keys(e).length) { setErrors(prev => ({ ...prev, ...e })); return; }
     setConfirmDialog({
       open: true,
-      title: "Lock Diploma Details?",
+      title: "Save Diploma Details?",
+      actionLabel: "Save",
       onConfirm: async () => {
         await saveDiploma();
         setConfirmDialog(null);
@@ -658,7 +801,8 @@ export default function StudentProfilePage() {
     
     setConfirmDialog({
       open: true,
-      title: `Lock Semester ${sem.semester} Results?`,
+      title: `Save Semester ${sem.semester} Results?`,
+      actionLabel: "Save",
       onConfirm: async () => {
         await saveSemester(idx);
         setConfirmDialog(null);
@@ -700,25 +844,254 @@ export default function StudentProfilePage() {
     finally { setSaving(false); }
   };
 
-  // ─── Save: Personal Info ───────────────────────────────────────────────────
-  const savePersonalInfo = async () => {
+  const normalizePhone = (v?: string) => (v || "").replace(/\D/g, "").slice(-10);
+  const normalizeEmail = (v?: string) => (v || "").trim().toLowerCase();
+
+  // ─── Save: Direct Contact Info (One-time Lock) ────────────────────────────
+  const validatePersonalInfo = () => {
     const e: Record<string, string> = {};
-    if (!formData.mobileNo || !/^\d{10}$/.test(formData.mobileNo)) e.mobileNo = "Valid 10-digit mobile required";
-    if (!formData.personalEmail) e.personalEmail = "Personal email required";
-    if (!formData.fatherName?.trim()) e.fatherName = "Father name required";
-    if (!formData.motherName?.trim()) e.motherName = "Mother name required";
-    if (!formData.presentState) e.presentState = "State required";
-    if (!formData.presentDistrict) e.presentDistrict = "District required";
-    if (!formData.presentPincode || !/^\d{6}$/.test(formData.presentPincode)) e.presentPincode = "Valid 6-digit pincode required";
-    if (Object.keys(e).length) { setPersonalErrors(e); toast({ title: "Fix errors", variant: "destructive" }); return; }
+    const stuPhone = normalizePhone(formData.mobileNo);
+    const stuEmail = normalizeEmail(formData.personalEmail);
+    if (!formData.mobileNo || !/^\d{10}$/.test(formData.mobileNo)) {
+      e.mobileNo = "Valid 10-digit mobile required";
+    } else if (stuPhone && (stuPhone === normalizePhone(formData.fatherMobile) || stuPhone === normalizePhone(formData.motherMobile))) {
+      e.mobileNo = "Student mobile cannot match parent's mobile number";
+    }
+    if (!formData.personalEmail) {
+      e.personalEmail = "Personal email required";
+    } else if (stuEmail && (stuEmail === normalizeEmail(formData.fatherEmail) || stuEmail === normalizeEmail(formData.motherEmail))) {
+      e.personalEmail = "Student email cannot match parent's email";
+    }
+    return e;
+  };
+
+  const handleSavePersonalInfo = () => {
+    const e = validatePersonalInfo();
+    if (Object.keys(e).length) {
+      setPersonalErrors(prev => ({ ...prev, ...e }));
+      toast({ title: "Fix errors", description: "Please enter a valid mobile number and personal email.", variant: "destructive" });
+      return;
+    }
+    setConfirmDialog({
+      open: true,
+      title: "Lock Direct Contact Information?",
+      onConfirm: async () => {
+        await savePersonalInfo();
+        setConfirmDialog(null);
+      }
+    });
+  };
+
+  const savePersonalInfo = async () => {
+    const e = validatePersonalInfo();
+    if (Object.keys(e).length) { setPersonalErrors(prev => ({ ...prev, ...e })); toast({ title: "Fix errors", variant: "destructive" }); return; }
+    setPersonalErrors(prev => {
+      const next = { ...prev };
+      delete next.mobileNo;
+      delete next.personalEmail;
+      return next;
+    });
     setSaving("personal");
-    const payload = { mobileNo: formData.mobileNo, personalEmail: formData.personalEmail, fatherName: formData.fatherName, fatherOccupation: formData.fatherOccupation, fatherMobile: formData.fatherMobile, fatherEmail: formData.fatherEmail, motherName: formData.motherName, motherOccupation: formData.motherOccupation, motherMobile: formData.motherMobile, motherEmail: formData.motherEmail, presentHouseNo: formData.presentHouseNo, presentBlock: formData.presentBlock, presentLocality: formData.presentLocality, presentCity: formData.presentCity, presentTehsil: formData.presentTehsil, presentDistrict: formData.presentDistrict, presentState: formData.presentState, presentCountry: formData.presentCountry, presentPincode: formData.presentPincode, permanentHouseNo: formData.permanentHouseNo, permanentBlock: formData.permanentBlock, permanentLocality: formData.permanentLocality, permanentCity: formData.permanentCity, permanentTehsil: formData.permanentTehsil, permanentDistrict: formData.permanentDistrict, permanentState: formData.permanentState, permanentCountry: formData.permanentCountry, permanentPincode: formData.permanentPincode };
+    const payload = {
+      mobileNo: formData.mobileNo,
+      personalEmail: formData.personalEmail,
+      isPersonalInfoLocked: true,
+    };
     const prev = profile ? { ...profile } : null;
     setProfile(p => p ? { ...p, ...payload } : p);
-    setIsEditingPersonal(false);
-    try { await api.put("/students/profile", payload); toast({ title: "Personal details saved ✓" }); }
-    catch (err: any) { if (prev) setProfile(prev); setIsEditingPersonal(true); toast({ title: "Error", description: err.message, variant: "destructive" }); }
-    finally { setSaving(false); }
+    try {
+      await api.put("/students/profile", payload);
+      toast({ title: "Direct Contact locked ✓", description: "Contact your placement department or admin office for any future edits." });
+    } catch (err: any) {
+      if (prev) setProfile(prev);
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ─── Save: Parents' Contact Details (One-time Lock) ───────────────────────
+  const validateFamilyInfo = () => {
+    const e: Record<string, string> = {};
+    const stuPhone = normalizePhone(formData.mobileNo);
+    const fPhone = normalizePhone(formData.fatherMobile);
+    const mPhone = normalizePhone(formData.motherMobile);
+    const stuEmails = new Set(
+      [normalizeEmail(formData.personalEmail), normalizeEmail(user?.email)].filter(Boolean)
+    );
+    const fEmail = normalizeEmail(formData.fatherEmail);
+    const mEmail = normalizeEmail(formData.motherEmail);
+
+    if (stuPhone && stuPhone.length === 10) {
+      if (fPhone && fPhone === stuPhone) e.fatherMobile = "Father's mobile cannot match student's mobile";
+      if (mPhone && mPhone === stuPhone) e.motherMobile = "Mother's mobile cannot match student's mobile";
+    }
+    if (fEmail && stuEmails.has(fEmail)) e.fatherEmail = "Father's email cannot match student's email";
+    if (mEmail && stuEmails.has(mEmail)) e.motherEmail = "Mother's email cannot match student's email";
+    return e;
+  };
+
+  const handleSaveFamilyInfo = () => {
+    const e = validateFamilyInfo();
+    if (Object.keys(e).length) {
+      setPersonalErrors(prev => ({ ...prev, ...e }));
+      toast({ title: "Fix errors", description: "Parents' mobile number and email cannot match the student's.", variant: "destructive" });
+      return;
+    }
+    setConfirmDialog({
+      open: true,
+      title: "Lock Parents' Contact Details?",
+      onConfirm: async () => {
+        await saveFamilyInfo();
+        setConfirmDialog(null);
+      }
+    });
+  };
+
+  const saveFamilyInfo = async () => {
+    const e = validateFamilyInfo();
+    if (Object.keys(e).length) {
+      setPersonalErrors(prev => ({ ...prev, ...e }));
+      toast({ title: "Fix errors", description: "Parents' mobile number and email cannot match the student's.", variant: "destructive" });
+      return;
+    }
+    setPersonalErrors(prev => {
+      const next = { ...prev };
+      delete next.fatherMobile; delete next.fatherEmail;
+      delete next.motherMobile; delete next.motherEmail;
+      return next;
+    });
+    setSaving("family");
+    const payload = {
+      fatherOccupation: formData.fatherOccupation,
+      fatherMobile: formData.fatherMobile,
+      fatherEmail: formData.fatherEmail,
+      motherOccupation: formData.motherOccupation,
+      motherMobile: formData.motherMobile,
+      motherEmail: formData.motherEmail,
+      isFamilyInfoLocked: true,
+    };
+    const prev = profile ? { ...profile } : null;
+    setProfile(p => p ? { ...p, ...payload } : p);
+    try {
+      await api.put("/students/profile", payload);
+      toast({ title: "Parents' Contact Details locked ✓", description: "Contact your placement department or admin office for any future edits." });
+    } catch (err: any) {
+      if (prev) setProfile(prev);
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ─── Save: Present Address (Always Editable — Hostel / PG / Room) ─────────
+  const savePresentAddress = async () => {
+    const e: Record<string, string> = {};
+    if (!formData.presentState) e.presentState = "State required";
+    if (!formData.presentDistrict) e.presentDistrict = "District required";
+    if (presentAddressType === "RURAL" && !formData.presentLocality?.trim()) e.presentLocality = "Village name required";
+    if (!formData.presentPincode || !/^\d{6}$/.test(formData.presentPincode)) e.presentPincode = "Valid 6-digit pincode required";
+    if (Object.keys(e).length) {
+      setPersonalErrors(prev => ({ ...prev, ...e }));
+      toast({ title: "Fix errors", description: "Please complete required present address fields.", variant: "destructive" });
+      return;
+    }
+    setPersonalErrors(prev => {
+      const next = { ...prev };
+      delete next.presentState;
+      delete next.presentDistrict;
+      delete next.presentLocality;
+      delete next.presentPincode;
+      return next;
+    });
+    setSaving("presentAddress");
+    const payload = {
+      presentHouseNo: formData.presentHouseNo,
+      presentBlock: formData.presentBlock,
+      presentLocality: formData.presentLocality,
+      presentCity: formData.presentCity,
+      presentTehsil: formData.presentTehsil,
+      presentDistrict: formData.presentDistrict,
+      presentState: formData.presentState,
+      presentCountry: formData.presentCountry,
+      presentPincode: formData.presentPincode,
+    };
+    const prev = profile ? { ...profile } : null;
+    setProfile(p => p ? { ...p, ...payload } : p);
+    try {
+      await api.put("/students/profile", payload);
+      setIsEditingPresentAddress(false);
+      toast({ title: "Present Address saved ✓", description: "Click Edit anytime to update if you shift hostel, PG, or room." });
+    } catch (err: any) {
+      if (prev) setProfile(prev);
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ─── Save: Permanent Address (One-time Lock — Admin intervention to edit) ──
+  const validateAddressInfo = () => {
+    const e: Record<string, string> = {};
+    if (!formData.permanentState) e.permanentState = "State required";
+    if (!formData.permanentDistrict) e.permanentDistrict = "District required";
+    if (permanentAddressType === "RURAL" && !formData.permanentLocality?.trim()) e.permanentLocality = "Village name required";
+    if (!formData.permanentPincode || !/^\d{6}$/.test(formData.permanentPincode)) e.permanentPincode = "Valid 6-digit pincode required";
+    return e;
+  };
+
+  const handleSaveAddressInfo = () => {
+    const e = validateAddressInfo();
+    if (Object.keys(e).length) {
+      setPersonalErrors(prev => ({ ...prev, ...e }));
+      toast({ title: "Fix errors", description: "Please complete required permanent address fields.", variant: "destructive" });
+      return;
+    }
+    setConfirmDialog({
+      open: true,
+      title: "Lock Permanent Address?",
+      onConfirm: async () => {
+        await saveAddressInfo();
+        setConfirmDialog(null);
+      }
+    });
+  };
+
+  const saveAddressInfo = async () => {
+    const e = validateAddressInfo();
+    if (Object.keys(e).length) { setPersonalErrors(prev => ({ ...prev, ...e })); toast({ title: "Fix errors", variant: "destructive" }); return; }
+    setPersonalErrors(prev => {
+      const next = { ...prev };
+      delete next.permanentState;
+      delete next.permanentDistrict;
+      delete next.permanentLocality;
+      delete next.permanentPincode;
+      return next;
+    });
+    setSaving("address");
+    const payload = {
+      permanentHouseNo: formData.permanentHouseNo,
+      permanentBlock: formData.permanentBlock,
+      permanentLocality: formData.permanentLocality,
+      permanentCity: formData.permanentCity,
+      permanentTehsil: formData.permanentTehsil,
+      permanentDistrict: formData.permanentDistrict,
+      permanentState: formData.permanentState,
+      permanentCountry: formData.permanentCountry,
+      permanentPincode: formData.permanentPincode,
+      isAddressInfoLocked: true,
+    };
+    const prev = profile ? { ...profile } : null;
+    setProfile(p => p ? { ...p, ...payload } : p);
+    try {
+      await api.put("/students/profile", payload);
+      toast({ title: "Permanent Address locked ✓", description: "Contact your placement department or admin office for any future edits." });
+    } catch (err: any) {
+      if (prev) setProfile(prev);
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
   };
 
   // ─── Save: Career / Online Profiles ───────────────────────────────────────
@@ -818,14 +1191,20 @@ export default function StudentProfilePage() {
   if (loading) return <LoadingProfile />;
 
   const isLocked = profile?.isProfileLocked;
+  const isAcademicLocked = !!isLocked || !!profile?.isAcademicInfoLocked;
+  const isJeeLocked = !!isLocked || !!profile?.isJeeInfoLocked;
+  const isPersonalLocked = !!isLocked || !!profile?.isPersonalInfoLocked;
+  const isFamilyLocked = !!isLocked || !!profile?.isFamilyInfoLocked;
+  const isAddressLocked = !!isLocked || !!profile?.isAddressInfoLocked;
   const fullPhotoUrl = getImageUrl(profile?.photoUrl);
 
   const completionItems = [
-    { done: !!profile?.isBasicInfoLocked, weight: 20, label: "Basic Details" },
+    { done: !!profile?.isBasicInfoLocked, weight: 10, label: "Core Identity" },
+    { done: !!profile?.isAcademicInfoLocked, weight: 10, label: "Academic Info" },
     { done: !!profile?.isClass10Locked, weight: 15, label: "Class 10" },
     { done: !!(profile?.isClass12Locked || profile?.isDiplomaLocked), weight: 15, label: "Class 12 / Diploma" },
     { done: semesterResults.some(s => s.isLocked), weight: 15, label: "Semester Results" },
-    { done: !!(formData.mobileNo && formData.personalEmail), weight: 15, label: "Contact Details" },
+    { done: !!(profile?.isPersonalInfoLocked || (formData.mobileNo && formData.personalEmail)), weight: 15, label: "Contact Details" },
     { done: !!formData.resumeLink, weight: 15, label: "Resume" },
     { done: !!(formData.githubId || formData.linkedinId || formData.leetcodeId), weight: 5, label: "Online Profiles" },
   ];
@@ -936,10 +1315,14 @@ export default function StudentProfilePage() {
               {/* Academic Subtitle */}
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-muted-foreground">
                 <span className="font-semibold text-foreground">
-                  {formData.branch || profile?.branch ? `${formData.branch || profile?.branch} Engineering` : "B.Tech"}
+                  {(() => {
+                    const deg = inferDegreeFromBranch(formData.branch || profile?.branch, formData.course || profile?.course);
+                    const b = formData.branch || profile?.branch;
+                    return b ? `${b}${deg.short === "B.Tech" && !b.toLowerCase().includes("engineering") ? " Engineering" : ""}` : deg.short;
+                  })()}
                 </span>
                 <span className="opacity-40">•</span>
-                <span>{formData.course || "Bachelor of Technology"}</span>
+                <span>{formData.course || inferDegreeFromBranch(formData.branch || profile?.branch).full}</span>
                 {formData.currentSemester && (
                   <>
                     <span className="opacity-40">•</span>
@@ -1128,6 +1511,12 @@ export default function StudentProfilePage() {
 
         {/* ── 1. BASIC DETAILS TAB ─────────────────────────────────────────── */}
         <TabsContent value="basic" className="space-y-6 animate-in fade-in duration-300">
+          <div className="flex items-center gap-2.5 rounded-md border border-border/70 bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-brown-800 dark:text-amber-400" />
+            <span>
+              Once saved, Core Identity, Academic Standing, and JEE Admission details become <strong className="text-foreground">read-only</strong> for students. Only Admin or authorized placement staff can update them.
+            </span>
+          </div>
           {/* Card: Core Identity */}
           <Card className="border-border/60 shadow-sm">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-3">
@@ -1137,13 +1526,19 @@ export default function StudentProfilePage() {
                 </div>
                 <CardTitle className="text-base font-bold text-foreground">Core Identity</CardTitle>
               </div>
-              {profile?.isBasicInfoLocked ? (
-                <LockedBadge />
-              ) : (
-                <LockButton onClick={handleSaveBasicInfo} saving={saving === "basic"} disabled={!!isLocked} />
+              {profile?.isBasicInfoLocked ? null : (
+                <Button
+                  size="sm"
+                  onClick={handleSaveBasicInfo}
+                  disabled={!!isLocked || saving === "basic"}
+                  className="h-9 px-4 rounded-sm bg-brown-800 text-cream hover:bg-brown-900 font-bold text-xs cursor-pointer"
+                >
+                  {saving === "basic" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
+                  {saving === "basic" ? "Saving..." : "Save"}
+                </Button>
               )}
             </CardHeader>
-            <CardContent className="pt-6">
+            <CardContent className="pt-6 space-y-6">
               <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-4">
                 <FieldRow label="Full Name" required error={errors.name} icon={User} className="sm:col-span-2">
                   <Input
@@ -1196,18 +1591,60 @@ export default function StudentProfilePage() {
                   </Select>
                 </FieldRow>
               </div>
+
+              <div className="grid gap-6 md:grid-cols-2">
+                <FieldRow label="Father's Full Name" required error={errors.fatherName} icon={User}>
+                  <Input
+                    name="fatherName"
+                    value={formData.fatherName}
+                    onChange={handleInputChange}
+                    placeholder="Enter father's full name"
+                    disabled={!!isLocked || !!profile?.isBasicInfoLocked}
+                    className={cn(
+                      "h-10 rounded-sm bg-card",
+                      errors.fatherName && "border-destructive",
+                      (isLocked || profile?.isBasicInfoLocked) && "bg-muted/30"
+                    )}
+                  />
+                </FieldRow>
+                <FieldRow label="Mother's Full Name" required error={errors.motherName} icon={User}>
+                  <Input
+                    name="motherName"
+                    value={formData.motherName}
+                    onChange={handleInputChange}
+                    placeholder="Enter mother's full name"
+                    disabled={!!isLocked || !!profile?.isBasicInfoLocked}
+                    className={cn(
+                      "h-10 rounded-sm bg-card",
+                      errors.motherName && "border-destructive",
+                      (isLocked || profile?.isBasicInfoLocked) && "bg-muted/30"
+                    )}
+                  />
+                </FieldRow>
+              </div>
             </CardContent>
           </Card>
 
           {/* Card: Academic Standing & University Identifiers */}
           <Card className="border-border/60 shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-border/40 pb-4">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800">
                   <GraduationCap className="h-4 w-4" />
                 </div>
                 <CardTitle className="text-base font-bold text-foreground">Academic Standing &amp; University Info</CardTitle>
               </div>
+              {profile?.isAcademicInfoLocked ? null : (
+                <Button
+                  size="sm"
+                  onClick={handleSaveAcademicInfo}
+                  disabled={!!isLocked || saving === "academic"}
+                  className="h-9 px-4 rounded-sm bg-brown-800 text-cream hover:bg-brown-900 font-bold text-xs cursor-pointer"
+                >
+                  {saving === "academic" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
+                  {saving === "academic" ? "Saving..." : "Save"}
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="pt-6 space-y-6">
               <div className="grid gap-6 md:grid-cols-2">
@@ -1223,14 +1660,17 @@ export default function StudentProfilePage() {
                 <FieldRow label="Entry Category" required error={errors.studentType} icon={Award}>
                   <Select
                     value={formData.studentType}
-                    onValueChange={v => setFormData(p => ({ ...p, studentType: v }))}
-                    disabled={!!isLocked || !!profile?.isBasicInfoLocked}
+                    onValueChange={v => {
+                      setFormData(p => ({ ...p, studentType: v }));
+                      clearFieldError("studentType");
+                    }}
+                    disabled={isAcademicLocked}
                   >
                     <SelectTrigger
                       className={cn(
                         "h-10 rounded-sm bg-card",
                         errors.studentType && "border-destructive",
-                        (isLocked || profile?.isBasicInfoLocked) && "bg-muted/30"
+                        isAcademicLocked && "bg-muted/30"
                       )}
                     >
                       <SelectValue placeholder="Select Entry Type" />
@@ -1244,14 +1684,18 @@ export default function StudentProfilePage() {
                 <FieldRow label="Branch Name" required error={errors.branch} icon={Briefcase}>
                   <Select
                     value={formData.branch}
-                    onValueChange={v => setFormData(p => ({ ...p, branch: v }))}
-                    disabled={!!isLocked || !!profile?.isBasicInfoLocked}
+                    onValueChange={v => {
+                      const deg = inferDegreeFromBranch(v);
+                      setFormData(p => ({ ...p, branch: v, course: deg.full }));
+                      clearFieldError("branch");
+                    }}
+                    disabled={isAcademicLocked}
                   >
                     <SelectTrigger
                       className={cn(
                         "h-10 rounded-sm bg-card font-semibold",
                         errors.branch && "border-destructive",
-                        (isLocked || profile?.isBasicInfoLocked) && "bg-muted/30"
+                        isAcademicLocked && "bg-muted/30"
                       )}
                     >
                       <SelectValue placeholder="Select Branch" />
@@ -1278,11 +1722,11 @@ export default function StudentProfilePage() {
                     onChange={handleInputChange}
                     placeholder="13-digit university number"
                     maxLength={13}
-                    disabled={!!isLocked || !!profile?.isBasicInfoLocked}
+                    disabled={isAcademicLocked}
                     className={cn(
                       "h-10 rounded-sm bg-card font-mono tracking-wider",
                       errors.rollNo && "border-destructive",
-                      (isLocked || profile?.isBasicInfoLocked) && "bg-muted/30"
+                      isAcademicLocked && "bg-muted/30"
                     )}
                   />
                 </FieldRow>
@@ -1295,25 +1739,28 @@ export default function StudentProfilePage() {
                     value={formData.admissionId}
                     onChange={handleInputChange}
                     placeholder="e.g. 23B0101001"
-                    disabled={!!isLocked || !!profile?.isBasicInfoLocked}
+                    disabled={isAcademicLocked}
                     className={cn(
                       "h-10 rounded-sm bg-card font-mono uppercase",
                       errors.admissionId && "border-destructive",
-                      (isLocked || profile?.isBasicInfoLocked) && "bg-muted/30"
+                      isAcademicLocked && "bg-muted/30"
                     )}
                   />
                 </FieldRow>
                 <FieldRow label="Passing Year (Batch)" required error={errors.year} icon={Calendar}>
                   <Select
                     value={formData.year}
-                    onValueChange={v => setFormData(p => ({ ...p, year: v }))}
-                    disabled={!!isLocked || !!profile?.isBasicInfoLocked}
+                    onValueChange={v => {
+                      setFormData(p => ({ ...p, year: v }));
+                      clearFieldError("year");
+                    }}
+                    disabled={isAcademicLocked}
                   >
                     <SelectTrigger
                       className={cn(
                         "h-10 rounded-sm bg-card",
                         errors.year && "border-destructive",
-                        (isLocked || profile?.isBasicInfoLocked) && "bg-muted/30"
+                        isAcademicLocked && "bg-muted/30"
                       )}
                     >
                       <SelectValue placeholder="Graduation Year" />
@@ -1330,20 +1777,23 @@ export default function StudentProfilePage() {
                 <FieldRow label="Current Semester" required error={errors.currentSemester} icon={BookOpen}>
                   <Select
                     value={formData.currentSemester}
-                    onValueChange={v => setFormData(p => ({ ...p, currentSemester: v }))}
-                    disabled={!!isLocked || !!profile?.isBasicInfoLocked}
+                    onValueChange={v => {
+                      setFormData(p => ({ ...p, currentSemester: v }));
+                      clearFieldError("currentSemester");
+                    }}
+                    disabled={isAcademicLocked}
                   >
                     <SelectTrigger
                       className={cn(
                         "h-10 rounded-sm bg-card",
                         errors.currentSemester && "border-destructive",
-                        (isLocked || profile?.isBasicInfoLocked) && "bg-muted/30"
+                        isAcademicLocked && "bg-muted/30"
                       )}
                     >
                       <SelectValue placeholder="Select Semester" />
                     </SelectTrigger>
                     <SelectContent>
-                      {getSemesterOptions(formData.studentType).map(s => (
+                      {getSemesterOptions(formData.studentType, formData.branch, formData.course).map(s => (
                         <SelectItem key={s} value={s.toString()}>
                           Semester {s}
                         </SelectItem>
@@ -1354,10 +1804,238 @@ export default function StudentProfilePage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Card: Admission Details (JEE Counseling / Direct Management) */}
+          {inferDegreeFromBranch(formData.branch, formData.course).short === "B.Tech" && (
+            <Card className="border-border/60 shadow-sm">
+              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800">
+                    <ShieldCheck className="h-4 w-4" />
+                  </div>
+                  <CardTitle className="text-base font-bold text-foreground">
+                    Admission Details <span className="text-destructive">*</span>
+                  </CardTitle>
+                </div>
+                {profile?.isJeeInfoLocked ? null : (
+                  <Button
+                    size="sm"
+                    onClick={handleSaveJeeInfo}
+                    disabled={!!isLocked || saving === "jee"}
+                    className="h-9 px-4 rounded-sm bg-brown-800 text-cream hover:bg-brown-900 font-bold text-xs cursor-pointer"
+                  >
+                    {saving === "jee" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
+                    {saving === "jee" ? "Saving..." : "Save"}
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent className="pt-6 space-y-6">
+                {/* Admission Mode Switch */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md border border-border/70 bg-muted/20 p-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    Admission Mode
+                  </span>
+                  <div className="inline-flex rounded-sm border border-border/70 bg-card p-0.5 text-xs">
+                    <button
+                      type="button"
+                      disabled={isJeeLocked}
+                      onClick={() => {
+                        setAdmissionMode("JEE");
+                        setErrors(prev => {
+                          const next = { ...prev };
+                          delete next.jeeApplicationNo; delete next.jeeRank; delete next.jeePercentile;
+                          delete next.jeeQuota; delete next.jeeQuotaRank; delete next.jeeAllotmentCategory; delete next.jeeAllotmentQuota;
+                          return next;
+                        });
+                      }}
+                      className={cn(
+                        "px-3 py-1.5 rounded-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed",
+                        admissionMode === "JEE" ? "bg-brown-800 text-cream" : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {formData.studentType === "Lateral Entry" ? "CUET / Counseling" : "JEE / Counseling"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isJeeLocked}
+                      onClick={() => {
+                        setAdmissionMode("MANAGEMENT");
+                        setErrors(prev => {
+                          const next = { ...prev };
+                          delete next.jeeApplicationNo; delete next.jeeRank; delete next.jeePercentile;
+                          delete next.jeeQuota; delete next.jeeQuotaRank; delete next.jeeAllotmentCategory; delete next.jeeAllotmentQuota;
+                          return next;
+                        });
+                      }}
+                      className={cn(
+                        "px-3 py-1.5 rounded-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed",
+                        admissionMode === "MANAGEMENT" ? "bg-brown-800 text-cream" : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      Direct / Management
+                    </button>
+                  </div>
+                </div>
+
+                {admissionMode === "MANAGEMENT" ? (
+                  <div className="space-y-4">
+                    <p className="text-xs text-muted-foreground">
+                      Direct / Management quota admission selected — {formData.studentType === "Lateral Entry" ? "CUET" : "JEE"} rank and counseling allotment fields are not required.
+                    </p>
+                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                      <FieldRow label="Category" required error={errors.jeeQuota} icon={ShieldCheck}>
+                        <Select
+                          value={formData.jeeQuota || ""}
+                          onValueChange={v => {
+                            setFormData(p => ({ ...p, jeeQuota: v }));
+                            clearFieldError("jeeQuota");
+                          }}
+                          disabled={isJeeLocked}
+                        >
+                          <SelectTrigger className={cn("h-10 rounded-sm bg-card", errors.jeeQuota && "border-destructive", isJeeLocked && "bg-muted/30")}>
+                            <SelectValue placeholder="General, EWS, OBC, SC, ST" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {JEE_QUOTA_OPTIONS.map(q => (
+                              <SelectItem key={q} value={q}>{q}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </FieldRow>
+                      <FieldRow label="Allotment Type" icon={ShieldCheck}>
+                        <Input value="Direct / Management Quota" disabled className="h-10 rounded-sm bg-muted/30 font-semibold" />
+                      </FieldRow>
+                    </div>
+                  </div>
+                ) : (
+                <>
+                {/* Row 1: Exam & Score */}
+                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  <FieldRow label={formData.studentType === "Lateral Entry" ? "CUET Application No" : "JEE Application No"} required error={errors.jeeApplicationNo} icon={Fingerprint}>
+                    <Input
+                      name="jeeApplicationNo"
+                      value={formData.jeeApplicationNo}
+                      onChange={handleInputChange}
+                      placeholder="e.g. 240310123456"
+                      disabled={isJeeLocked}
+                      className={cn("h-10 rounded-sm bg-card font-mono uppercase", errors.jeeApplicationNo && "border-destructive", isJeeLocked && "bg-muted/30")}
+                    />
+                  </FieldRow>
+                  <FieldRow label={formData.studentType === "Lateral Entry" ? "CUET Rank / Merit" : "JEE CRL Rank"} required error={errors.jeeRank} icon={Award}>
+                    <Input
+                      name="jeeRank"
+                      type="number"
+                      min={1}
+                      value={formData.jeeRank}
+                      onChange={handleInputChange}
+                      placeholder="e.g. 85420"
+                      disabled={isJeeLocked}
+                      className={cn("h-10 rounded-sm bg-card font-mono", errors.jeeRank && "border-destructive", isJeeLocked && "bg-muted/30")}
+                    />
+                  </FieldRow>
+                  <FieldRow label={formData.studentType === "Lateral Entry" ? "CUET Percentile / Score (%)" : "JEE Percentile (%)"} required error={errors.jeePercentile} icon={Sparkles}>
+                    <Input
+                      name="jeePercentile"
+                      type="number"
+                      step="0.0001"
+                      min={0}
+                      max={100}
+                      value={formData.jeePercentile}
+                      onChange={handleInputChange}
+                      placeholder="e.g. 94.25"
+                      disabled={isJeeLocked}
+                      className={cn("h-10 rounded-sm bg-card font-mono", errors.jeePercentile && "border-destructive", isJeeLocked && "bg-muted/30")}
+                    />
+                  </FieldRow>
+                </div>
+
+                {/* Row 2: Category & Counseling Allotment */}
+                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                  <FieldRow label="Category" required error={errors.jeeQuota} icon={ShieldCheck}>
+                    <Select
+                      value={formData.jeeQuota || ""}
+                      onValueChange={v => {
+                        setFormData(p => ({ ...p, jeeQuota: v }));
+                        clearFieldError("jeeQuota");
+                      }}
+                      disabled={isJeeLocked}
+                    >
+                      <SelectTrigger className={cn("h-10 rounded-sm bg-card", errors.jeeQuota && "border-destructive", isJeeLocked && "bg-muted/30")}>
+                        <SelectValue placeholder="General, EWS, OBC, SC, ST" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {JEE_QUOTA_OPTIONS.map(q => (
+                          <SelectItem key={q} value={q}>{q}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldRow>
+                  <FieldRow label="Category Rank" required error={errors.jeeQuotaRank} icon={Award}>
+                    <Input
+                      name="jeeQuotaRank"
+                      type="number"
+                      min={1}
+                      value={formData.jeeQuotaRank}
+                      onChange={handleInputChange}
+                      placeholder="e.g. 24110"
+                      disabled={isJeeLocked}
+                      className={cn("h-10 rounded-sm bg-card font-mono", errors.jeeQuotaRank && "border-destructive", isJeeLocked && "bg-muted/30")}
+                    />
+                  </FieldRow>
+                  <FieldRow label="Allotment Category" required error={errors.jeeAllotmentCategory} icon={ShieldCheck}>
+                    <Select
+                      value={formData.jeeAllotmentCategory || ""}
+                      onValueChange={v => {
+                        setFormData(p => ({ ...p, jeeAllotmentCategory: v }));
+                        clearFieldError("jeeAllotmentCategory");
+                      }}
+                      disabled={isJeeLocked}
+                    >
+                      <SelectTrigger className={cn("h-10 rounded-sm bg-card", errors.jeeAllotmentCategory && "border-destructive", isJeeLocked && "bg-muted/30")}>
+                        <SelectValue placeholder="OPEN, OPEN (GL / Female)" />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-60">
+                        {JEE_ALLOTMENT_CATEGORIES.map(c => (
+                          <SelectItem key={c} value={c}>{c}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldRow>
+                  <FieldRow label="Allotment Quota" required error={errors.jeeAllotmentQuota} icon={ShieldCheck}>
+                    <Select
+                      value={formData.jeeAllotmentQuota || ""}
+                      onValueChange={v => {
+                        setFormData(p => ({ ...p, jeeAllotmentQuota: v }));
+                        clearFieldError("jeeAllotmentQuota");
+                      }}
+                      disabled={isJeeLocked}
+                    >
+                      <SelectTrigger className={cn("h-10 rounded-sm bg-card", errors.jeeAllotmentQuota && "border-destructive", isJeeLocked && "bg-muted/30")}>
+                        <SelectValue placeholder="Home State, All India" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {JEE_ALLOTMENT_QUOTAS.map(q => (
+                          <SelectItem key={q} value={q}>{q}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldRow>
+                </div>
+                </>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         {/* ── 2. ACADEMIC STANDING TAB ─────────────────────────────────────── */}
         <TabsContent value="academic" className="space-y-6 animate-in fade-in duration-300">
+          <div className="flex items-center gap-2.5 rounded-md border border-border/70 bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-brown-800 dark:text-amber-400" />
+            <span>
+              Once saved, Class 10th, Class 12th/Diploma, and Semester records become <strong className="text-foreground">read-only</strong> for students. Only Admin or authorized placement staff can update them.
+            </span>
+          </div>
           {/* Card: Class 10th */}
           <Card className="border-border/60 shadow-sm">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-3">
@@ -1367,10 +2045,16 @@ export default function StudentProfilePage() {
                 </div>
                 <CardTitle className="text-base font-bold text-foreground">Secondary Education (Class 10th)</CardTitle>
               </div>
-              {profile?.isClass10Locked ? (
-                <LockedBadge />
-              ) : (
-                <LockButton onClick={handleSaveClass10} saving={saving === "class10"} disabled={!!isLocked} />
+              {profile?.isClass10Locked ? null : (
+                <Button
+                  size="sm"
+                  onClick={handleSaveClass10}
+                  disabled={!!isLocked || saving === "class10"}
+                  className="h-9 px-4 rounded-sm bg-brown-800 text-cream hover:bg-brown-900 font-bold text-xs cursor-pointer"
+                >
+                  {saving === "class10" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
+                  {saving === "class10" ? "Saving..." : "Save"}
+                </Button>
               )}
             </CardHeader>
             <CardContent className="pt-6 space-y-6">
@@ -1475,10 +2159,16 @@ export default function StudentProfilePage() {
                   </div>
                   <CardTitle className="text-base font-bold text-foreground">Senior Secondary (Class 12th)</CardTitle>
                 </div>
-                {profile?.isClass12Locked ? (
-                  <LockedBadge />
-                ) : (
-                  <LockButton onClick={handleSaveClass12} saving={saving === "class12"} disabled={!!isLocked} />
+                {profile?.isClass12Locked ? null : (
+                  <Button
+                    size="sm"
+                    onClick={handleSaveClass12}
+                    disabled={!!isLocked || saving === "class12"}
+                    className="h-9 px-4 rounded-sm bg-brown-800 text-cream hover:bg-brown-900 font-bold text-xs cursor-pointer"
+                  >
+                    {saving === "class12" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
+                    {saving === "class12" ? "Saving..." : "Save"}
+                  </Button>
                 )}
               </CardHeader>
               <CardContent className="pt-6 space-y-6">
@@ -1621,10 +2311,16 @@ export default function StudentProfilePage() {
                   </div>
                   <CardTitle className="text-base font-bold text-foreground">Polytechnic Diploma Education</CardTitle>
                 </div>
-                {profile?.isDiplomaLocked ? (
-                  <LockedBadge />
-                ) : (
-                  <LockButton onClick={handleSaveDiploma} saving={saving === "diploma"} disabled={!!isLocked} />
+                {profile?.isDiplomaLocked ? null : (
+                  <Button
+                    size="sm"
+                    onClick={handleSaveDiploma}
+                    disabled={!!isLocked || saving === "diploma"}
+                    className="h-9 px-4 rounded-sm bg-brown-800 text-cream hover:bg-brown-900 font-bold text-xs cursor-pointer"
+                  >
+                    {saving === "diploma" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
+                    {saving === "diploma" ? "Saving..." : "Save"}
+                  </Button>
                 )}
               </CardHeader>
               <CardContent className="pt-6 space-y-6">
@@ -1816,15 +2512,16 @@ export default function StudentProfilePage() {
                           )}
                         </div>
                         <div>
-                          {isLocked || result.isLocked ? (
-                            <LockedBadge />
-                          ) : (
-                            <LockButton
+                          {isLocked || result.isLocked ? null : (
+                            <Button
+                              size="sm"
                               onClick={() => handleConfirmSaveSemester(oi)}
-                              saving={saving === `sem-${result.semester}`}
-                              disabled={!!isLocked}
-                              label="Lock Semester"
-                            />
+                              disabled={!!isLocked || saving === `sem-${result.semester}`}
+                              className="h-8 px-3.5 rounded-sm bg-brown-800 text-cream hover:bg-brown-900 font-bold text-xs cursor-pointer"
+                            >
+                              {saving === `sem-${result.semester}` ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
+                              {saving === `sem-${result.semester}` ? "Saving..." : "Save Semester"}
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -1887,6 +2584,14 @@ export default function StudentProfilePage() {
 
         {/* ── 3. CONTACT & FAMILY TAB ──────────────────────────────────────── */}
         <TabsContent value="personal" className="space-y-6 animate-in fade-in duration-300">
+          {(profile?.isPersonalInfoLocked || profile?.isFamilyInfoLocked || profile?.isAddressInfoLocked) && (
+            <div className="flex items-center gap-2.5 rounded-md border border-border/70 bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+              <Lock className="h-4 w-4 shrink-0 text-brown-800 dark:text-amber-400" />
+              <span>
+                Locked sections cannot be edited directly. To request any updates, please contact your placement department or admin office.
+              </span>
+            </div>
+          )}
           {/* Card: Direct Contact */}
           <Card className="border-border/60 shadow-sm">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-3">
@@ -1896,37 +2601,10 @@ export default function StudentProfilePage() {
                 </div>
                 <CardTitle className="text-base font-bold text-foreground">Direct Contact Information</CardTitle>
               </div>
-              {!isLocked && (
-                isEditingPersonal ? (
-                  <Button
-                    size="sm"
-                    onClick={savePersonalInfo}
-                    disabled={!!saving}
-                    className="h-9 px-4 rounded-sm bg-brown-800 text-cream hover:bg-brown-900 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-200 font-bold text-xs shadow-sm min-w-[80px] inline-flex items-center justify-center animate-in fade-in zoom-in-95"
-                  >
-                    {saving === "personal" ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                        Saving...
-                      </>
-                    ) : (
-                      <>
-                        <Save className="h-3.5 w-3.5 mr-1.5 text-amber-300" />
-                        Save
-                      </>
-                    )}
-                  </Button>
-                ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsEditingPersonal(true)}
-                    className="group h-9 px-4 rounded-sm border border-border/70 bg-card text-foreground hover:bg-brown-800/10 hover:text-brown-900 hover:border-brown-800/30 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-200 font-semibold text-xs shadow-xs min-w-[80px] inline-flex items-center justify-center animate-in fade-in zoom-in-95"
-                  >
-                    <Pencil className="h-3 w-3 mr-1.5 text-muted-foreground group-hover:text-brown-800 transition-colors" />
-                    Edit
-                  </Button>
-                )
+              {profile?.isPersonalInfoLocked ? (
+                <LockedBadge />
+              ) : (
+                <LockButton onClick={handleSavePersonalInfo} saving={saving === "personal"} disabled={!!isLocked} />
               )}
             </CardHeader>
             <CardContent className="pt-6">
@@ -1937,11 +2615,11 @@ export default function StudentProfilePage() {
                     value={formData.mobileNo}
                     onChange={handleInputChange}
                     placeholder="10-digit number"
-                    disabled={!isEditingPersonal || isLocked}
+                    disabled={isPersonalLocked}
                     className={cn(
                       "h-10 rounded-sm bg-card font-mono",
                       personalErrors.mobileNo && "border-destructive",
-                      (!isEditingPersonal || isLocked) && "bg-muted/30"
+                      (isPersonalLocked) && "bg-muted/30"
                     )}
                   />
                 </FieldRow>
@@ -1952,11 +2630,11 @@ export default function StudentProfilePage() {
                     value={formData.personalEmail}
                     onChange={handleInputChange}
                     placeholder="student@example.com"
-                    disabled={!isEditingPersonal || isLocked}
+                    disabled={isPersonalLocked}
                     className={cn(
                       "h-10 rounded-sm bg-card",
                       personalErrors.personalEmail && "border-destructive",
-                      (!isEditingPersonal || isLocked) && "bg-muted/30"
+                      (isPersonalLocked) && "bg-muted/30"
                     )}
                   />
                 </FieldRow>
@@ -1964,367 +2642,349 @@ export default function StudentProfilePage() {
             </CardContent>
           </Card>
 
-          {/* Card: Parental Details */}
-          <div className="grid gap-6 md:grid-cols-2">
-            {/* Father's Info */}
-            <Card className="border-border/60 shadow-sm">
-              <CardHeader className="border-b border-border/40 pb-4">
-                <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <User className="h-4 w-4 text-brown-800" />
-                  Father&apos;s Details
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-6 space-y-4">
-                <FieldRow label="Full Name" required error={personalErrors.fatherName}>
-                  <Input
-                    name="fatherName"
-                    value={formData.fatherName}
-                    onChange={handleInputChange}
-                    disabled={!isEditingPersonal || isLocked}
-                    className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                  />
-                </FieldRow>
-                <FieldRow label="Occupation">
-                  <Input
-                    name="fatherOccupation"
-                    value={formData.fatherOccupation}
-                    onChange={handleInputChange}
-                    disabled={!isEditingPersonal || isLocked}
-                    className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                  />
-                </FieldRow>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FieldRow label="Mobile Number">
-                    <Input
-                      name="fatherMobile"
-                      value={formData.fatherMobile}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked}
-                      className={cn("h-10 rounded-sm bg-card font-mono text-xs", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                    />
-                  </FieldRow>
-                  <FieldRow label="Email">
-                    <Input
-                      name="fatherEmail"
-                      type="email"
-                      value={formData.fatherEmail}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked}
-                      className={cn("h-10 rounded-sm bg-card text-xs", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                    />
-                  </FieldRow>
+          {/* Card: Parents' Contact Details (Combined Block + Own Lock) */}
+          <Card className="border-border/60 shadow-sm">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800">
+                  <User className="h-4 w-4" />
                 </div>
-              </CardContent>
-            </Card>
+                <CardTitle className="text-base font-bold text-foreground">Parents&apos; Contact Details</CardTitle>
+              </div>
+              {profile?.isFamilyInfoLocked ? (
+                <LockedBadge />
+              ) : (
+                <LockButton onClick={handleSaveFamilyInfo} saving={saving === "family"} disabled={!!isLocked} />
+              )}
+            </CardHeader>
+            <CardContent className="pt-6">
+              <div className="grid gap-6 md:grid-cols-2">
+                {/* Father's Column */}
+                <div className="rounded-md border border-border/60 bg-muted/15 p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Father&apos;s Details
+                    </span>
+                    {formData.fatherName && (
+                      <span className="text-xs font-medium text-muted-foreground truncate">{formData.fatherName}</span>
+                    )}
+                  </div>
+                  <FieldRow label="Occupation">
+                    <OccupationSelect
+                      value={formData.fatherOccupation}
+                      onChange={(v) => setFormData((p) => ({ ...p, fatherOccupation: v }))}
+                      disabled={isFamilyLocked}
+                      placeholder="Select father's occupation"
+                    />
+                  </FieldRow>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FieldRow label="Mobile Number" error={personalErrors.fatherMobile}>
+                      <Input
+                        name="fatherMobile"
+                        value={formData.fatherMobile}
+                        onChange={(e) => {
+                          handleInputChange(e);
+                          setPersonalErrors(prev => { const n = { ...prev }; delete n.fatherMobile; return n; });
+                        }}
+                        disabled={isFamilyLocked}
+                        className={cn("h-10 rounded-sm bg-card font-mono text-xs", personalErrors.fatherMobile && "border-destructive", isFamilyLocked && "bg-muted/30")}
+                      />
+                    </FieldRow>
+                    <FieldRow label="Email" error={personalErrors.fatherEmail}>
+                      <Input
+                        name="fatherEmail"
+                        type="email"
+                        value={formData.fatherEmail}
+                        onChange={(e) => {
+                          handleInputChange(e);
+                          setPersonalErrors(prev => { const n = { ...prev }; delete n.fatherEmail; return n; });
+                        }}
+                        disabled={isFamilyLocked}
+                        className={cn("h-10 rounded-sm bg-card text-xs", personalErrors.fatherEmail && "border-destructive", isFamilyLocked && "bg-muted/30")}
+                      />
+                    </FieldRow>
+                  </div>
+                </div>
 
-            {/* Mother's Info */}
-            <Card className="border-border/60 shadow-sm">
-              <CardHeader className="border-b border-border/40 pb-4">
-                <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <User className="h-4 w-4 text-brown-800" />
-                  Mother&apos;s Details
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-6 space-y-4">
-                <FieldRow label="Full Name" required error={personalErrors.motherName}>
-                  <Input
-                    name="motherName"
-                    value={formData.motherName}
-                    onChange={handleInputChange}
-                    disabled={!isEditingPersonal || isLocked}
-                    className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                  />
-                </FieldRow>
-                <FieldRow label="Occupation">
-                  <Input
-                    name="motherOccupation"
-                    value={formData.motherOccupation}
-                    onChange={handleInputChange}
-                    disabled={!isEditingPersonal || isLocked}
-                    className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                  />
-                </FieldRow>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FieldRow label="Mobile Number">
-                    <Input
-                      name="motherMobile"
-                      value={formData.motherMobile}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked}
-                      className={cn("h-10 rounded-sm bg-card font-mono text-xs", (!isEditingPersonal || isLocked) && "bg-muted/30")}
+                {/* Mother's Column */}
+                <div className="rounded-md border border-border/60 bg-muted/15 p-4 space-y-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-border/50 pb-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Mother&apos;s Details
+                    </span>
+                    {formData.motherName && (
+                      <span className="text-xs font-medium text-muted-foreground truncate">{formData.motherName}</span>
+                    )}
+                  </div>
+                  <FieldRow label="Occupation">
+                    <OccupationSelect
+                      value={formData.motherOccupation}
+                      onChange={(v) => setFormData((p) => ({ ...p, motherOccupation: v }))}
+                      disabled={isFamilyLocked}
+                      placeholder="Select mother's occupation"
                     />
                   </FieldRow>
-                  <FieldRow label="Email">
-                    <Input
-                      name="motherEmail"
-                      type="email"
-                      value={formData.motherEmail}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked}
-                      className={cn("h-10 rounded-sm bg-card text-xs", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                    />
-                  </FieldRow>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FieldRow label="Mobile Number" error={personalErrors.motherMobile}>
+                      <Input
+                        name="motherMobile"
+                        value={formData.motherMobile}
+                        onChange={(e) => {
+                          handleInputChange(e);
+                          setPersonalErrors(prev => { const n = { ...prev }; delete n.motherMobile; return n; });
+                        }}
+                        disabled={isFamilyLocked}
+                        className={cn("h-10 rounded-sm bg-card font-mono text-xs", personalErrors.motherMobile && "border-destructive", isFamilyLocked && "bg-muted/30")}
+                      />
+                    </FieldRow>
+                    <FieldRow label="Email" error={personalErrors.motherEmail}>
+                      <Input
+                        name="motherEmail"
+                        type="email"
+                        value={formData.motherEmail}
+                        onChange={(e) => {
+                          handleInputChange(e);
+                          setPersonalErrors(prev => { const n = { ...prev }; delete n.motherEmail; return n; });
+                        }}
+                        disabled={isFamilyLocked}
+                        className={cn("h-10 rounded-sm bg-card text-xs", personalErrors.motherEmail && "border-destructive", isFamilyLocked && "bg-muted/30")}
+                      />
+                    </FieldRow>
+                  </div>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
+              </div>
+            </CardContent>
+          </Card>
 
-          {/* Card: Addresses */}
-          <div className="grid gap-6 md:grid-cols-2">
-            {/* Present Address */}
-            <Card className="border-border/60 shadow-sm">
-              <CardHeader className="border-b border-border/40 pb-4">
-                <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-brown-800" />
-                  Present Address
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-6 space-y-4">
-                <FieldRow label="House / Flat No.">
-                  <Input
-                    name="presentHouseNo"
-                    value={formData.presentHouseNo}
-                    onChange={handleInputChange}
-                    disabled={!isEditingPersonal || isLocked}
-                    className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                  />
-                </FieldRow>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FieldRow label="Block / Sector">
-                    <Input
-                      name="presentBlock"
-                      value={formData.presentBlock}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked}
-                      className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                    />
-                  </FieldRow>
-                  <FieldRow label="Locality / Area">
-                    <Input
-                      name="presentLocality"
-                      value={formData.presentLocality}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked}
-                      className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                    />
-                  </FieldRow>
+          {/* Card: Present Address (Always Editable — Hostel / PG / Room) */}
+          <Card className="border-border/60 shadow-sm">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800">
+                  <MapPin className="h-4 w-4" />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FieldRow label="City">
-                    <Input
-                      name="presentCity"
-                      value={formData.presentCity}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked}
-                      className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                    />
-                  </FieldRow>
-                  <FieldRow label="Tehsil">
-                    <Input
-                      name="presentTehsil"
-                      value={formData.presentTehsil}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked}
-                      className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                    />
-                  </FieldRow>
+                <div>
+                  <CardTitle className="text-base font-bold text-foreground">Present Address</CardTitle>
+                  <p className="text-[11px] text-muted-foreground">Hostel, PG, or room — editable anytime if you shift.</p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FieldRow label="State" required error={personalErrors.presentState}>
-                    <Select
-                      value={formData.presentState}
-                      onValueChange={v => setFormData(p => ({ ...p, presentState: v, presentDistrict: "" }))}
-                      disabled={!isEditingPersonal || isLocked}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {isEditingPresentAddress && !isLocked && (
+                  <div className="inline-flex rounded-sm border border-border/70 bg-card p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setPresentAddressType("URBAN")}
+                      className={cn(
+                        "px-2.5 py-1 rounded-xs font-semibold cursor-pointer transition-colors",
+                        presentAddressType === "URBAN" ? "bg-brown-800 text-cream" : "text-muted-foreground hover:text-foreground"
+                      )}
                     >
-                      <SelectTrigger className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}>
-                        <SelectValue placeholder="Select State" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {INDIAN_STATES.map(s => (
-                          <SelectItem key={s} value={s}>
-                            {s}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FieldRow>
-                  <FieldRow label="District" required error={personalErrors.presentDistrict}>
-                    <Select
-                      value={formData.presentDistrict}
-                      onValueChange={v => setFormData(p => ({ ...p, presentDistrict: v }))}
-                      disabled={!isEditingPersonal || isLocked || !formData.presentState}
+                      Urban
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPresentAddressType("RURAL")}
+                      className={cn(
+                        "px-2.5 py-1 rounded-xs font-semibold cursor-pointer transition-colors",
+                        presentAddressType === "RURAL" ? "bg-brown-800 text-cream" : "text-muted-foreground hover:text-foreground"
+                      )}
                     >
-                      <SelectTrigger className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked) && "bg-muted/30")}>
-                        <SelectValue placeholder="Select District" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(DISTRICTS_BY_STATE[formData.presentState as keyof typeof DISTRICTS_BY_STATE] || []).map(d => (
-                          <SelectItem key={d} value={d}>
-                            {d}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FieldRow>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FieldRow label="Pincode" required error={personalErrors.presentPincode}>
-                    <Input
-                      name="presentPincode"
-                      value={formData.presentPincode}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked}
-                      className={cn("h-10 rounded-sm bg-card font-mono", (!isEditingPersonal || isLocked) && "bg-muted/30")}
-                    />
-                  </FieldRow>
-                  <FieldRow label="Country">
-                    <Input value="India" disabled className="h-10 rounded-sm bg-muted/30 font-semibold" />
-                  </FieldRow>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Permanent Address */}
-            <Card className="border-border/60 shadow-sm">
-              <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-2">
-                <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Home className="h-4 w-4 text-brown-800" />
-                  Permanent Address
-                </CardTitle>
-                {isEditingPersonal && !isLocked && (
-                  <div className="flex items-center space-x-2">
-                    <Checkbox
-                      id="sameAsPresent"
-                      checked={formData.sameAsPresent}
-                      className="border-border/70 data-[state=checked]:bg-brown-800"
-                      onCheckedChange={c => {
-                        setFormData(p => {
-                          const np = { ...p, sameAsPresent: !!c };
-                          if (c) {
-                            np.permanentHouseNo = p.presentHouseNo;
-                            np.permanentBlock = p.presentBlock;
-                            np.permanentLocality = p.presentLocality;
-                            np.permanentCity = p.presentCity;
-                            np.permanentTehsil = p.presentTehsil;
-                            np.permanentDistrict = p.presentDistrict;
-                            np.permanentState = p.presentState;
-                            np.permanentPincode = p.presentPincode;
-                          }
-                          return np;
-                        });
-                      }}
-                    />
-                    <label htmlFor="sameAsPresent" className="text-xs font-semibold text-muted-foreground cursor-pointer">
-                      Same as Present
-                    </label>
+                      Rural
+                    </button>
                   </div>
                 )}
-              </CardHeader>
-              <CardContent className="pt-6 space-y-4">
-                <FieldRow label="House / Flat No.">
-                  <Input
-                    name="permanentHouseNo"
-                    value={formData.permanentHouseNo}
-                    onChange={handleInputChange}
-                    disabled={!isEditingPersonal || isLocked || formData.sameAsPresent}
-                    className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked || formData.sameAsPresent) && "bg-muted/30")}
-                  />
-                </FieldRow>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FieldRow label="Block / Sector">
-                    <Input
-                      name="permanentBlock"
-                      value={formData.permanentBlock}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked || formData.sameAsPresent}
-                      className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked || formData.sameAsPresent) && "bg-muted/30")}
-                    />
-                  </FieldRow>
-                  <FieldRow label="Locality / Area">
-                    <Input
-                      name="permanentLocality"
-                      value={formData.permanentLocality}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked || formData.sameAsPresent}
-                      className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked || formData.sameAsPresent) && "bg-muted/30")}
-                    />
-                  </FieldRow>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FieldRow label="City">
-                    <Input
-                      name="permanentCity"
-                      value={formData.permanentCity}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked || formData.sameAsPresent}
-                      className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked || formData.sameAsPresent) && "bg-muted/30")}
-                    />
-                  </FieldRow>
-                  <FieldRow label="Tehsil">
-                    <Input
-                      name="permanentTehsil"
-                      value={formData.permanentTehsil}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked || formData.sameAsPresent}
-                      className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked || formData.sameAsPresent) && "bg-muted/30")}
-                    />
-                  </FieldRow>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FieldRow label="State">
-                    <Select
-                      value={formData.permanentState}
-                      onValueChange={v => setFormData(p => ({ ...p, permanentState: v, permanentDistrict: "" }))}
-                      disabled={!isEditingPersonal || isLocked || formData.sameAsPresent}
+                {!isLocked && (
+                  isEditingPresentAddress ? (
+                    <Button
+                      size="sm"
+                      onClick={savePresentAddress}
+                      disabled={saving === "presentAddress"}
+                      className="h-9 px-4 rounded-sm bg-brown-800 text-cream hover:bg-brown-900 font-bold text-xs cursor-pointer min-w-[80px]"
                     >
-                      <SelectTrigger className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked || formData.sameAsPresent) && "bg-muted/30")}>
-                        <SelectValue placeholder="Select State" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {INDIAN_STATES.map(s => (
-                          <SelectItem key={s} value={s}>
-                            {s}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FieldRow>
-                  <FieldRow label="District">
-                    <Select
-                      value={formData.permanentDistrict}
-                      onValueChange={v => setFormData(p => ({ ...p, permanentDistrict: v }))}
-                      disabled={!isEditingPersonal || isLocked || formData.sameAsPresent || !formData.permanentState}
+                      {saving === "presentAddress" ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
+                      {saving === "presentAddress" ? "Saving..." : "Save"}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsEditingPresentAddress(true)}
+                      className="h-9 px-4 rounded-sm border-border/70 bg-card text-foreground hover:bg-brown-800/10 hover:text-brown-900 hover:border-brown-800/30 font-semibold text-xs cursor-pointer min-w-[80px]"
                     >
-                      <SelectTrigger className={cn("h-10 rounded-sm bg-card", (!isEditingPersonal || isLocked || formData.sameAsPresent) && "bg-muted/30")}>
-                        <SelectValue placeholder="Select District" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(DISTRICTS_BY_STATE[formData.permanentState as keyof typeof DISTRICTS_BY_STATE] || []).map(d => (
-                          <SelectItem key={d} value={d}>
-                            {d}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FieldRow>
+                      <Pencil className="h-3 w-3 mr-1.5 text-muted-foreground" />
+                      Edit
+                    </Button>
+                  )
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="pt-6 space-y-4">
+              <AddressFields
+                mode={presentAddressType}
+                isPresent
+                disabled={!!isLocked || !isEditingPresentAddress}
+                values={{
+                  state: formData.presentState,
+                  district: formData.presentDistrict,
+                  tehsil: formData.presentTehsil,
+                  block: formData.presentBlock,
+                  city: formData.presentCity,
+                  locality: formData.presentLocality,
+                  houseNo: formData.presentHouseNo,
+                  pincode: formData.presentPincode,
+                }}
+                onChange={(patch) => {
+                  setFormData((p) => ({
+                    ...p,
+                    ...(patch.state !== undefined ? { presentState: patch.state } : {}),
+                    ...(patch.district !== undefined ? { presentDistrict: patch.district } : {}),
+                    ...(patch.tehsil !== undefined ? { presentTehsil: patch.tehsil } : {}),
+                    ...(patch.block !== undefined ? { presentBlock: patch.block } : {}),
+                    ...(patch.city !== undefined ? { presentCity: patch.city } : {}),
+                    ...(patch.locality !== undefined ? { presentLocality: patch.locality } : {}),
+                    ...(patch.houseNo !== undefined ? { presentHouseNo: patch.houseNo } : {}),
+                    ...(patch.pincode !== undefined ? { presentPincode: patch.pincode } : {}),
+                  }));
+                  if (patch.state !== undefined || patch.district !== undefined || patch.locality !== undefined || patch.pincode !== undefined) {
+                    setPersonalErrors((prev) => {
+                      const n = { ...prev };
+                      if (patch.state !== undefined) delete n.presentState;
+                      if (patch.district !== undefined) delete n.presentDistrict;
+                      if (patch.locality !== undefined) delete n.presentLocality;
+                      if (patch.pincode !== undefined) delete n.presentPincode;
+                      return n;
+                    });
+                  }
+                }}
+                errors={{
+                  state: personalErrors.presentState,
+                  district: personalErrors.presentDistrict,
+                  locality: personalErrors.presentLocality,
+                  pincode: personalErrors.presentPincode,
+                }}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Card: Permanent Address (Locked after first save — Admin edits only) */}
+          <Card className="border-border/60 shadow-sm">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border/40 pb-4 gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800">
+                  <Home className="h-4 w-4" />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FieldRow label="Pincode">
-                    <Input
-                      name="permanentPincode"
-                      value={formData.permanentPincode}
-                      onChange={handleInputChange}
-                      disabled={!isEditingPersonal || isLocked || formData.sameAsPresent}
-                      className={cn("h-10 rounded-sm bg-card font-mono", (!isEditingPersonal || isLocked || formData.sameAsPresent) && "bg-muted/30")}
-                    />
-                  </FieldRow>
-                  <FieldRow label="Country">
-                    <Input value="India" disabled className="h-10 rounded-sm bg-muted/30 font-semibold" />
-                  </FieldRow>
+                <div>
+                  <CardTitle className="text-base font-bold text-foreground">Permanent Address</CardTitle>
+                  <p className="text-[11px] text-muted-foreground">Home / native address — locked after saving.</p>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isAddressLocked && (
+                  <>
+                    <div className="inline-flex rounded-sm border border-border/70 bg-card p-0.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setPermanentAddressType("URBAN")}
+                        className={cn(
+                          "px-2.5 py-1 rounded-xs font-semibold cursor-pointer transition-colors",
+                          permanentAddressType === "URBAN" ? "bg-brown-800 text-cream" : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        Urban
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPermanentAddressType("RURAL")}
+                        className={cn(
+                          "px-2.5 py-1 rounded-xs font-semibold cursor-pointer transition-colors",
+                          permanentAddressType === "RURAL" ? "bg-brown-800 text-cream" : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        Rural
+                      </button>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setPermanentAddressType(presentAddressType);
+                        setFormData(p => ({
+                          ...p,
+                          permanentHouseNo: p.presentHouseNo,
+                          permanentBlock: p.presentBlock,
+                          permanentLocality: p.presentLocality,
+                          permanentCity: p.presentCity,
+                          permanentTehsil: p.presentTehsil,
+                          permanentDistrict: p.presentDistrict,
+                          permanentState: p.presentState,
+                          permanentPincode: p.presentPincode,
+                        }));
+                        setPersonalErrors(prev => {
+                          const n = { ...prev };
+                          delete n.permanentState; delete n.permanentDistrict; delete n.permanentPincode;
+                          return n;
+                        });
+                      }}
+                      className="h-9 px-3 rounded-sm text-xs font-semibold cursor-pointer"
+                    >
+                      Copy from Present
+                    </Button>
+                  </>
+                )}
+                {profile?.isAddressInfoLocked ? (
+                  <LockedBadge />
+                ) : (
+                  <LockButton onClick={handleSaveAddressInfo} saving={saving === "address"} disabled={!!isLocked} />
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="pt-6 space-y-4">
+              <AddressFields
+                mode={permanentAddressType}
+                disabled={isAddressLocked}
+                values={{
+                  state: formData.permanentState,
+                  district: formData.permanentDistrict,
+                  tehsil: formData.permanentTehsil,
+                  block: formData.permanentBlock,
+                  city: formData.permanentCity,
+                  locality: formData.permanentLocality,
+                  houseNo: formData.permanentHouseNo,
+                  pincode: formData.permanentPincode,
+                }}
+                onChange={(patch) => {
+                  setFormData((p) => ({
+                    ...p,
+                    ...(patch.state !== undefined ? { permanentState: patch.state } : {}),
+                    ...(patch.district !== undefined ? { permanentDistrict: patch.district } : {}),
+                    ...(patch.tehsil !== undefined ? { permanentTehsil: patch.tehsil } : {}),
+                    ...(patch.block !== undefined ? { permanentBlock: patch.block } : {}),
+                    ...(patch.city !== undefined ? { permanentCity: patch.city } : {}),
+                    ...(patch.locality !== undefined ? { permanentLocality: patch.locality } : {}),
+                    ...(patch.houseNo !== undefined ? { permanentHouseNo: patch.houseNo } : {}),
+                    ...(patch.pincode !== undefined ? { permanentPincode: patch.pincode } : {}),
+                  }));
+                  if (patch.state !== undefined || patch.district !== undefined || patch.locality !== undefined || patch.pincode !== undefined) {
+                    setPersonalErrors((prev) => {
+                      const n = { ...prev };
+                      if (patch.state !== undefined) delete n.permanentState;
+                      if (patch.district !== undefined) delete n.permanentDistrict;
+                      if (patch.locality !== undefined) delete n.permanentLocality;
+                      if (patch.pincode !== undefined) delete n.permanentPincode;
+                      return n;
+                    });
+                  }
+                }}
+                errors={{
+                  state: personalErrors.permanentState,
+                  district: personalErrors.permanentDistrict,
+                  locality: personalErrors.permanentLocality,
+                  pincode: personalErrors.permanentPincode,
+                }}
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* ── 4. ONLINE PROFILES TAB ───────────────────────────────────────── */}
@@ -2542,8 +3202,11 @@ export default function StudentProfilePage() {
 
       {confirmDialog && (
         <ConfirmLockModal
+          key={confirmDialog.title}
           open={confirmDialog.open}
           title={confirmDialog.title}
+          actionLabel={confirmDialog.actionLabel}
+          showDisciplinaryNotice={confirmDialog.showDisciplinaryNotice}
           onClose={() => setConfirmDialog(null)}
           onConfirm={confirmDialog.onConfirm}
         />
@@ -2555,33 +3218,65 @@ export default function StudentProfilePage() {
 function ConfirmLockModal({
   open,
   title,
+  actionLabel,
+  showDisciplinaryNotice = true,
   onClose,
   onConfirm
 }: {
   open: boolean;
   title: string;
+  actionLabel?: string;
+  showDisciplinaryNotice?: boolean;
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  const [declared, setDeclared] = useState(!showDisciplinaryNotice);
+
   return (
     <AlertDialog open={open} onOpenChange={onClose}>
       <AlertDialogContent className="rounded-xl border-border/70 max-w-md w-[calc(100vw-2rem)] sm:w-full shadow-2xl">
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2 text-base font-bold text-foreground border-b border-border/40 pb-3">
-            <Lock className="h-4 w-4 text-amber-600 shrink-0" />
+            <ShieldCheck className="h-4 w-4 text-brown-800 dark:text-amber-400 shrink-0" />
             <span>{title}</span>
           </AlertDialogTitle>
-          <AlertDialogDescription className="text-xs text-muted-foreground pt-3 leading-relaxed">
-            <span className="font-semibold text-foreground block mb-1">Warning: Irreversible Action</span>
-            Once locked, these details become <strong>Read-Only</strong>. You will not be able to edit them without contacting the Training &amp; Placement administration.
+          <AlertDialogDescription asChild>
+            <div className="text-xs text-muted-foreground pt-3 space-y-3 leading-relaxed">
+              <div>
+                <span className="font-semibold text-foreground block mb-1">Warning: Irreversible Action</span>
+                Once saved, these details become <strong>Read-Only</strong>. You will not be able to edit them—only Admin or the Placement Department can make changes.
+              </div>
+              {showDisciplinaryNotice && (
+                <label className="flex items-start gap-2.5 cursor-pointer rounded-md border border-border/70 bg-muted/20 p-2.5 text-foreground">
+                  <Checkbox
+                    checked={declared}
+                    onCheckedChange={(val) => setDeclared(!!val)}
+                    className="mt-0.5 shrink-0"
+                  />
+                  <span className="text-[11px] leading-snug">
+                    I hereby declare that all entered details are true and accurate as per my official records.
+                  </span>
+                </label>
+              )}
+            </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
           <AlertDialogCancel onClick={onClose} className="rounded-sm text-xs h-9 px-4 w-full sm:w-auto">
             Review Again
           </AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm} className="rounded-sm bg-brown-800 text-cream hover:bg-brown-900 text-xs font-bold h-9 px-4 w-full sm:w-auto shadow-sm">
-            Yes, Lock &amp; Save
+          <AlertDialogAction
+            onClick={(e) => {
+              if (!declared) {
+                e.preventDefault();
+                return;
+              }
+              onConfirm();
+            }}
+            disabled={!declared}
+            className="rounded-sm bg-brown-800 text-cream hover:bg-brown-900 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold h-9 px-4 w-full sm:w-auto shadow-sm"
+          >
+            {actionLabel || "Yes, Lock & Save"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

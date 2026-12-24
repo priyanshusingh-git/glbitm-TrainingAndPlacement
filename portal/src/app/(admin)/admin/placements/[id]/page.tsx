@@ -90,6 +90,7 @@ import { useRealtime } from "@/contexts/ably-context"
 import { exportToCSV } from "@/lib/export-utils"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
+import { ALL_BRANCH_CODES } from "@/data/programs"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -700,7 +701,7 @@ export default function AdminDrivePipelinePage() {
             disabled={filteredApplications.length === 0}
             className="h-9 gap-1.5 text-xs font-semibold"
           >
-            <Download className="h-3.5 w-3.5" /> Export Candidates CSV
+            <Download className="h-3.5 w-3.5" /> Export Candidates (.xlsx)
           </Button>
           <Button
             variant="outline"
@@ -918,7 +919,7 @@ export default function AdminDrivePipelinePage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Branches</SelectItem>
-                  {["CSE", "IT", "ECE", "AI/DS", "ME", "CE", "EEE"].map((b) => (
+                  {ALL_BRANCH_CODES.map((b) => (
                     <SelectItem key={b} value={b}>{b}</SelectItem>
                   ))}
                 </SelectContent>
@@ -1489,7 +1490,7 @@ export default function AdminDrivePipelinePage() {
                     onClick={() => handleExportPanelCSV(allocationsByStage[panelStageId])}
                     className="h-7 text-[11px] font-semibold gap-1 cursor-pointer"
                   >
-                    <Download className="h-3 w-3" /> Export CSV
+                    <Download className="h-3 w-3" /> Export XLSX
                   </Button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-40 overflow-y-auto">
@@ -1911,7 +1912,7 @@ export default function AdminDrivePipelinePage() {
               {/* Academic Highlights */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-md bg-card border border-border/70 text-center">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">B.Tech CGPA</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">CGPA</span>
                   <span className="text-lg font-bold font-mono text-brown-900">
                     {inspectedCandidate.student?.cgpa ? inspectedCandidate.student.cgpa.toFixed(2) : "N/A"}
                   </span>

@@ -380,7 +380,7 @@ export function DriveOperationsDrawer({
         "Official Email": st?.user?.email || "N/A",
         "Mobile Number": st?.mobileNo || "N/A",
         "Branch / Dept": st?.branch || "N/A",
-        "B.Tech CGPA": st?.cgpa || "N/A",
+        "CGPA": st?.cgpa || "N/A",
         "10th Percentage": st?.class10Percentage ? `${st.class10Percentage}%` : "N/A",
         "12th / Diploma %": st?.class12Percentage ? `${st.class12Percentage}%` : "N/A",
         "Active Backlogs": totalBacklogs,
@@ -401,7 +401,7 @@ export function DriveOperationsDrawer({
         { key: "Official Email", label: "Official Email" },
         { key: "Mobile Number", label: "Mobile Number" },
         { key: "Branch / Dept", label: "Branch / Dept" },
-        { key: "B.Tech CGPA", label: "B.Tech CGPA" },
+        { key: "CGPA", label: "CGPA" },
         { key: "10th Percentage", label: "10th Percentage" },
         { key: "12th / Diploma %", label: "12th / Diploma %" },
         { key: "Active Backlogs", label: "Active Backlogs" },
@@ -707,7 +707,7 @@ export function DriveOperationsDrawer({
                                 CGPA: {st?.cgpa || "—"}
                               </Badge>
                               <span className="text-xs font-semibold text-muted-foreground">
-                                {st?.branch || "B.Tech"}
+                                {st?.branch || "—"}
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5 text-[10px]">
@@ -1001,7 +1001,7 @@ export function DriveOperationsDrawer({
                 </Label>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="bg-muted/20 p-3 rounded-md border border-border/60">
-                    <span className="text-[10px] text-muted-foreground uppercase">B.Tech CGPA</span>
+                    <span className="text-[10px] text-muted-foreground uppercase">CGPA</span>
                     <p className="text-base font-bold text-foreground mt-0.5">
                       {inspectedCandidate.student?.cgpa || "—"}
                     </p>

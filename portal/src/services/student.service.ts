@@ -50,8 +50,24 @@ export const getStudentById = async (id: string) => {
       hackathons: {
         orderBy: { date: 'desc' }
       },
+      workExperience: {
+        orderBy: { startDate: 'desc' }
+      },
+      education: true,
+      results: {
+        include: { test: true },
+        orderBy: { test: { date: 'desc' } }
+      },
+      coordinatorAssignments: {
+        include: {
+          drive: {
+            include: { company: true }
+          }
+        },
+        orderBy: { assignedAt: 'desc' }
+      },
       attendances: {
-        include: { session: true },
+        include: { session: true, batch: true },
         orderBy: { date: 'desc' }
       },
       applications: {
@@ -235,9 +251,14 @@ export const updateStudent = async (id: string, body: any, performedById: string
   const profileData: any = {};
   if (typeof isProfileLocked === 'boolean') profileData.isProfileLocked = isProfileLocked;
   if (typeof body.isBasicInfoLocked === 'boolean') profileData.isBasicInfoLocked = body.isBasicInfoLocked;
+  if (typeof body.isAcademicInfoLocked === 'boolean') profileData.isAcademicInfoLocked = body.isAcademicInfoLocked;
+  if (typeof body.isJeeInfoLocked === 'boolean') profileData.isJeeInfoLocked = body.isJeeInfoLocked;
   if (typeof body.isClass10Locked === 'boolean') profileData.isClass10Locked = body.isClass10Locked;
   if (typeof body.isClass12Locked === 'boolean') profileData.isClass12Locked = body.isClass12Locked;
   if (typeof body.isDiplomaLocked === 'boolean') profileData.isDiplomaLocked = body.isDiplomaLocked;
+  if (typeof body.isPersonalInfoLocked === 'boolean') profileData.isPersonalInfoLocked = body.isPersonalInfoLocked;
+  if (typeof body.isFamilyInfoLocked === 'boolean') profileData.isFamilyInfoLocked = body.isFamilyInfoLocked;
+  if (typeof body.isAddressInfoLocked === 'boolean') profileData.isAddressInfoLocked = body.isAddressInfoLocked;
 
   if (name !== undefined) profileData.name = name ? name.trim() : null;
   if (branch !== undefined) profileData.branch = branch ? branch.trim() : null;
@@ -251,7 +272,7 @@ export const updateStudent = async (id: string, body: any, performedById: string
 
   // String fields
   const stringFields = [
-    'studentType', 'rollNo', 'admissionId', 'section', 'course', 'gender',
+    'studentType', 'rollNo', 'admissionId', 'section', 'course', 'gender', 'jeeApplicationNo', 'jeeQuota', 'jeeAllotmentCategory', 'jeeAllotmentQuota',
     'mobileNo', 'personalEmail',
     'fatherName', 'fatherMobile', 'fatherOccupation', 'fatherEmail',
     'motherName', 'motherMobile', 'motherOccupation', 'motherEmail',
@@ -288,6 +309,9 @@ export const updateStudent = async (id: string, body: any, performedById: string
     { key: 'class12Year', isFloat: false },
     { key: 'diplomaPercentage', isFloat: true },
     { key: 'diplomaYear', isFloat: false },
+    { key: 'jeeRank', isFloat: false },
+    { key: 'jeePercentile', isFloat: true },
+    { key: 'jeeQuotaRank', isFloat: false },
   ];
 
   numericFields.forEach(({ key, isFloat }) => {

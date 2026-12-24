@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
   if (authResult instanceof NextResponse) return authResult;
 
   try {
+    const cycle = new URL(req.url).searchParams.get('cycle') || undefined;
     const [students, offers, attendances] = await Promise.all([
       prisma.studentProfile.findMany({
         select: {
@@ -45,7 +46,10 @@ export async function GET(req: NextRequest) {
         },
       }),
       prisma.application.findMany({
-        where: { status: { in: PLACED_STATUSES } },
+        where: {
+          status: { in: PLACED_STATUSES },
+          ...(cycle && cycle !== 'all' ? { drive: { placementCycle: cycle } } : {}),
+        },
         include: {
           student: {
             select: {

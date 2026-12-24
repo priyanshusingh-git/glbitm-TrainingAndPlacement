@@ -110,6 +110,23 @@ export function DashboardLayout({ children, role, user, headerAction, defaultCol
     document.cookie = `sidebar-collapsed=${value}; path=/; max-age=31536000; SameSite=Lax`
   }
 
+  // Global Cmd/Ctrl + B shortcut to toggle sidebar smoothly
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        const target = e.target as HTMLElement | null
+        const tag = target?.tagName?.toLowerCase()
+        if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
+          return
+        }
+        e.preventDefault()
+        setCollapsed(!collapsed)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [collapsed])
+
   const isNavigating = Boolean(navigatingPath && navigatingPath !== pathname)
   const navMeta = isNavigating && navigatingPath ? routeMetadata[navigatingPath] : null
 
@@ -130,8 +147,8 @@ export function DashboardLayout({ children, role, user, headerAction, defaultCol
         <Sidebar role={role} />
         <div
           className={cn(
-            "transition-all duration-300 ease-in-out",
-            collapsed ? "md:ml-16" : "md:ml-64",
+            "transition-[margin-left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            collapsed ? "md:ml-[72px]" : "md:ml-60",
             "ml-0"
           )}
         >

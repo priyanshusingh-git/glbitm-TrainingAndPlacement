@@ -76,18 +76,15 @@ import {
 } from"@/components/ui/select"
 import { PageHeader } from"@/components/layout/page-header"
 import { getImageUrl, cn } from "@/lib/utils"
+import { PROGRAM_BRANCH_OPTIONS, LEGACY_BRANCH_OPTIONS } from "@/data/programs"
 
 // Constants
-const BRANCHES = [
-"Computer Science and Engineering",
-"Information Technology",
-"Electronics and Communication Engineering",
-"Mechanical Engineering",
-"Civil Engineering",
-"Electrical Engineering",
-"Management Studies",
-"Computer Applications"
-]
+const BRANCHES = Array.from(
+  new Set([
+    ...PROGRAM_BRANCH_OPTIONS.map((b) => b.value),
+    ...LEGACY_BRANCH_OPTIONS.map((b) => b.value),
+  ])
+)
 
 const getYearOptions = () => {
  const currentYear = new Date().getFullYear()
@@ -126,6 +123,33 @@ export default function StudentsClient() {
   const [policyReason, setPolicyReason] = useState("")
   const [policyUntil, setPolicyUntil] = useState("")
   const [savingPolicy, setSavingPolicy] = useState(false)
+  const [bulkLockOpen, setBulkLockOpen] = useState(false)
+  const [bulkLockYear, setBulkLockYear] = useState("all")
+  const [bulkLocking, setBulkLocking] = useState<string | null>(null)
+
+  const handleBulkSectionLock = async (section: "personal" | "family" | "address", locked: boolean) => {
+    setBulkLocking(`${section}-${locked ? "lock" : "unlock"}`)
+    try {
+      const res = await api.post("/students/bulk-section-lock", {
+        section,
+        locked,
+        year: bulkLockYear === "all" ? null : bulkLockYear,
+      })
+      toast({
+        title: locked ? "Section Locked for Students" : "Section Unlocked for Students",
+        description: res?.message || "Bulk section lock updated successfully.",
+      })
+      await fetchStudents()
+    } catch (error: any) {
+      toast({
+        title: "Bulk Update Failed",
+        description: error?.message || "Could not update section locks.",
+        variant: "destructive",
+      })
+    } finally {
+      setBulkLocking(null)
+    }
+  }
 
   // Reset page when filters or search change
   useEffect(() => {
@@ -152,7 +176,7 @@ export default function StudentsClient() {
  const [importFile, setImportFile] = useState<File | null>(null)
  const [importLoading, setImportLoading] = useState(false)
  const [importProgress, setImportProgress] = useState({ step: '', progress: 0, details: '' })
- const [importResults, setImportResults] = useState<{ success: number, failed: number, errors: string[] } | null>(null)
+ const [importResults, setImportResults] = useState<{ success: number, failed: number, errors: string[], emailsQueued?: number, emailWarning?: string | null } | null>(null)
 
  // Create student state
  const [createOpen, setCreateOpen] = useState(false)
@@ -488,6 +512,10 @@ export default function StudentsClient() {
         matchesStatus = isPlaced
       } else if (statusFilter === "unplaced") {
         matchesStatus = !isPlaced
+      } else if (statusFilter === "active") {
+        matchesStatus = !student.isAlumni
+      } else if (statusFilter === "alumni") {
+        matchesStatus = Boolean(student.isAlumni)
       }
 
       const matchesLock =
@@ -870,12 +898,31 @@ export default function StudentsClient() {
       <PageHeader
         title="Manage Students"
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setBulkLockOpen(true)}
+              className="h-8 px-2.5 text-xs font-semibold gap-1.5 border-border/80 bg-card text-foreground cursor-pointer"
+            >
+              <Lock className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" />
+              Locks
+            </Button>
             <PromoteStudentsDialog branches={BRANCHES} onSuccess={fetchStudents} />
-            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <Dialog
+              open={createOpen}
+              onOpenChange={(open) => {
+                setCreateOpen(open)
+                if (!open) {
+                  setImportResults(null)
+                  setImportFile(null)
+                  setImportProgress({ step: '', progress: 0, details: '' })
+                }
+              }}
+            >
               <DialogTrigger asChild>
-                <Button className="shadow-lg shadow-primary/20">
-                  <Plus className="mr-2 h-4 w-4" /> Add Students
+                <Button size="sm" className="h-8 px-3 text-xs font-semibold shadow-sm shadow-primary/20">
+                  <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Students
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-w-[calc(100vw-2rem)] md:max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
@@ -889,7 +936,7 @@ export default function StudentsClient() {
                         Add Students
                       </DialogTitle>
                       <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                        Add a single student by email or bulk import from an Excel file.
+                        Add a single student by email or bulk import from a CSV or Excel file.
                       </DialogDescription>
                     </div>
                   </div>
@@ -959,16 +1006,26 @@ export default function StudentsClient() {
                     {importResults ? (
                       <div className="space-y-4 pt-4">
                         <div className="rounded-md bg-muted p-4 space-y-3 border">
-                          <div className="flex gap-4 items-center justify-between">
+                          <div className="flex flex-wrap gap-4 items-center justify-between">
                             <div className="space-y-1">
                               <p className="text-sm font-medium leading-none">Successful Imports</p>
                               <p className="text-2xl font-bold text-success">{importResults.success}</p>
+                            </div>
+                            <div className="space-y-1">
+                              <p className="text-sm font-medium leading-none">Invites Queued</p>
+                              <p className="text-2xl font-bold text-foreground">{importResults.emailsQueued ?? importResults.success}</p>
                             </div>
                             <div className="space-y-1">
                               <p className="text-sm font-medium leading-none">Failed Rows</p>
                               <p className="text-2xl font-bold text-destructive">{importResults.failed}</p>
                             </div>
                           </div>
+                          {importResults.emailWarning && (
+                            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                              <span>{importResults.emailWarning}</span>
+                            </div>
+                          )}
                           {importResults.errors && importResults.errors.length > 0 && (
                             <div className="mt-4 border-t pt-4">
                               <p className="text-sm font-bold mb-2 flex items-center gap-2"><AlertCircle className="h-4 w-4 text-destructive" /> Error Details</p>
@@ -992,8 +1049,8 @@ export default function StudentsClient() {
                       <form onSubmit={handleImportStudents} className="space-y-4 pt-4">
                         <div className="flex items-center justify-between p-3 rounded-md bg-muted/40 border border-border/80 text-xs">
                           <div className="space-y-0.5">
-                            <span className="font-semibold text-foreground">Need the email list template?</span>
-                            <p className="text-[11px] text-muted-foreground">Only student email addresses are required in the file.</p>
+                            <span className="font-semibold text-foreground">Need the Excel (.xlsx) template?</span>
+                            <p className="text-[11px] text-muted-foreground">Only student email IDs are required in the file.</p>
                           </div>
                           <Button type="button" variant="outline" size="sm" onClick={handleDownloadTemplate} className="h-8 gap-1.5 font-semibold text-xs shrink-0">
                             <Download className="h-3.5 w-3.5" /> Download Template
@@ -1001,8 +1058,11 @@ export default function StudentsClient() {
                         </div>
                         <div className="grid gap-4 py-2">
                           <div className="grid gap-2">
-                            <Label htmlFor="file">Select File (XLSX Only)</Label>
-                            <Input id="file" type="file" accept=".xlsx" onChange={(e) => setImportFile(e.target.files?.[0] || null)} />
+                            <Label htmlFor="file">Select File (CSV, XLSX, or XLS)</Label>
+                            <Input id="file" type="file" accept=".xlsx,.xls,.csv" onChange={(e) => setImportFile(e.target.files?.[0] || null)} />
+                            <p className="text-[11px] text-muted-foreground">
+                              Only student email IDs are needed — each student receives a password-setup link and fills in their own profile. For free Gmail SMTP / QStash, keep batches around 150–200 emails (up to 500 with Google Workspace).
+                            </p>
                           </div>
                         </div>
                         <DialogFooter>
@@ -1239,6 +1299,32 @@ export default function StudentsClient() {
             <span className="text-[10px] opacity-80 font-mono">({filterStats.locked})</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "active" ? "all" : "active")}
+            className={cn(
+              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              statusFilter === "active"
+                ? "bg-brown-800 text-white border-brown-800 shadow-xs"
+                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+            )}
+          >
+            Active Batches
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === "alumni" ? "all" : "alumni")}
+            className={cn(
+              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              statusFilter === "alumni"
+                ? "bg-brown-800 text-white border-brown-800 shadow-xs"
+                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <GraduationCap className="h-3 w-3" /> Alumni / Graduated
+          </button>
+
           <div className="ml-auto text-xs text-muted-foreground font-medium flex items-center gap-1.5">
             Showing <strong className="text-foreground font-mono">{processedStudents.length}</strong> of <span className="font-mono">{students.length}</span> students
           </div>
@@ -1359,6 +1445,11 @@ export default function StudentsClient() {
                           {student.isDebarred && (
                             <Badge variant="outline" className="text-[9px] font-bold uppercase border-destructive/40 bg-destructive/10 text-destructive">
                               Debarred
+                            </Badge>
+                          )}
+                          {student.isAlumni && (
+                            <Badge variant="outline" className="text-[9px] font-bold uppercase border-brown-800/30 bg-brown-800/5 text-brown-800 dark:text-amber-400">
+                              Alumni
                             </Badge>
                           )}
                           {student.isOptedOut && (
@@ -1497,34 +1588,12 @@ export default function StudentsClient() {
 
  return (
  <div className="p-6 space-y-5">
- <div className="flex items-center justify-between p-4 bg-muted/40 rounded-md border border-brown-800/10">
- <div className="flex items-center gap-3">
- <div className={`p-2 rounded-full ${student.isProfileLocked ? 'bg-destructive/10 text-destructive' : 'bg-success/10 text-success'}`}>
- {student.isProfileLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
- </div>
- <div>
- <p className="text-sm font-bold uppercase tracking-wider">Profile Status</p>
- <p className="text-xs text-muted-foreground">{student.isProfileLocked ? 'Restricted Access' : 'Full Access'}</p>
- </div>
- </div>
- <Button
- size="sm"
- variant={student.isProfileLocked ?"outline" :"destructive"}
- onClick={() => handleToggleProfileLock(student.id, student.name, student.isProfileLocked)}
- disabled={lockingAction === `profile-${student.id}`}
- className="font-bold border-2"
- >
- {lockingAction === `profile-${student.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : student.isProfileLocked ?"Unlock Profile" :"Lock Profile"}
- </Button>
- </div>
-
  <div className="space-y-3">
  <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground px-1">Section Specific Controls</h4>
  {[
- { id: 'basic', label: 'Basic Info', locked: student.isBasicInfoLocked },
- { id: 'class10', label: 'Class 10th', locked: student.isClass10Locked },
- { id: 'class12', label: 'Class 12th', locked: student.isClass12Locked },
- { id: 'diploma', label: 'Diploma', locked: student.isDiplomaLocked }
+ { id: 'personal', label: 'Direct Contact Info', locked: student.isPersonalInfoLocked },
+ { id: 'family', label: "Parents' Contact Details", locked: student.isFamilyInfoLocked },
+ { id: 'address', label: 'Permanent Address', locked: student.isAddressInfoLocked }
  ].map(section => (
  <div key={section.id} className="flex items-center justify-between p-3 rounded-md border border-border/50 hover:bg-muted/30 transition-colors">
  <div className="flex items-center gap-3">
@@ -1548,6 +1617,90 @@ export default function StudentsClient() {
  })()}
  </DialogContent>
  </Dialog >
+
+ {/* Universal Bulk Section Locks Dialog */}
+ <Dialog open={bulkLockOpen} onOpenChange={setBulkLockOpen}>
+   <DialogContent className="max-w-md p-0 gap-0 overflow-hidden border-border/80 shadow-xl">
+     <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
+       <div className="flex items-center gap-3">
+         <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 border border-brown-800/20 shrink-0">
+           <Lock className="h-5 w-5" />
+         </div>
+         <div>
+           <DialogTitle className="text-lg font-bold font-display text-foreground">
+             Universal Section Locks
+           </DialogTitle>
+           <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+             Lock or unlock a specific profile section for all active students at once.
+           </DialogDescription>
+         </div>
+       </div>
+     </DialogHeader>
+     <div className="p-6 space-y-4">
+       <div className="space-y-1.5">
+         <Label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+           Target Batch Year
+         </Label>
+         <Select value={bulkLockYear} onValueChange={setBulkLockYear}>
+           <SelectTrigger className="h-9 bg-card">
+             <SelectValue placeholder="All Active Students" />
+           </SelectTrigger>
+           <SelectContent>
+             <SelectItem value="all">All Active Students (Non-Alumni)</SelectItem>
+             {getYearOptions().map((yr) => (
+               <SelectItem key={yr} value={yr}>Batch {yr}</SelectItem>
+             ))}
+           </SelectContent>
+         </Select>
+       </div>
+
+       <div className="space-y-2.5">
+         {[
+           { id: "personal" as const, label: "Direct Contact Info", desc: "Student mobile & personal email" },
+           { id: "family" as const, label: "Parents' Contact Details", desc: "Father & mother occupation, mobile & email" },
+           { id: "address" as const, label: "Permanent Address", desc: "Home / native address (Present stays editable)" },
+         ].map((sec) => (
+           <div key={sec.id} className="rounded-md border border-border/60 bg-muted/15 p-3 space-y-2.5">
+             <div>
+               <p className="text-xs font-bold text-foreground">{sec.label}</p>
+               <p className="text-[11px] text-muted-foreground">{sec.desc}</p>
+             </div>
+             <div className="flex items-center gap-2">
+               <Button
+                 size="sm"
+                 variant="outline"
+                 disabled={!!bulkLocking}
+                 onClick={() => handleBulkSectionLock(sec.id, false)}
+                 className="h-8 flex-1 text-xs font-semibold gap-1.5 cursor-pointer"
+               >
+                 {bulkLocking === `${sec.id}-unlock` ? (
+                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                 ) : (
+                   <Unlock className="h-3.5 w-3.5 text-success" />
+                 )}
+                 Unlock All
+               </Button>
+               <Button
+                 size="sm"
+                 variant="destructive"
+                 disabled={!!bulkLocking}
+                 onClick={() => handleBulkSectionLock(sec.id, true)}
+                 className="h-8 flex-1 text-xs font-semibold gap-1.5 cursor-pointer"
+               >
+                 {bulkLocking === `${sec.id}-lock` ? (
+                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                 ) : (
+                   <Lock className="h-3.5 w-3.5" />
+                 )}
+                 Lock All
+               </Button>
+             </div>
+           </div>
+         ))}
+       </div>
+     </div>
+   </DialogContent>
+ </Dialog>
 
  {/* Delete Confirmation */}
  < AlertDialog

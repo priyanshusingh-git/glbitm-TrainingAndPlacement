@@ -78,10 +78,9 @@ export const adminNavItems: NavItem[] = [
  { label:"Tests", href:"/admin/tests", icon: FileText, requiredPermission: "manage_tests" },
 
   { type: "header", label: "Corporate Relations" },
-  { label: "Companies", href: "/admin/companies", icon: Building2, bottomNav: true, bottomNavLabel: "Companies", requiredPermission: "manage_companies" },
+  { label: "Companies & Recruiters", href: "/admin/companies", icon: Building2, bottomNav: true, bottomNavLabel: "Partners", requiredPermission: "manage_companies" },
   { label: "Placements", href: "/admin/placements", icon: Briefcase, bottomNav: true, bottomNavLabel: "Drives", requiredPermission: "manage_drives" },
   { label: "Coordinators", href: "/admin/coordinators", icon: ClipboardList, requiredPermission: "manage_coordinators" },
-  { label: "Recruiters", href: "/admin/recruiters", icon: UserCheck, requiredPermission: "manage_recruiters" },
 
  { type:"header", label:"System Administration" },
  { label:"Activity Log", href:"/admin/activity", icon: Activity, requiredPermission: "view_analytics" },

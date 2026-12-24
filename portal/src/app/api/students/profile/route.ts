@@ -14,6 +14,13 @@ const studentProfileUpdateSchema = z.object({
   year: z.number().optional().nullable(),
   course: z.string().optional().nullable(),
   studentType: z.string().optional().nullable(),
+  jeeApplicationNo: z.string().max(40).optional().nullable(),
+  jeeRank: z.number().int().positive().optional().nullable(),
+  jeePercentile: z.number().min(0).max(100).optional().nullable(),
+  jeeQuota: z.string().max(100).optional().nullable(),
+  jeeQuotaRank: z.number().int().positive().optional().nullable(),
+  jeeAllotmentCategory: z.string().max(100).optional().nullable(),
+  jeeAllotmentQuota: z.string().max(100).optional().nullable(),
   admissionId: z.string().min(6).max(15).regex(/^[A-Z0-9]+$/).optional().nullable(),
   currentSemester: z.number().optional().nullable(),
 
@@ -76,9 +83,14 @@ const studentProfileUpdateSchema = z.object({
  permanentPincode: z.string().optional().nullable(),
 
  isBasicInfoLocked: z.boolean().optional(),
+ isAcademicInfoLocked: z.boolean().optional(),
+ isJeeInfoLocked: z.boolean().optional(),
  isClass10Locked: z.boolean().optional(),
  isClass12Locked: z.boolean().optional(),
  isDiplomaLocked: z.boolean().optional(),
+ isPersonalInfoLocked: z.boolean().optional(),
+ isFamilyInfoLocked: z.boolean().optional(),
+ isAddressInfoLocked: z.boolean().optional(),
 
   semesterResults: z.array(z.object({
     semester: z.number(),
@@ -148,7 +160,8 @@ export async function PUT(req: NextRequest) {
  const value = validation.data;
 
  const currentProfile = await prisma.studentProfile.findUnique({
- where: { userId: authResult.id }
+ where: { userId: authResult.id },
+ include: { user: { select: { email: true } } },
  });
 
  if (!currentProfile) {
@@ -167,30 +180,100 @@ export async function PUT(req: NextRequest) {
  // @ts-ignore
  if (otherFields.isBasicInfoLocked !== true) delete otherFields.isBasicInfoLocked;
  // @ts-ignore
+ if (otherFields.isAcademicInfoLocked !== true) delete otherFields.isAcademicInfoLocked;
+ // @ts-ignore
+ if (otherFields.isJeeInfoLocked !== true) delete otherFields.isJeeInfoLocked;
+ // @ts-ignore
  if (otherFields.isClass10Locked !== true) delete otherFields.isClass10Locked;
  // @ts-ignore
  if (otherFields.isClass12Locked !== true) delete otherFields.isClass12Locked;
  // @ts-ignore
  if (otherFields.isDiplomaLocked !== true) delete otherFields.isDiplomaLocked;
+ // @ts-ignore
+ if (otherFields.isPersonalInfoLocked !== true) delete otherFields.isPersonalInfoLocked;
+ // @ts-ignore
+ if (otherFields.isFamilyInfoLocked !== true) delete otherFields.isFamilyInfoLocked;
+ // @ts-ignore
+ if (otherFields.isAddressInfoLocked !== true) delete otherFields.isAddressInfoLocked;
 
- const basicInfoFields = ['name', 'dob', 'gender', 'rollNo', 'admissionId', 'branch', 'year', 'currentSemester', 'course', 'studentType'];
+ const basicInfoFields = ['name', 'dob', 'gender', 'fatherName', 'motherName'];
+ const academicInfoFields = ['rollNo', 'admissionId', 'branch', 'year', 'currentSemester', 'course', 'studentType'];
+ const jeeInfoFields = ['jeeApplicationNo', 'jeeRank', 'jeePercentile', 'jeeQuota', 'jeeQuotaRank', 'jeeAllotmentCategory', 'jeeAllotmentQuota'];
  const class10Fields = ['class10School', 'class10Board', 'class10Percentage', 'class10Year'];
  const class12Fields = ['class12School', 'class12Board', 'class12Percentage', 'class12PcmPercentage', 'class12MathPercentage', 'class12Year'];
  const diplomaFields = ['diplomaInstitute', 'diplomaBranch', 'diplomaPercentage', 'diplomaYear'];
+ const personalInfoFields = ['mobileNo', 'personalEmail'];
+ const familyInfoFields = [
+   'fatherOccupation', 'fatherMobile', 'fatherEmail',
+   'motherOccupation', 'motherMobile', 'motherEmail',
+ ];
+ const addressInfoFields = [
+   'permanentHouseNo', 'permanentBlock', 'permanentLocality', 'permanentCity', 'permanentTehsil', 'permanentDistrict', 'permanentState', 'permanentCountry', 'permanentPincode',
+ ];
 
  const hasFieldUpdate = (fields: string[]) => fields.some(f => (otherFields as any)[f] !== undefined);
 
  if (currentProfile.isBasicInfoLocked && hasFieldUpdate(basicInfoFields)) {
- return NextResponse.json({ error:"Basic info section is locked." }, { status: 403 });
+ return NextResponse.json({ error:"Core identity details are read-only once saved. Contact your placement department or admin office to update them." }, { status: 403 });
+ }
+ if (currentProfile.isAcademicInfoLocked && hasFieldUpdate(academicInfoFields)) {
+ return NextResponse.json({ error:"Academic standing details are read-only once saved. Contact your placement department or admin office to update them." }, { status: 403 });
+ }
+ if (currentProfile.isJeeInfoLocked && hasFieldUpdate(jeeInfoFields)) {
+ return NextResponse.json({ error:"JEE admission details are read-only once saved. Contact your placement department or admin office to update them." }, { status: 403 });
  }
  if (currentProfile.isClass10Locked && hasFieldUpdate(class10Fields)) {
- return NextResponse.json({ error:"Class 10 section is locked." }, { status: 403 });
+ return NextResponse.json({ error:"Class 10 details are read-only once saved. Contact your placement department or admin office to update them." }, { status: 403 });
  }
  if (currentProfile.isClass12Locked && hasFieldUpdate(class12Fields)) {
- return NextResponse.json({ error:"Class 12 section is locked." }, { status: 403 });
+ return NextResponse.json({ error:"Class 12 details are read-only once saved. Contact your placement department or admin office to update them." }, { status: 403 });
  }
  if (currentProfile.isDiplomaLocked && hasFieldUpdate(diplomaFields)) {
- return NextResponse.json({ error:"Diploma section is locked." }, { status: 403 });
+ return NextResponse.json({ error:"Diploma details are read-only once saved. Contact your placement department or admin office to update them." }, { status: 403 });
+ }
+ if (currentProfile.isPersonalInfoLocked && hasFieldUpdate(personalInfoFields)) {
+ return NextResponse.json({ error:"Direct contact section is locked. Contact your placement department or admin office to make changes." }, { status: 403 });
+ }
+ if (currentProfile.isFamilyInfoLocked && hasFieldUpdate(familyInfoFields)) {
+ return NextResponse.json({ error:"Parents' contact section is locked. Contact your placement department or admin office to make changes." }, { status: 403 });
+ }
+ if (currentProfile.isAddressInfoLocked && hasFieldUpdate(addressInfoFields)) {
+ return NextResponse.json({ error:"Permanent address is locked. Contact your placement department or admin office to make changes." }, { status: 403 });
+ }
+
+ // Prevent parent mobile/email from matching student's own mobile or emails
+ const normPhone = (p?: string | null) => (p || '').replace(/\D/g, '').slice(-10);
+ const normEmail = (em?: string | null) => (em || '').trim().toLowerCase();
+
+ const effectiveStudentMobile = normPhone(otherFields.mobileNo !== undefined ? otherFields.mobileNo : currentProfile.mobileNo);
+ const effectiveStudentPersonalEmail = normEmail(otherFields.personalEmail !== undefined ? otherFields.personalEmail : currentProfile.personalEmail);
+ const studentCollegeEmail = normEmail(currentProfile.user?.email);
+ const effectiveFatherMobile = normPhone(otherFields.fatherMobile !== undefined ? otherFields.fatherMobile : currentProfile.fatherMobile);
+ const effectiveMotherMobile = normPhone(otherFields.motherMobile !== undefined ? otherFields.motherMobile : currentProfile.motherMobile);
+ const effectiveFatherEmail = normEmail(otherFields.fatherEmail !== undefined ? otherFields.fatherEmail : currentProfile.fatherEmail);
+ const effectiveMotherEmail = normEmail(otherFields.motherEmail !== undefined ? otherFields.motherEmail : currentProfile.motherEmail);
+
+ if (effectiveStudentMobile && effectiveStudentMobile.length === 10) {
+   if (otherFields.fatherMobile !== undefined && effectiveFatherMobile === effectiveStudentMobile) {
+     return NextResponse.json({ error: "Father's mobile number cannot be the same as the student's mobile number." }, { status: 400 });
+   }
+   if (otherFields.motherMobile !== undefined && effectiveMotherMobile === effectiveStudentMobile) {
+     return NextResponse.json({ error: "Mother's mobile number cannot be the same as the student's mobile number." }, { status: 400 });
+   }
+   if (otherFields.mobileNo !== undefined && (effectiveStudentMobile === effectiveFatherMobile || effectiveStudentMobile === effectiveMotherMobile)) {
+     return NextResponse.json({ error: "Student's mobile number cannot match father's or mother's mobile number." }, { status: 400 });
+   }
+ }
+
+ const studentEmails = new Set([effectiveStudentPersonalEmail, studentCollegeEmail].filter(Boolean));
+ if (otherFields.fatherEmail !== undefined && effectiveFatherEmail && studentEmails.has(effectiveFatherEmail)) {
+   return NextResponse.json({ error: "Father's email cannot be the same as the student's email." }, { status: 400 });
+ }
+ if (otherFields.motherEmail !== undefined && effectiveMotherEmail && studentEmails.has(effectiveMotherEmail)) {
+   return NextResponse.json({ error: "Mother's email cannot be the same as the student's email." }, { status: 400 });
+ }
+ if (otherFields.personalEmail !== undefined && effectiveStudentPersonalEmail && (effectiveStudentPersonalEmail === effectiveFatherEmail || effectiveStudentPersonalEmail === effectiveMotherEmail)) {
+   return NextResponse.json({ error: "Student's personal email cannot match father's or mother's email." }, { status: 400 });
  }
 
   const updateData: any = { ...otherFields };

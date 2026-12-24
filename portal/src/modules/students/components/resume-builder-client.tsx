@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { LoadingGrid } from "@/components/ui/loading-states"
+import { inferDegreeFromBranch } from "@/data/programs"
 import { Printer, ArrowLeft, CheckCircle2, Mail, Phone, MapPin, Globe, Github, Linkedin } from "lucide-react"
 
 export function ResumeBuilderClient() {
@@ -84,7 +85,7 @@ export function ResumeBuilderClient() {
               {profile.name || "Student Name"}
             </h1>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#7A5C42]">
-              B.Tech • {profile.branch || "Engineering"} • Roll No: {profile.rollNo || profile.admissionId || "N/A"}
+              {inferDegreeFromBranch(profile.branch, profile.course).short} • {profile.branch || inferDegreeFromBranch(profile.branch, profile.course).full} • Roll No: {profile.rollNo || profile.admissionId || "N/A"}
             </p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] text-[#3A1C0B]">
               {email && (
@@ -149,7 +150,14 @@ export function ResumeBuilderClient() {
           <div className="grid grid-cols-1 gap-1.5 text-xs">
             <div className="flex justify-between">
               <div>
-                <span className="font-bold">B.Tech in {profile.branch || "Engineering"}</span> — GLBITM, Greater Noida
+                <span className="font-bold">
+                  {(() => {
+                    const deg = inferDegreeFromBranch(profile.branch, profile.course)
+                    return profile.branch && profile.branch.toUpperCase() !== deg.short.toUpperCase()
+                      ? `${deg.short} in ${profile.branch}`
+                      : deg.full
+                  })()}
+                </span> — GLBITM, Greater Noida
               </div>
               <div className="font-mono font-semibold text-[#512912]">
                 CGPA: {profile.cgpa ? Number(profile.cgpa).toFixed(2) : "N/A"} {profile.year ? `• Batch ${profile.year}` : ""}

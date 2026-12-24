@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
 import { authorizeStaffPermission } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { logAudit } from '@/services/audit.service';
 import { broadcastMessage } from '@/lib/realtime';
+import { generateStrongPassword } from '@/lib/password';
+import { inferDegreeFromBranch } from '@/data/programs';
+import { sendWelcomeEmail } from '@/services/email.service';
 
 /**
  * GET /api/placements/coordinators - List all Student Placement Coordinators and their assigned drives
@@ -60,53 +64,135 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const {
-      studentId,
+      mode,
+      studentId: inputStudentId,
       coordinatorRole = 'Drive Coordinator',
       driveIds = [],
+      newStudent,
     } = body as {
+      mode?: 'existing' | 'create_new';
       studentId?: string;
       coordinatorRole?: string;
       driveIds?: string[];
+      newStudent?: {
+        name?: string;
+        email?: string;
+        rollNo?: string;
+        branch?: string;
+        year?: number | string;
+      };
     };
 
-    if (!studentId) {
-      return NextResponse.json({ error: 'studentId is required' }, { status: 400 });
-    }
+    let student: { id: string; userId: string; name: string | null } | null = null;
+    let credentials: { email: string; password: string } | null = null;
 
-    const student = await prisma.studentProfile.findUnique({
-      where: { id: studentId },
-      select: { id: true, userId: true, name: true },
-    });
+    if (mode === 'create_new') {
+      const name = typeof newStudent?.name === 'string' ? newStudent.name.trim() : '';
+      const email = typeof newStudent?.email === 'string' ? newStudent.email.trim().toLowerCase() : '';
+      const rollNo = typeof newStudent?.rollNo === 'string' && newStudent.rollNo.trim() ? newStudent.rollNo.trim() : null;
+      const branch = typeof newStudent?.branch === 'string' && newStudent.branch.trim() ? newStudent.branch.trim() : 'CSE';
+      const inferredDegree = inferDegreeFromBranch(branch);
+      const parsedYear = newStudent?.year ? parseInt(String(newStudent.year), 10) : null;
+      const admissionId = rollNo || `COORD-${Date.now().toString().slice(-6)}`;
 
-    if (!student) {
-      return NextResponse.json({ error: 'Student not found' }, { status: 404 });
-    }
+      if (!name || !email) {
+        return NextResponse.json({ error: 'Student name and email are required to create a new coordinator.' }, { status: 400 });
+      }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.studentProfile.update({
-        where: { id: studentId },
-        data: {
-          isCoordinator: true,
-          coordinatorRole: coordinatorRole || 'Drive Coordinator',
-        },
+      const existingUser = await prisma.user.findUnique({ where: { email } });
+      if (existingUser) {
+        return NextResponse.json(
+          { error: 'An account with this email already exists. Switch to "Existing Student" to assign them.' },
+          { status: 409 }
+        );
+      }
+
+      const tempPassword = generateStrongPassword(12);
+      const hashedPassword = await bcrypt.hash(tempPassword, 10);
+
+      const created = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            name,
+            email,
+            password: hashedPassword,
+            role: 'STUDENT',
+            mustChangePassword: true,
+          },
+        });
+        const profile = await tx.studentProfile.create({
+          data: {
+            userId: user.id,
+            name,
+            branch,
+            course: inferredDegree.full,
+            year: parsedYear && !Number.isNaN(parsedYear) ? parsedYear : null,
+            admissionId,
+            ...(rollNo ? { rollNo } : {}),
+            isProfileLocked: false,
+            isCoordinator: true,
+            coordinatorRole: coordinatorRole || 'Drive Coordinator',
+          },
+          select: { id: true, userId: true, name: true },
+        });
+        if (Array.isArray(driveIds) && driveIds.length > 0) {
+          for (const driveId of driveIds) {
+            await tx.placementCoordinatorAssignment.upsert({
+              where: { driveId_studentId: { driveId, studentId: profile.id } },
+              update: { role: coordinatorRole || 'Drive Coordinator' },
+              create: { driveId, studentId: profile.id, role: coordinatorRole || 'Drive Coordinator' },
+            });
+          }
+        }
+        return profile;
       });
 
-      if (Array.isArray(driveIds) && driveIds.length > 0) {
-        for (const driveId of driveIds) {
-          await tx.placementCoordinatorAssignment.upsert({
-            where: {
-              driveId_studentId: { driveId, studentId },
-            },
-            update: { role: coordinatorRole || 'Drive Coordinator' },
-            create: {
-              driveId,
-              studentId,
-              role: coordinatorRole || 'Drive Coordinator',
-            },
-          });
-        }
+      student = created;
+      credentials = { email, password: tempPassword };
+      await sendWelcomeEmail(email, name, tempPassword).catch(() => {});
+    } else {
+      if (!inputStudentId) {
+        return NextResponse.json({ error: 'studentId is required' }, { status: 400 });
       }
-    });
+
+      student = await prisma.studentProfile.findUnique({
+        where: { id: inputStudentId },
+        select: { id: true, userId: true, name: true },
+      });
+
+      if (!student) {
+        return NextResponse.json({ error: 'Student not found' }, { status: 404 });
+      }
+
+      const resolvedStudentId = student.id;
+      await prisma.$transaction(async (tx) => {
+        await tx.studentProfile.update({
+          where: { id: resolvedStudentId },
+          data: {
+            isCoordinator: true,
+            coordinatorRole: coordinatorRole || 'Drive Coordinator',
+          },
+        });
+
+        if (Array.isArray(driveIds) && driveIds.length > 0) {
+          for (const driveId of driveIds) {
+            await tx.placementCoordinatorAssignment.upsert({
+              where: {
+                driveId_studentId: { driveId, studentId: resolvedStudentId },
+              },
+              update: { role: coordinatorRole || 'Drive Coordinator' },
+              create: {
+                driveId,
+                studentId: resolvedStudentId,
+                role: coordinatorRole || 'Drive Coordinator',
+              },
+            });
+          }
+        }
+      });
+    }
+
+    const studentId = student.id;
 
     await prisma.notification.create({
       data: {
@@ -130,7 +216,12 @@ export async function POST(req: NextRequest) {
       broadcastMessage({ channel: `user-${student.userId}`, event: 'notification', payload: { title: 'Placement Coordinator Access Granted' } }).catch(() => {}),
     ]);
 
-    return NextResponse.json({ message: `${student.name} updated as Placement Coordinator.` });
+    return NextResponse.json({
+      message: credentials
+        ? `${student.name} registered and assigned as Placement Coordinator.`
+        : `${student.name} updated as Placement Coordinator.`,
+      credentials,
+    });
   } catch (error) {
     logger.error('POST Placement Coordinator Error:', error);
     return NextResponse.json({ error: 'Failed to assign placement coordinator' }, { status: 500 });

@@ -207,9 +207,19 @@ export function evaluateStudentEligibility(
   }
 
   if (criteria.allowedBranches && criteria.allowedBranches.length > 0) {
+    const normalizedStudent = studentBranch.toLowerCase();
     const isAllowed =
       studentBranch.length > 0 &&
-      criteria.allowedBranches.some((b) => b.trim().toLowerCase() === studentBranch.toLowerCase());
+      criteria.allowedBranches.some((raw) => {
+        const b = raw.trim().toLowerCase();
+        if (b === normalizedStudent) return true;
+        // Alias equivalence: AI/DS <-> AIDS, MCA <-> Computer Applications, MBA <-> Management Studies
+        if ((b === 'ai/ds' && normalizedStudent === 'aids') || (b === 'aids' && normalizedStudent === 'ai/ds')) return true;
+        if ((b === 'mca' && normalizedStudent === 'computer applications') || (b === 'computer applications' && normalizedStudent === 'mca')) return true;
+        if ((b === 'mba' && (normalizedStudent.startsWith('mba -') || normalizedStudent === 'management studies')) || (b === 'management studies' && normalizedStudent.startsWith('mba'))) return true;
+        if (b === 'm.tech' && normalizedStudent.startsWith('m.tech')) return true;
+        return false;
+      });
 
     if (!isAllowed) {
       reasons.push(

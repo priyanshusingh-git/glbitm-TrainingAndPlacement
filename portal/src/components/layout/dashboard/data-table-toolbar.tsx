@@ -352,7 +352,7 @@ export function DataTableToolbar({
         {onExport && (
           <Button variant="outline" size="sm" className="h-9 bg-card/80 hover:bg-muted border-border/80 text-xs font-semibold shrink-0" onClick={onExport}>
             <Download className="mr-1.5 h-3.5 w-3.5 text-brown-800 dark:text-amber-400" />
-            Export CSV
+            Export XLSX
           </Button>
         )}
       </div>

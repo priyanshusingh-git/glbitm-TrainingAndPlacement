@@ -14,19 +14,31 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { exportToCSV } from "@/lib/export-utils"
+import { getPlacementCycleOptions } from "@/lib/academic-cycle"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Download, FileSpreadsheet, Loader2, ShieldCheck } from "lucide-react"
 
 export function StatutoryReportsPanel() {
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [cycle, setCycle] = useState("all")
+  const cycleOptions = getPlacementCycleOptions()
 
   useEffect(() => {
+    setLoading(true)
+    const qs = cycle !== "all" ? `?cycle=${encodeURIComponent(cycle)}` : ""
     api
-      .get("/analytics/statutory")
+      .get(`/analytics/statutory${qs}`, { fresh: true })
       .then((res) => setData(res))
       .catch(() => setData(null))
       .finally(() => setLoading(false))
-  }, [])
+  }, [cycle])
 
   if (loading) {
     return (
@@ -100,14 +112,25 @@ export function StatutoryReportsPanel() {
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Select value={cycle} onValueChange={setCycle}>
+              <SelectTrigger className="h-8 w-[140px] text-xs bg-card">
+                <SelectValue placeholder="All Cycles" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Cycles</SelectItem>
+                {cycleOptions.map((c) => (
+                  <SelectItem key={c} value={c}>Cycle {c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button size="sm" variant="outline" onClick={handleExportBranch} className="h-8 text-xs gap-1.5 cursor-pointer">
-              <Download className="h-3.5 w-3.5" /> Branch Summary CSV
+              <Download className="h-3.5 w-3.5" /> Branch Summary (.xlsx)
             </Button>
             <Button size="sm" variant="outline" onClick={handleExportOffers} className="h-8 text-xs gap-1.5 cursor-pointer">
-              <FileSpreadsheet className="h-3.5 w-3.5" /> Offer Register CSV
+              <FileSpreadsheet className="h-3.5 w-3.5" /> Offer Register (.xlsx)
             </Button>
             <Button size="sm" variant="outline" onClick={handleExportReadiness} className="h-8 text-xs gap-1.5 cursor-pointer">
-              <Download className="h-3.5 w-3.5" /> Attendance Readiness CSV
+              <Download className="h-3.5 w-3.5" /> Attendance Readiness (.xlsx)
             </Button>
           </div>
         </div>

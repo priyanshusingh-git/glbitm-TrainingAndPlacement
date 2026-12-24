@@ -80,8 +80,9 @@ import {
   RotateCcw,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { ALL_BRANCH_CODES } from "@/data/programs"
 
-const BRANCH_OPTIONS = ["CSE", "IT", "ECE", "AI/DS", "ME", "CE", "EEE"]
+const BRANCH_OPTIONS = ALL_BRANCH_CODES
 
 export function StaffClient() {
   const { toast } = useToast()
@@ -609,7 +610,7 @@ export function StaffClient() {
                   <Label className="text-xs font-bold uppercase tracking-wider">Assigned Department / Branch</Label>
                   <Select value={createDepartment} onValueChange={setCreateDepartment}>
                     <SelectTrigger className="h-9 bg-card">
-                      <SelectValue placeholder="Select branch (e.g. CSE)" />
+                      <SelectValue placeholder="Select branch (e.g. CSE, MCA, MBA)" />
                     </SelectTrigger>
                     <SelectContent>
                       {BRANCH_OPTIONS.map((b) => (

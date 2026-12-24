@@ -9,6 +9,12 @@ export const TRAINING_BRANCHES = [
   "ECE",
   "EEE",
   "ME",
+  "CE",
+  "MCA",
+  "MBA",
+  "M.Tech - CSE",
+  "BCA",
+  "BBA",
 ] as const;
 
 export const TRAINER_MODULES = [

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OccupationSelect } from "@/components/ui/occupation-select";
 import {
   Dialog,
   DialogContent,
@@ -22,28 +23,11 @@ import {
   User, GraduationCap, Code, Loader2, Mail, Phone,
   MapPin, Edit, Copy, Check, Sparkles, Layers, Building
 } from "lucide-react";
+import { PROGRAM_BRANCH_OPTIONS, LEGACY_BRANCH_OPTIONS, JEE_QUOTA_OPTIONS, JEE_ALLOTMENT_CATEGORIES, JEE_ALLOTMENT_QUOTAS, inferDegreeFromBranch } from "@/data/programs";
 
 export const BRANCH_OPTIONS = [
-  { value: "CSE", label: "CSE - Computer Science & Engineering" },
-  { value: "CS", label: "CS - Computer Science" },
-  { value: "CSAI", label: "CSAI - Computer Science & AI" },
-  { value: "CSDS", label: "CSDS - Computer Science & Data Science" },
-  { value: "CSAIML", label: "CSAIML - Computer Science (AI & ML)" },
-  { value: "AIML", label: "AIML - Artificial Intelligence & ML" },
-  { value: "AIDS", label: "AIDS - AI & Data Science" },
-  { value: "IT", label: "IT - Information Technology" },
-  { value: "ECE", label: "ECE - Electronics & Communication Engineering" },
-  { value: "EEE", label: "EEE - Electrical & Electronics Engineering" },
-  { value: "ME", label: "ME - Mechanical Engineering" },
-  { value: "CE", label: "CE - Civil Engineering" },
-  { value: "MCA", label: "MCA - Master of Computer Applications" },
-  { value: "MBA", label: "MBA - Master of Business Administration" },
-  { value: "Computer Science and Engineering", label: "Computer Science and Engineering" },
-  { value: "Information Technology", label: "Information Technology" },
-  { value: "Electronics and Communication Engineering", label: "Electronics and Communication Engineering" },
-  { value: "Mechanical Engineering", label: "Mechanical Engineering" },
-  { value: "Civil Engineering", label: "Civil Engineering" },
-  { value: "Electrical Engineering", label: "Electrical Engineering" }
+  ...PROGRAM_BRANCH_OPTIONS.map((b) => ({ value: b.value, label: b.label })),
+  ...LEGACY_BRANCH_OPTIONS,
 ];
 
 export const BOARDS = [
@@ -127,6 +111,13 @@ export function EditStudentDialog({
       currentSemester: student.currentSemester ? student.currentSemester.toString() : "",
       studentType: student.studentType || "Regular Entry",
       course: student.course || "Bachelor of Technology",
+      jeeApplicationNo: student.jeeApplicationNo || "",
+      jeeRank: student.jeeRank !== null && student.jeeRank !== undefined ? student.jeeRank.toString() : "",
+      jeePercentile: student.jeePercentile !== null && student.jeePercentile !== undefined ? student.jeePercentile.toString() : "",
+      jeeQuota: student.jeeQuota || "",
+      jeeQuotaRank: student.jeeQuotaRank !== null && student.jeeQuotaRank !== undefined ? student.jeeQuotaRank.toString() : "",
+      jeeAllotmentCategory: student.jeeAllotmentCategory || "",
+      jeeAllotmentQuota: student.jeeAllotmentQuota || "",
       section: student.section || "",
       trainingGroupId: student.trainingGroupId || "none",
       dob: student.dob ? new Date(student.dob).toISOString().split("T")[0] : "",
@@ -149,6 +140,8 @@ export function EditStudentDialog({
 
       // Address
       presentHouseNo: student.presentHouseNo || "",
+      presentBlock: student.presentBlock || "",
+      presentTehsil: student.presentTehsil || "",
       presentLocality: student.presentLocality || "",
       presentCity: student.presentCity || "",
       presentDistrict: student.presentDistrict || "",
@@ -156,6 +149,8 @@ export function EditStudentDialog({
       presentPincode: student.presentPincode || "",
 
       permanentHouseNo: student.permanentHouseNo || "",
+      permanentBlock: student.permanentBlock || "",
+      permanentTehsil: student.permanentTehsil || "",
       permanentLocality: student.permanentLocality || "",
       permanentCity: student.permanentCity || "",
       permanentDistrict: student.permanentDistrict || "",
@@ -296,6 +291,8 @@ export function EditStudentDialog({
     setEditFormData((prev: any) => ({
       ...prev,
       permanentHouseNo: prev.presentHouseNo,
+      permanentBlock: prev.presentBlock,
+      permanentTehsil: prev.presentTehsil,
       permanentLocality: prev.presentLocality,
       permanentCity: prev.presentCity,
       permanentDistrict: prev.presentDistrict,
@@ -392,6 +389,13 @@ export function EditStudentDialog({
         class12Year: toIntOrNull(editFormData.class12Year),
         diplomaPercentage: toFloatOrNull(editFormData.diplomaPercentage),
         diplomaYear: toIntOrNull(editFormData.diplomaYear),
+        jeeApplicationNo: editFormData.jeeApplicationNo ? editFormData.jeeApplicationNo.trim().toUpperCase() : null,
+        jeeRank: toIntOrNull(editFormData.jeeRank),
+        jeePercentile: toFloatOrNull(editFormData.jeePercentile),
+        jeeQuota: editFormData.jeeQuota ? editFormData.jeeQuota.trim() : null,
+        jeeQuotaRank: toIntOrNull(editFormData.jeeQuotaRank),
+        jeeAllotmentCategory: editFormData.jeeAllotmentCategory ? editFormData.jeeAllotmentCategory.trim() : null,
+        jeeAllotmentQuota: editFormData.jeeAllotmentQuota ? editFormData.jeeAllotmentQuota.trim() : null,
         semesterResults
       };
 
@@ -612,6 +616,126 @@ export function EditStudentDialog({
                         />
                       </div>
                     </div>
+
+                    {(inferDegreeFromBranch(editFormData.branch, editFormData.course).short === "B.Tech" ||
+                      editFormData.jeeApplicationNo ||
+                      editFormData.jeeRank ||
+                      editFormData.jeePercentile ||
+                      editFormData.jeeQuota ||
+                      editFormData.jeeQuotaRank ||
+                      editFormData.jeeAllotmentCategory ||
+                      editFormData.jeeAllotmentQuota) && (
+                      <div className="pt-3 mt-1 border-t border-border/40 space-y-2.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                          {editFormData.studentType === "Lateral Entry" ? "CUET / Lateral Entry Admission Details" : "JEE Admission Details"}
+                        </p>
+                        {/* Row 1: Exam & Score */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-foreground/90">
+                              {editFormData.studentType === "Lateral Entry" ? "CUET Application No" : "Application No"}
+                            </Label>
+                            <Input
+                              value={editFormData.jeeApplicationNo || ""}
+                              onChange={e => setEditFormData({ ...editFormData, jeeApplicationNo: e.target.value.toUpperCase() })}
+                              placeholder="e.g. 240310123456"
+                              className="font-mono uppercase"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-foreground/90">
+                              {editFormData.studentType === "Lateral Entry" ? "CUET Rank / Merit" : "JEE Rank (CRL)"}
+                            </Label>
+                            <Input
+                              type="number"
+                              min={1}
+                              value={editFormData.jeeRank || ""}
+                              onChange={e => setEditFormData({ ...editFormData, jeeRank: e.target.value })}
+                              placeholder="e.g. 85420"
+                              className="font-mono"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-foreground/90">Percentile (%)</Label>
+                            <Input
+                              type="number"
+                              step="0.0001"
+                              min={0}
+                              max={100}
+                              value={editFormData.jeePercentile || ""}
+                              onChange={e => setEditFormData({ ...editFormData, jeePercentile: e.target.value })}
+                              placeholder="e.g. 94.25"
+                              className="font-mono"
+                            />
+                          </div>
+                        </div>
+                        {/* Row 2: Category & Allotment */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-foreground/90">Category</Label>
+                            <Select
+                              value={editFormData.jeeQuota || "none"}
+                              onValueChange={v => setEditFormData({ ...editFormData, jeeQuota: v === "none" ? "" : v })}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select Category" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">Not Specified</SelectItem>
+                                {JEE_QUOTA_OPTIONS.map(q => (
+                                  <SelectItem key={q} value={q}>{q}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-foreground/90">Category Rank</Label>
+                            <Input
+                              type="number"
+                              min={1}
+                              value={editFormData.jeeQuotaRank || ""}
+                              onChange={e => setEditFormData({ ...editFormData, jeeQuotaRank: e.target.value })}
+                              placeholder="e.g. 24110"
+                              className="font-mono"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-foreground/90">Allotment Category</Label>
+                            <Select
+                              value={editFormData.jeeAllotmentCategory || "none"}
+                              onValueChange={v => setEditFormData({ ...editFormData, jeeAllotmentCategory: v === "none" ? "" : v })}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select Category" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">Not Specified</SelectItem>
+                                {JEE_ALLOTMENT_CATEGORIES.map(c => (
+                                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-foreground/90">Allotment Quota</Label>
+                            <Select
+                              value={editFormData.jeeAllotmentQuota || "none"}
+                              onValueChange={v => setEditFormData({ ...editFormData, jeeAllotmentQuota: v === "none" ? "" : v })}
+                            >
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select Allotment Quota" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">Not Specified</SelectItem>
+                                {JEE_ALLOTMENT_QUOTAS.map(q => (
+                                  <SelectItem key={q} value={q}>{q}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Card 3: Personal Demographics */}
@@ -694,11 +818,11 @@ export function EditStudentDialog({
                   {/* Card 2: Father's Information */}
                   <div className="p-4 rounded-lg bg-card border border-border/80 shadow-xs space-y-3.5">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5 border-b border-border/40 pb-2">
-                      <User className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" /> Father's Information
+                      <User className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" /> Father&apos;s Information
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">Father's Name</Label>
+                        <Label className="text-xs font-semibold text-foreground/90">Father&apos;s Name</Label>
                         <Input
                           value={editFormData.fatherName || ""}
                           onChange={e => setEditFormData({ ...editFormData, fatherName: e.target.value })}
@@ -706,7 +830,7 @@ export function EditStudentDialog({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">Father's Contact</Label>
+                        <Label className="text-xs font-semibold text-foreground/90">Father&apos;s Contact</Label>
                         <Input
                           type="tel"
                           value={editFormData.fatherMobile || ""}
@@ -716,7 +840,7 @@ export function EditStudentDialog({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">Father's Email</Label>
+                        <Label className="text-xs font-semibold text-foreground/90">Father&apos;s Email</Label>
                         <Input
                           type="email"
                           value={editFormData.fatherEmail || ""}
@@ -725,11 +849,11 @@ export function EditStudentDialog({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">Father's Occupation</Label>
-                        <Input
+                        <Label className="text-xs font-semibold text-foreground/90">Father&apos;s Occupation</Label>
+                        <OccupationSelect
                           value={editFormData.fatherOccupation || ""}
-                          onChange={e => setEditFormData({ ...editFormData, fatherOccupation: e.target.value })}
-                          placeholder="Occupation / Profession"
+                          onChange={(v) => setEditFormData({ ...editFormData, fatherOccupation: v })}
+                          placeholder="Select occupation"
                         />
                       </div>
                     </div>
@@ -738,11 +862,11 @@ export function EditStudentDialog({
                   {/* Card 3: Mother's Information */}
                   <div className="p-4 rounded-lg bg-card border border-border/80 shadow-xs space-y-3.5">
                     <h4 className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5 border-b border-border/40 pb-2">
-                      <User className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" /> Mother's Information
+                      <User className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" /> Mother&apos;s Information
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">Mother's Name</Label>
+                        <Label className="text-xs font-semibold text-foreground/90">Mother&apos;s Name</Label>
                         <Input
                           value={editFormData.motherName || ""}
                           onChange={e => setEditFormData({ ...editFormData, motherName: e.target.value })}
@@ -750,7 +874,7 @@ export function EditStudentDialog({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">Mother's Contact</Label>
+                        <Label className="text-xs font-semibold text-foreground/90">Mother&apos;s Contact</Label>
                         <Input
                           type="tel"
                           value={editFormData.motherMobile || ""}
@@ -760,7 +884,7 @@ export function EditStudentDialog({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">Mother's Email</Label>
+                        <Label className="text-xs font-semibold text-foreground/90">Mother&apos;s Email</Label>
                         <Input
                           type="email"
                           value={editFormData.motherEmail || ""}
@@ -769,11 +893,11 @@ export function EditStudentDialog({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">Mother's Occupation</Label>
-                        <Input
+                        <Label className="text-xs font-semibold text-foreground/90">Mother&apos;s Occupation</Label>
+                        <OccupationSelect
                           value={editFormData.motherOccupation || ""}
-                          onChange={e => setEditFormData({ ...editFormData, motherOccupation: e.target.value })}
-                          placeholder="Occupation / Profession"
+                          onChange={(v) => setEditFormData({ ...editFormData, motherOccupation: v })}
+                          placeholder="Select occupation"
                         />
                       </div>
                     </div>
@@ -791,27 +915,11 @@ export function EditStudentDialog({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">House / Flat / Plot No</Label>
+                        <Label className="text-xs font-semibold text-foreground/90">State</Label>
                         <Input
-                          value={editFormData.presentHouseNo || ""}
-                          onChange={e => setEditFormData({ ...editFormData, presentHouseNo: e.target.value })}
-                          placeholder="e.g. Flat 402, Block B"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">Locality / Street</Label>
-                        <Input
-                          value={editFormData.presentLocality || ""}
-                          onChange={e => setEditFormData({ ...editFormData, presentLocality: e.target.value })}
-                          placeholder="e.g. Knowledge Park III"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">City / Town</Label>
-                        <Input
-                          value={editFormData.presentCity || ""}
-                          onChange={e => setEditFormData({ ...editFormData, presentCity: e.target.value })}
-                          placeholder="e.g. Greater Noida"
+                          value={editFormData.presentState || ""}
+                          onChange={e => setEditFormData({ ...editFormData, presentState: e.target.value })}
+                          placeholder="e.g. Uttar Pradesh"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -823,11 +931,43 @@ export function EditStudentDialog({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">State</Label>
+                        <Label className="text-xs font-semibold text-foreground/90">Tehsil / Sub-District</Label>
                         <Input
-                          value={editFormData.presentState || ""}
-                          onChange={e => setEditFormData({ ...editFormData, presentState: e.target.value })}
-                          placeholder="e.g. Uttar Pradesh"
+                          value={editFormData.presentTehsil || ""}
+                          onChange={e => setEditFormData({ ...editFormData, presentTehsil: e.target.value })}
+                          placeholder="e.g. Dadri / Sadar"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-foreground/90">Block / Sector / PO</Label>
+                        <Input
+                          value={editFormData.presentBlock || ""}
+                          onChange={e => setEditFormData({ ...editFormData, presentBlock: e.target.value })}
+                          placeholder="e.g. Alpha-1 / Dankaur PO"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-foreground/90">City / Gram Panchayat</Label>
+                        <Input
+                          value={editFormData.presentCity || ""}
+                          onChange={e => setEditFormData({ ...editFormData, presentCity: e.target.value })}
+                          placeholder="e.g. Greater Noida / Rampur GP"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-foreground/90">Village / Locality</Label>
+                        <Input
+                          value={editFormData.presentLocality || ""}
+                          onChange={e => setEditFormData({ ...editFormData, presentLocality: e.target.value })}
+                          placeholder="e.g. Knowledge Park III / Village Rampur"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-foreground/90">House / Ward / Flat No.</Label>
+                        <Input
+                          value={editFormData.presentHouseNo || ""}
+                          onChange={e => setEditFormData({ ...editFormData, presentHouseNo: e.target.value })}
+                          placeholder="e.g. Room 204 / Ward 4"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -866,27 +1006,11 @@ export function EditStudentDialog({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">House / Flat / Plot No</Label>
+                        <Label className="text-xs font-semibold text-foreground/90">State</Label>
                         <Input
-                          value={editFormData.permanentHouseNo || ""}
-                          onChange={e => setEditFormData({ ...editFormData, permanentHouseNo: e.target.value })}
-                          placeholder="e.g. House No 12"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">Locality / Street</Label>
-                        <Input
-                          value={editFormData.permanentLocality || ""}
-                          onChange={e => setEditFormData({ ...editFormData, permanentLocality: e.target.value })}
-                          placeholder="e.g. Civil Lines"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">City / Town</Label>
-                        <Input
-                          value={editFormData.permanentCity || ""}
-                          onChange={e => setEditFormData({ ...editFormData, permanentCity: e.target.value })}
-                          placeholder="e.g. Lucknow"
+                          value={editFormData.permanentState || ""}
+                          onChange={e => setEditFormData({ ...editFormData, permanentState: e.target.value })}
+                          placeholder="e.g. Uttar Pradesh"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -898,11 +1022,43 @@ export function EditStudentDialog({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-foreground/90">State</Label>
+                        <Label className="text-xs font-semibold text-foreground/90">Tehsil / Sub-District</Label>
                         <Input
-                          value={editFormData.permanentState || ""}
-                          onChange={e => setEditFormData({ ...editFormData, permanentState: e.target.value })}
-                          placeholder="e.g. Uttar Pradesh"
+                          value={editFormData.permanentTehsil || ""}
+                          onChange={e => setEditFormData({ ...editFormData, permanentTehsil: e.target.value })}
+                          placeholder="e.g. Sadar / Dadri"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-foreground/90">Block / Sector / PO</Label>
+                        <Input
+                          value={editFormData.permanentBlock || ""}
+                          onChange={e => setEditFormData({ ...editFormData, permanentBlock: e.target.value })}
+                          placeholder="e.g. Sector 18 / Dankaur PO"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-foreground/90">City / Gram Panchayat</Label>
+                        <Input
+                          value={editFormData.permanentCity || ""}
+                          onChange={e => setEditFormData({ ...editFormData, permanentCity: e.target.value })}
+                          placeholder="e.g. Lucknow / Rampur GP"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-foreground/90">Village / Locality</Label>
+                        <Input
+                          value={editFormData.permanentLocality || ""}
+                          onChange={e => setEditFormData({ ...editFormData, permanentLocality: e.target.value })}
+                          placeholder="e.g. Civil Lines / Village Rampur"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold text-foreground/90">House / Ward / Flat No.</Label>
+                        <Input
+                          value={editFormData.permanentHouseNo || ""}
+                          onChange={e => setEditFormData({ ...editFormData, permanentHouseNo: e.target.value })}
+                          placeholder="e.g. House No 12 / Ward 4"
                         />
                       </div>
                       <div className="space-y-1.5">

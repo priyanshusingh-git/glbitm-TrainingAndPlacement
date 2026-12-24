@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { ALL_BRANCH_CODES, LEGACY_BRANCH_OPTIONS } from "@/data/programs"
 import {
   Briefcase,
   Building2,
@@ -77,16 +78,9 @@ const AUDIENCE_TILES: Array<{
   { id: "INDIVIDUAL", label: "Individual", icon: UserCheck },
 ]
 
-const BRANCHES = [
-  "Computer Science and Engineering",
-  "Information Technology",
-  "Electronics and Communication Engineering",
-  "Mechanical Engineering",
-  "Civil Engineering",
-  "Electrical Engineering",
-  "Management Studies",
-  "Computer Applications",
-]
+const BRANCHES = Array.from(
+  new Set([...ALL_BRANCH_CODES, ...LEGACY_BRANCH_OPTIONS.map((b) => b.value)])
+)
 
 export function BroadcastComposerDialog({ onSent }: BroadcastComposerDialogProps) {
   const { toast } = useToast()
