@@ -68,8 +68,8 @@ export function RecentActivity({ activities }: RecentActivityProps) {
  }
 
  return (
- <Card className="overflow-hidden">
- <CardHeader className="flex flex-col gap-3 border-b border-border/60 bg-muted/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
+ <Card className="overflow-hidden py-0 gap-0">
+ <CardHeader className="flex flex-col gap-3 border-b border-border/60 bg-muted/10 py-4 sm:flex-row sm:items-center sm:justify-between">
  <CardTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
   <div className="rounded-sm border border-border/60 bg-primary/10 p-2 shadow-sm">
     <Activity className="h-5 w-5 text-primary" />

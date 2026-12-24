@@ -29,8 +29,8 @@ export function CompanySection({ companies }: CompanySectionProps) {
  const displayCompanies = companies || []; // defaultCompanies;
 
  return (
- <Card className="overflow-hidden border-border/50 bg-card">
-  <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-muted/10 pb-4">
+ <Card className="overflow-hidden border-border/50 bg-card py-0 gap-0">
+  <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-muted/10 py-4">
    <CardTitle className="flex items-center gap-2 text-lg font-bold tracking-tight">
      <div className="rounded-sm border border-border/60 bg-primary/10 p-2 shadow-sm">
        <Building2 className="h-5 w-5 text-primary" />

@@ -79,8 +79,8 @@ export function UpcomingDrivesPipeline({ drives }: { drives?: AdminDashboardData
   const list = drives || []
 
   return (
-    <Card className="overflow-hidden border-border/50 bg-card">
-      <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 bg-muted/10 pb-3.5">
+    <Card className="overflow-hidden border-border/50 bg-card py-0 gap-0">
+      <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 bg-muted/10 py-3.5">
         <CardTitle className="flex items-center gap-2 text-base font-bold tracking-tight">
           <div className="rounded-sm border border-border/60 bg-primary/10 p-1.5">
             <Briefcase className="h-4 w-4 text-primary" />
@@ -149,8 +149,8 @@ export function RecentStudentsSnapshot({ students }: { students?: AdminDashboard
   const list = students || []
 
   return (
-    <Card className="overflow-hidden border-border/50 bg-card">
-      <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 bg-muted/10 pb-3.5">
+    <Card className="overflow-hidden border-border/50 bg-card py-0 gap-0">
+      <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 bg-muted/10 py-3.5">
         <CardTitle className="flex items-center gap-2 text-base font-bold tracking-tight">
           <div className="rounded-sm border border-border/60 bg-primary/10 p-1.5">
             <GraduationCap className="h-4 w-4 text-primary" />

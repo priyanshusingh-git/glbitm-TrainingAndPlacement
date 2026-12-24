@@ -128,7 +128,6 @@ export default function AdminTrainersPage() {
  const formData = new FormData(e.target);
  const data = {
  name: formData.get('name'),
- email: formData.get('email'),
  trainerType: formData.get('trainerType'),
  specialization: formData.get('specialization'),
  department: formData.get('department'),
@@ -161,7 +160,6 @@ export default function AdminTrainersPage() {
  const formData = new FormData(e.target);
  const data = {
  name: formData.get('name'),
- email: formData.get('email'),
  trainerType: formData.get('trainerType'),
  specialization: formData.get('specialization'),
  department: formData.get('department'),
@@ -699,7 +697,10 @@ export default function AdminTrainersPage() {
  <AlertDialogFooter>
  <AlertDialogCancel disabled={isDeleting} onClick={() => setTrainerToDelete(null)}>Cancel</AlertDialogCancel>
  <AlertDialogAction
- onClick={handleConfirmDelete}
+ onClick={(e) => {
+ e.preventDefault();
+ void handleConfirmDelete();
+ }}
  disabled={isDeleting}
  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
  >

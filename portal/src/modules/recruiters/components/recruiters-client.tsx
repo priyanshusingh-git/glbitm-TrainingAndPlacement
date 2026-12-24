@@ -395,7 +395,7 @@ export default function RecruitersClient() {
         <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
           <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shrink-0">
+              <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-success/10 text-success border border-success/20 shrink-0">
                 <CheckCircle2 className="h-5 w-5" />
               </div>
               <div>

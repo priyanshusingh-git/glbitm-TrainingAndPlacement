@@ -42,8 +42,8 @@ export function TestsSection({ tests }: TestsSectionProps) {
 
 
  return (
- <Card className="overflow-hidden">
- <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 bg-muted/10">
+ <Card className="overflow-hidden py-0 gap-0">
+ <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 bg-muted/10 py-4">
  <CardTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
   <div className="rounded-md border border-border/60 bg-primary/10 p-2 shadow-sm">
     <FileText className="h-5 w-5 text-primary" />

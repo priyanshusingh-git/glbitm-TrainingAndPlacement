@@ -20,7 +20,40 @@ export default function SettingsPage() {
  const { toast } = useToast()
  const [loading, setLoading] = useState(true)
  const [saving, setSaving] = useState(false)
+ const [exporting, setExporting] = useState(false)
  const [settings, setSettings] = useState<any[]>([])
+
+ const handleExportBackup = async () => {
+  try {
+   setExporting(true)
+   const [students, companies, drives, groups] = await Promise.all([
+    api.get("/students", { fresh: true }).catch(() => []),
+    api.get("/companies", { fresh: true }).catch(() => []),
+    api.get("/placements", { fresh: true }).catch(() => []),
+    api.get("/training/groups", { fresh: true }).catch(() => []),
+   ])
+   const payload = {
+    exportedAt: new Date().toISOString(),
+    studentsCount: Array.isArray(students) ? students.length : 0,
+    companiesCount: Array.isArray(companies) ? companies.length : 0,
+    drivesCount: Array.isArray(drives) ? drives.length : 0,
+    groupsCount: Array.isArray(groups) ? groups.length : 0,
+    data: { students, companies, drives, groups },
+   }
+   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" })
+   const url = URL.createObjectURL(blob)
+   const a = document.createElement("a")
+   a.href = url
+   a.download = `tnp-erp-backup-${new Date().toISOString().slice(0, 10)}.json`
+   a.click()
+   URL.revokeObjectURL(url)
+   toast({ title: "Backup Exported", description: "Platform JSON snapshot downloaded." })
+  } catch (error: any) {
+   toast({ title: "Export Failed", description: error?.message || "Could not export backup.", variant: "destructive" })
+  } finally {
+   setExporting(false)
+  }
+ }
 
  // Group settings by category for easy access
  const getSettingValue = (key: string, defaultValue ="") => {
@@ -308,8 +341,9 @@ export default function SettingsPage() {
  <p className="font-medium">Export System Data</p>
  <p className="text-sm text-muted-foreground text-pretty">Download a full backup of students, companies, and training data.</p>
  </div>
- <Button variant="outline" disabled>
- <Download className="mr-2 h-4 w-4" /> Feature Coming Soon
+ <Button variant="outline" onClick={handleExportBackup} disabled={exporting} className="cursor-pointer">
+ {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+ {exporting ? "Exporting..." : "Export JSON Backup"}
  </Button>
  </div>
 

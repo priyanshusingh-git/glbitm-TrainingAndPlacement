@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authorize } from '@/lib/auth-middleware';
+import { authenticate, authorize, invalidateAuthUserCache } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { logAudit } from '@/services/audit.service';
+import { broadcastMessage } from '@/lib/realtime';
 
 export async function GET(
  req: NextRequest,
@@ -45,9 +46,9 @@ export async function PUT(
  try {
  const { id } = await params;
  const body = await req.json();
+ const name = typeof body.name === 'string' ? body.name.trim() : undefined;
+ const email = typeof body.email === 'string' && body.email.trim() ? body.email.trim().toLowerCase() : undefined;
  const {
- name,
- email,
  trainerType,
  specialization,
  department,
@@ -55,11 +56,23 @@ export async function PUT(
  experience
  } = body;
 
+ if (!name) {
+ return NextResponse.json({ error: 'Trainer name is required' }, { status: 400 });
+ }
+
+ const existing = await prisma.user.findFirst({
+ where: { id, role: 'TRAINER' },
+ select: { id: true }
+ });
+ if (!existing) {
+ return NextResponse.json({ error: 'Trainer not found' }, { status: 404 });
+ }
+
  const updatedTrainer = await prisma.user.update({
- where: { id: id, role: 'TRAINER' },
+ where: { id },
  data: {
  name,
- email,
+ ...(email ? { email } : {}),
  trainerProfile: {
  upsert: {
  create: { trainerType, specialization, department, mobileNo, experience },
@@ -71,6 +84,9 @@ export async function PUT(
  trainerProfile: true
  }
  });
+
+ invalidateAuthUserCache(id);
+ await broadcastMessage({ channel: 'admin_updates', event: 'trainer_updated', payload: { id } }).catch(() => {});
 
  // Audit Log
  const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
@@ -107,10 +123,57 @@ export async function DELETE(
  return NextResponse.json({ error: 'Trainer ID is required' }, { status: 400 });
  }
 
- // 1. Delete from Prisma (Cascades to TrainerProfile)
- await prisma.user.delete({
- where: { id: id, role: 'TRAINER' }
+ const existingTrainer = await prisma.user.findFirst({
+ where: { id, role: 'TRAINER' },
+ select: { id: true, name: true, email: true }
  });
+ if (!existingTrainer) {
+ return NextResponse.json({ error: 'Trainer not found' }, { status: 404 });
+ }
+
+ // Clean up all non-cascading foreign-key references inside a transaction
+ await prisma.$transaction(async (tx) => {
+ // 1. Remove group trainer assignments
+ await tx.trainerAssignment.deleteMany({ where: { trainerId: id } });
+
+ // 2. Clean up training sessions conducted by this trainer
+ const sessions = await tx.trainingSession.findMany({
+ where: { trainerId: id },
+ select: { id: true }
+ });
+ const sessionIds = sessions.map((s) => s.id);
+ if (sessionIds.length > 0) {
+ await tx.attendance.deleteMany({ where: { sessionId: { in: sessionIds } } });
+ await tx.sessionResource.deleteMany({ where: { sessionId: { in: sessionIds } } });
+ await tx.trainingSession.deleteMany({ where: { id: { in: sessionIds } } });
+ }
+
+ // 3. Clean up training batches instructed by this trainer
+ const batches = await tx.trainingBatch.findMany({
+ where: { instructorId: id },
+ select: { id: true }
+ });
+ const batchIds = batches.map((b) => b.id);
+ if (batchIds.length > 0) {
+ await tx.studentProfile.updateMany({
+ where: { batchId: { in: batchIds } },
+ data: { batchId: null }
+ });
+ await tx.attendance.deleteMany({ where: { batchId: { in: batchIds } } });
+ await tx.trainingBatch.deleteMany({ where: { id: { in: batchIds } } });
+ }
+
+ // 4. Clean up notifications and audit records tied to this user
+ await tx.notification.deleteMany({ where: { userId: id } });
+ await tx.authAuditLog.updateMany({ where: { userId: id }, data: { userId: null } });
+ await tx.auditLog.deleteMany({ where: { performedById: id } });
+
+ // 5. Finally delete the trainer user (cascades to TrainerProfile)
+ await tx.user.delete({ where: { id } });
+ });
+
+ invalidateAuthUserCache(id);
+ await broadcastMessage({ channel: 'admin_updates', event: 'trainer_deleted', payload: { id } }).catch(() => {});
 
  // 2. Audit Log
  const ipAddress = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;

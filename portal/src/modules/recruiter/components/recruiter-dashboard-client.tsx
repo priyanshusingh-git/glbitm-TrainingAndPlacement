@@ -362,7 +362,7 @@ export default function RecruiterDashboardClient() {
                           variant="outline"
                           className={cn(
                             "text-[10px] font-bold tracking-wider uppercase",
-                            ['PLACED', 'placed'].includes(app.status) ? "border-emerald-500 bg-emerald-500/10 text-emerald-700" :
+                            ['PLACED', 'placed'].includes(app.status) ? "border-success bg-success/10 text-success" :
                             ['OFFERED', 'offered'].includes(app.status) ? "border-amber-500 bg-amber-500/10 text-amber-700" :
                             "border-brown-800 bg-brown-800/10 text-brown-800"
                           )}

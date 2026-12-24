@@ -522,7 +522,7 @@ export default function PlacementsPage() {
 
                         {/* Criteria & Ineligibility reasons */}
                         {!isEligible && reasons.length > 0 ? (
-                          <div className="p-2.5 rounded-sm bg-rose-500/10 border border-rose-500/20 text-[11px] text-rose-800 space-y-1">
+                          <div className="p-2.5 rounded-sm bg-destructive/10 border border-destructive/20 text-[11px] text-destructive space-y-1">
                             <div className="flex items-center gap-1 font-bold">
                               <AlertTriangle className="h-3 w-3" /> Criteria Not Met:
                             </div>

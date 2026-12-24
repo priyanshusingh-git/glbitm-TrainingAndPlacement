@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, useEffect, use } from"react"
+import { useState, useEffect, useCallback, use } from "react"
 import { useRouter } from"next/navigation"
+import { useRealtime } from "@/contexts/ably-context"
 import {
  Card,
  CardContent,
@@ -105,6 +106,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  const router = useRouter();
  const { toast } = useToast();
  const { user } = useAuth();
+ const { client: ablyClient } = useRealtime();
 
  const [group, setGroup] = useState<any>(null);
  const [sessions, setSessions] = useState<any[]>([]);
@@ -124,6 +126,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  const [selectedSession, setSelectedSession] = useState<any>(null);
  const [isSubmitting, setIsSubmitting] = useState(false);
  const [isParsing, setIsParsing] = useState(false);
+ const [removingTrainerId, setRemovingTrainerId] = useState<string | null>(null);
 
  useEffect(() => {
  fetchGroupDetails();
@@ -131,6 +134,20 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  fetchTrainers();
  fetchAllStudents();
  }, [id]);
+
+ useEffect(() => {
+ if (!ablyClient || !id) return;
+ const channel = ablyClient.channels.get("admin_updates");
+ const onLiveUpdate = () => {
+ void fetchGroupDetails(true);
+ void fetchGroupSessions(true);
+ void fetchTrainers(true);
+ };
+ channel.subscribe(onLiveUpdate);
+ return () => {
+ channel.unsubscribe(onLiveUpdate);
+ };
+ }, [ablyClient, id]);
 
  const fetchGroupDetails = async (silent = false) => {
  if (!silent) setLoading(true);
@@ -145,18 +162,18 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  }
  };
 
- const fetchGroupSessions = async () => {
+ const fetchGroupSessions = async (silent = false) => {
  try {
- const data = await api.get(`/training/sessions?groupId=${id}`);
+ const data = await api.get(`/training/sessions?groupId=${id}`, { fresh: silent });
  setSessions(data);
  } catch (error) {
  console.error(error);
  }
  };
 
- const fetchTrainers = async () => {
+ const fetchTrainers = async (silent = false) => {
  try {
- const data = await api.get('/training/trainers');
+ const data = await api.get('/training/trainers', { fresh: silent });
  setTrainers(data || []);
  } catch (error) {
  console.error(error);
@@ -186,18 +203,18 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  };
 
  const handleRemoveTrainer = async (assignmentId: string) => {
- const previousGroup = { ...group };
- setGroup((prev: any) => ({
- ...prev,
- trainers: prev.trainers.filter((t: any) => t.id !== assignmentId)
- }));
-
+ setRemovingTrainerId(assignmentId);
  try {
  await api.delete(`/training/groups/assign-trainer?id=${assignmentId}`);
- toast({ title:"Success", description:"Trainer removed successfully" });
+ setGroup((prev: any) => prev ? ({
+ ...prev,
+ trainers: prev.trainers.filter((t: any) => t.id !== assignmentId)
+ }) : prev);
+ toast({ title: "Success", description: "Trainer removed successfully" });
  } catch (error: any) {
- setGroup(previousGroup);
- toast({ variant:"destructive", title:"Removal Failed", description: error.message });
+ toast({ variant: "destructive", title: "Removal Failed", description: error.message });
+ } finally {
+ setRemovingTrainerId(null);
  }
  };
 
@@ -657,10 +674,17 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  <Button
  variant="outline"
  size="sm"
+ disabled={removingTrainerId === t.id}
  onClick={() => handleRemoveTrainer(t.id)}
- className="h-10 px-6 rounded-md text-destructive hover:bg-destructive shadow-sm hover:text-white border-destructive/20 font-semibold text-xs transition-all"
+ className="h-10 px-6 rounded-md text-destructive hover:bg-destructive shadow-sm hover:text-white border-destructive/20 font-semibold text-xs transition-all cursor-pointer"
  >
- Remove Trainer
+ {removingTrainerId === t.id ? (
+ <span className="flex items-center gap-2">
+ <Loader2 className="h-3.5 w-3.5 animate-spin" /> Removing...
+ </span>
+ ) : (
+ "Remove Trainer"
+ )}
  </Button>
  </div>
  </CardContent>

@@ -6,6 +6,7 @@ import { generateStrongPassword } from '@/lib/password';
 import { sendWelcomeEmail } from '@/services/email.service';
 import { logger } from '@/lib/logger';
 import { logAudit } from '@/services/audit.service';
+import { broadcastMessage } from '@/lib/realtime';
 
 export async function GET(req: NextRequest) {
   const authResult = await authenticate(req);
@@ -18,7 +19,8 @@ export async function GET(req: NextRequest) {
 
     const trainers = await prisma.user.findMany({
       where: { role: 'TRAINER' },
-      include: { trainerProfile: true }
+      include: { trainerProfile: true },
+      orderBy: { createdAt: 'desc' }
     });
 
     return NextResponse.json(trainers);
@@ -34,7 +36,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { name, email, trainerType, specialization, department, mobileNo, experience } = body;
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const { trainerType, specialization, department, mobileNo, experience } = body;
 
     if (!name || !email) {
       return NextResponse.json({ error: 'Name and email are required' }, { status: 400 });
@@ -77,6 +81,8 @@ export async function POST(req: NextRequest) {
 
     // Send welcome email
     const emailSent = await sendWelcomeEmail(email, name, password);
+
+    await broadcastMessage({ channel: 'admin_updates', event: 'trainer_created', payload: { id: trainer.id } }).catch(() => {});
 
     return NextResponse.json({
       ...trainer,

@@ -28,6 +28,7 @@ import {
   MapPin,
   ClipboardCheck,
   GraduationCap,
+  Loader2,
 } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
@@ -183,6 +184,7 @@ export default function AdminTrainingPage() {
   const [selectedMasterName, setSelectedMasterName] = useState("")
   const [isCreatingIdentity, setIsCreatingIdentity] = useState(false)
   const [deletingIdentityId, setDeletingIdentityId] = useState<string | null>(null)
+  const [isDeletingGroup, setIsDeletingGroup] = useState(false)
 
   useEffect(() => {
     fetchStats()
@@ -199,6 +201,8 @@ export default function AdminTrainingPage() {
       void api.get("/training/stats", { fresh: true }).then(setStats).catch(() => {})
       void api.get("/training/groups", { fresh: true }).then((d) => setGroups(d || [])).catch(() => {})
       void api.get("/training/sessions", { fresh: true }).then((d) => setSessions(d || [])).catch(() => {})
+      void api.get("/training/trainers", { fresh: true }).then((d) => setTrainers(d || [])).catch(() => {})
+      void api.get("/training/group-masters", { fresh: true }).then((d) => setGroupMasters(d || [])).catch(() => {})
     }
     channel.subscribe(onGroupOrTrainingUpdate)
     return () => {
@@ -407,19 +411,26 @@ export default function AdminTrainingPage() {
     if (!deletingGroup) return
     const groupId = deletingGroup.id
     const previousGroups = [...groups]
-
-    setGroups((prev) => prev.filter((g) => g.id !== groupId))
-    setDeleteGroupOpen(false)
-    setDeletingGroup(null)
+    setIsDeletingGroup(true)
 
     try {
       await api.delete(`/training/groups/${groupId}`)
+      setGroups((prev) => prev.filter((g) => g.id !== groupId))
+      setDeleteGroupOpen(false)
+      setDeletingGroup(null)
       toast({ title: "Success", description: "Cohort deleted successfully" })
       fetchStats(true)
     } catch (error: any) {
-      if (error.message && error.message.includes("not found")) return
+      if (error.message && error.message.includes("not found")) {
+        setGroups((prev) => prev.filter((g) => g.id !== groupId))
+        setDeleteGroupOpen(false)
+        setDeletingGroup(null)
+        return
+      }
       setGroups(previousGroups)
       toast({ variant: "destructive", title: "Deletion Failed", description: error.message })
+    } finally {
+      setIsDeletingGroup(false)
     }
   }
 
@@ -1831,10 +1842,20 @@ export default function AdminTrainingPage() {
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDeleteGroup}
+              onClick={(e) => {
+                e.preventDefault()
+                void handleDeleteGroup()
+              }}
+              disabled={isDeletingGroup}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90 cursor-pointer"
             >
-              Delete Cohort
+              {isDeletingGroup ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Deleting...
+                </span>
+              ) : (
+                "Delete Cohort"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

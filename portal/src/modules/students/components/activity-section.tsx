@@ -34,8 +34,8 @@ export function ActivitySection({ activity }: ActivitySectionProps) {
  const totalProblems = codingActivity.reduce((acc, curr) => acc + curr.problems, 0);
 
  return (
- <Card className="overflow-hidden">
- <CardHeader className="border-b border-border/60 bg-muted/10">
+ <Card className="overflow-hidden py-0 gap-0">
+ <CardHeader className="border-b border-border/60 bg-muted/10 py-4">
  <CardTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
  <div className="rounded-md border border-border/60 bg-brown-800/10 p-2 shadow-sm">
  <Code2 className="h-5 w-5 text-brown-800" />

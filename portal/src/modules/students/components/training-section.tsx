@@ -15,8 +15,8 @@ export function TrainingSection({ training }: TrainingSectionProps) {
  const upcomingSessions = training?.upcomingSessions || [];
 
  return (
- <Card className="overflow-hidden group">
- <CardHeader className="border-b border-border/60 bg-muted/10">
+ <Card className="overflow-hidden group py-0 gap-0">
+ <CardHeader className="border-b border-border/60 bg-muted/10 py-4">
  <CardTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
   <div className="rounded-md border border-border/60 bg-primary/10 p-2 shadow-sm">
     <Users className="h-5 w-5 text-primary" />

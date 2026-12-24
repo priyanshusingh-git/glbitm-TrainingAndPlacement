@@ -67,7 +67,7 @@ export default function UpdatesPage() {
         </div>
 
         <TabsContent value={activeTab} className="mt-0">
-          <Card className="overflow-hidden border-border/70 shadow-sm">
+          <Card className="overflow-hidden border-border/70 shadow-sm py-0 gap-0">
             <CardContent className="p-0">
               {isLoading && notifications.length === 0 ? (
                 <div className="space-y-3 p-5" aria-label="Loading updates">

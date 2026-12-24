@@ -77,8 +77,8 @@ export function PlacementAnalytics({ analytics, placementRate = 0, branchDistrib
  }
 
  return (
- <Card className="overflow-hidden">
- <CardHeader className="flex flex-col justify-between gap-4 border-b border-border/60 bg-muted/10 pb-4 sm:flex-row sm:items-center">
+ <Card className="overflow-hidden py-0 gap-0">
+ <CardHeader className="flex flex-col justify-between gap-4 border-b border-border/60 bg-muted/10 py-4 sm:flex-row sm:items-center">
  <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
  <CardTitle className="flex items-center gap-2 text-lg font-semibold tracking-tight">
     <div className="rounded-sm border border-border/60 bg-primary/10 p-2 shadow-sm">

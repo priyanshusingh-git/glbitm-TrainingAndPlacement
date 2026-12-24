@@ -50,7 +50,7 @@ export function AdminOverview({ overview }: AdminOverviewProps) {
                 {value}
               </span>
               {config.key === "placedStudents" && typeof overview?.placementRate === "number" && (
-                <span className="rounded-sm border border-emerald-600/20 bg-emerald-600/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                <span className="rounded-sm border border-success/20 bg-success/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-success">
                   {overview.placementRate}% rate
                 </span>
               )}
