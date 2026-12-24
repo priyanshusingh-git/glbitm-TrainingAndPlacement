@@ -1,7 +1,8 @@
 "use client"
 
-import { useEffect, useState } from"react"
-import { api } from"@/lib/api"
+import { useCallback, useEffect, useState } from "react"
+import { api } from "@/lib/api"
+import { useRealtime } from "@/contexts/ably-context"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from"@/components/ui/card"
 import { Badge } from"@/components/ui/badge"
 import { Calendar, Clock, MapPin, Loader2, ArrowLeft, Video } from"lucide-react"
@@ -17,38 +18,42 @@ import { LoadingGrid } from "@/components/ui/loading-states"
 
 export default function TrainerSchedulePage() {
  const { user } = useAuth()
+ const { client: ablyClient } = useRealtime()
  const [sessions, setSessions] = useState<any[]>([])
  const [loading, setLoading] = useState(true)
  const [error, setError] = useState("")
 
- useEffect(() => {
- const fetchSchedule = async () => {
+ const fetchSchedule = useCallback(async (silent = false) => {
  if (!user) return;
  try {
- // Fetch all sessions for this trainer
- // We need to pass the trainer ID. Since we are logged in, 
- // the backend verifies the token but our generic /sessions 
- // endpoint allows filtering by trainerId.
- // However, we don't have the ID easily accessible in client 
- // unless we decode token or store it. 
- // Alternatively, we reuse the dashboard endpoint or 
- // make /sessions smart enough to filter by"me" if role is trainer.
- // Let's rely on the dashboard endpoint which returns UPCOMING and RECENT.
- // Ideally we want ALL. Let's update backend to support"my sessions".
- // For now, let's use the dashboard data which gives upcoming/recent.
- // OR better: use the sessions endpoint with a filter if we know our ID,
- // or update backend to infer it.
- // Let's try fetching dashboard data for now as a safe bet.
- const response = await api.get("/training/dashboard/trainer")
+ if (!silent) {
+ setLoading(true)
+ setError("")
+ }
+ const response = await api.get("/training/dashboard/trainer", { fresh: silent })
  setSessions([...response.upcomingSessions, ...response.recentSessions])
  } catch (err: any) {
- setError(err.message ||"Failed to load schedule")
+ if (!silent) setError(err.message || "Failed to load schedule")
  } finally {
- setLoading(false)
+ if (!silent) setLoading(false)
  }
- }
- fetchSchedule()
  }, [user])
+
+ useEffect(() => {
+ fetchSchedule()
+ }, [fetchSchedule])
+
+ useEffect(() => {
+ if (!ablyClient) return
+ const channel = ablyClient.channels.get("admin_updates")
+ const onLiveUpdate = () => {
+ void fetchSchedule(true)
+ }
+ channel.subscribe(onLiveUpdate)
+ return () => {
+ channel.unsubscribe(onLiveUpdate)
+ }
+ }, [ablyClient, fetchSchedule])
 
   if (loading) {
     return (
@@ -65,7 +70,7 @@ export default function TrainerSchedulePage() {
  return (
  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-6 text-center">
  <p className="text-sm text-destructive">Failed to load schedule: {error}</p>
- <Button className="mt-4" variant="outline" onClick={() => window.location.reload()}>
+ <Button className="mt-4" variant="outline" onClick={() => fetchSchedule(false)}>
  Retry
  </Button>
  </div>

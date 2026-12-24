@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from"react";
+import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 import { Heading } from "@/components/ui/heading";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from"@/components/ui/card";
@@ -14,6 +15,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { LoadingGrid } from "@/components/ui/loading-states";
 
 export default function StudentTestsPage() {
+ const router = useRouter();
  const [results, setResults] = useState<TestResult[]>([]);
  const [upcomingTests, setUpcomingTests] = useState<Test[]>([]);
  const [loading, setLoading] = useState(true);
@@ -138,7 +140,7 @@ export default function StudentTestsPage() {
  if (test.testUrl) {
  window.open(test.testUrl, '_blank');
  } else if ((test as any).questions?.length > 0 || (test as any)._count?.questions > 0) {
- window.location.href = `/student/tests/${test.id}`;
+ router.push(`/student/tests/${test.id}`);
  }
  }}
  disabled={!isOngoing}

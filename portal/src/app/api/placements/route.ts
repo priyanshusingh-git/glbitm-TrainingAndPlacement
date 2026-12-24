@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
       const eligibleDrives = drives.filter(
         (drive) =>
           evaluateStudentEligibility(student, drive).isEligible ||
-          (drive.applications && drive.applications.length > 0)
+          ('applications' in drive && Array.isArray(drive.applications) && drive.applications.length > 0)
       );
       return NextResponse.json(eligibleDrives);
     }

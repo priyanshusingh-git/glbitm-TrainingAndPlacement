@@ -132,16 +132,16 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  fetchAllStudents();
  }, [id]);
 
- const fetchGroupDetails = async () => {
- setLoading(true);
+ const fetchGroupDetails = async (silent = false) => {
+ if (!silent) setLoading(true);
  try {
- const data = await api.get(`/training/groups/${id}`);
+ const data = await api.get(`/training/groups/${id}`, { fresh: silent });
  setGroup(data);
  } catch (error) {
  console.error(error);
  toast({ variant:"destructive", title:"Error", description:"Failed to fetch group details" });
  } finally {
- setLoading(false);
+ if (!silent) setLoading(false);
  }
  };
 
@@ -703,7 +703,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  toast({ title:"Success", description: `${selectedStudentIds.length} students assigned successfully` });
  setAssignStudentOpen(false);
  setSelectedStudentIds([]);
- fetchGroupDetails();
+ fetchGroupDetails(true);
  } catch (error: any) {
  toast({ variant:"destructive", title:"Error", description: error.message ||"Failed to assign students" });
  } finally {
@@ -864,6 +864,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  >
  {student?.name || id}
  <button
+ type="button"
  onClick={() => setSelectedStudentIds(prev => prev.filter(sid => sid !== id))}
  className="flex h-4 w-4 items-center justify-center rounded-sm bg-background/35 transition-colors hover:bg-background/55"
  >
@@ -931,7 +932,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  setAssignTrainerOpen(false);
  setSelectedTrainerId(null);
  setSelectedTrainerType("");
- fetchGroupDetails();
+ fetchGroupDetails(true);
  } catch (error: any) {
  toast({ variant:"destructive", title:"Error", description: error.message ||"Failed to finalize assignment" });
  } finally {

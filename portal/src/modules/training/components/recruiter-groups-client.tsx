@@ -1,7 +1,8 @@
 "use client"
 
-import { useEffect, useState } from"react"
-import { api } from"@/lib/api"
+import { useCallback, useEffect, useState } from "react"
+import { api } from "@/lib/api"
+import { useRealtime } from "@/contexts/ably-context"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from"@/components/ui/card"
 import { Badge } from"@/components/ui/badge"
 import { Users, Loader2, ArrowLeft } from"lucide-react"
@@ -16,20 +17,38 @@ export default function TrainerGroupsPage() {
   const [assignments, setAssignments] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const { client: ablyClient } = useRealtime()
+
+  const fetchGroups = useCallback(async (silent = false) => {
+    try {
+      if (!silent) {
+        setLoading(true)
+        setError("")
+      }
+      const response = await api.get("/training/dashboard/trainer", { fresh: silent })
+      setAssignments(response.assignments)
+    } catch (err: any) {
+      if (!silent) setError(err.message || "Failed to load groups")
+    } finally {
+      if (!silent) setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
-    const fetchGroups = async () => {
-      try {
-        const response = await api.get("/training/dashboard/trainer")
-        setAssignments(response.assignments)
-      } catch (err: any) {
-        setError(err.message || "Failed to load groups")
-      } finally {
-        setLoading(false)
-      }
-    }
     fetchGroups()
-  }, [])
+  }, [fetchGroups])
+
+  useEffect(() => {
+    if (!ablyClient) return
+    const channel = ablyClient.channels.get("admin_updates")
+    const onLiveUpdate = () => {
+      void fetchGroups(true)
+    }
+    channel.subscribe(onLiveUpdate)
+    return () => {
+      channel.unsubscribe(onLiveUpdate)
+    }
+  }, [ablyClient, fetchGroups])
 
   if (loading) {
     return (
@@ -46,7 +65,7 @@ export default function TrainerGroupsPage() {
  return (
  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-6 text-center">
  <p className="text-sm text-destructive">Failed to load groups: {error}</p>
- <Button className="mt-4" variant="outline" onClick={() => window.location.reload()}>
+ <Button className="mt-4" variant="outline" onClick={() => fetchGroups(false)}>
  Retry
  </Button>
  </div>
@@ -71,7 +90,7 @@ export default function TrainerGroupsPage() {
  </div>
  ) : (
       assignments.map((assignment: any) => (
-        <Card key={assignment.id} className="dashboard-card overflow-hidden group">
+        <Card key={assignment.id} className="dashboard-card overflow-hidden group py-0 gap-0">
           <CardHeader className="pb-3 border-b border-border/50 bg-muted/10">
             <div className="flex justify-between items-start mb-2">
               <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-bold uppercase tracking-widest">{assignment.type}</Badge>

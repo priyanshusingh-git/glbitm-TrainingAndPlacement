@@ -363,7 +363,7 @@ export default function AdminPlacementsPage() {
         externalInstructions: "",
         externalCustomFields: "",
       })
-      fetchData()
+      fetchData(true)
     } catch (error: any) {
       toast({
         title: "Error creating drive",
@@ -396,7 +396,7 @@ export default function AdminPlacementsPage() {
       await api.patch(`/placements/${id}`, { status: newStatus })
       setDrives((prev) => prev.map((d) => (d.id === id ? { ...d, status: newStatus } : d)))
       toast({ title: "Status Updated", description: `Drive is now marked as ${newStatus}.` })
-      fetchData()
+      fetchData(true)
     } catch (error: any) {
       toast({ title: "Error", description: error.message || "Failed to update drive status", variant: "destructive" })
     }
@@ -409,7 +409,7 @@ export default function AdminPlacementsPage() {
     try {
       await api.delete(`/placements/${id}`)
       toast({ title: "Drive Deleted", description: "Placement drive and its candidate applications have been removed." })
-      fetchData()
+      fetchData(true)
     } catch (error: any) {
       toast({ title: "Delete Failed", description: error.message || "Failed to delete drive", variant: "destructive" })
     }
@@ -420,17 +420,14 @@ export default function AdminPlacementsPage() {
       return
     }
     try {
-      setLoading(true)
       const res = await api.post("/placements/clean-all", {})
       toast({
         title: "All Previous Drives Removed",
         description: `Successfully cleaned ${res.deletedDrives || 0} drive(s) and ${res.deletedApplications || 0} application(s).`,
       })
-      fetchData()
+      fetchData(true)
     } catch (error: any) {
       toast({ title: "Cleanup Error", description: error.message || "Failed to clean all drives", variant: "destructive" })
-    } finally {
-      setLoading(false)
     }
   }
 
@@ -1645,7 +1642,7 @@ export default function AdminPlacementsPage() {
             setIsDrawerOpen(false)
             setActiveDrive(null)
           }}
-          onDriveUpdated={fetchData}
+          onDriveUpdated={() => fetchData(true)}
         />
       )}
     </div>

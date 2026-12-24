@@ -233,24 +233,24 @@ export default function AdminTrainingPage() {
     return Array.from(merged).sort()
   }, [yearOptions, groups])
 
-  const fetchStats = async () => {
+  const fetchStats = async (silent = false) => {
     try {
-      const data = await api.get("/training/stats")
+      const data = await api.get("/training/stats", { fresh: silent })
       setStats(data)
     } catch (error) {
       console.error(error)
     }
   }
 
-  const fetchGroups = async () => {
-    setLoading(true)
+  const fetchGroups = async (silent = false) => {
+    if (!silent) setLoading(true)
     try {
-      const data = await api.get("/training/groups")
+      const data = await api.get("/training/groups", { fresh: silent })
       setGroups(data || [])
     } catch (error) {
       console.error(error)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
@@ -370,7 +370,7 @@ export default function AdminTrainingPage() {
             : "Cohort created successfully",
       })
       fetchGroupMasters()
-      fetchStats()
+      fetchStats(true)
     } catch (error: any) {
       setGroups((prev) => prev.filter((g) => !tempIds.includes(g.id)))
       toast({ variant: "destructive", title: "Creation Failed", description: error.message })
@@ -415,7 +415,7 @@ export default function AdminTrainingPage() {
     try {
       await api.delete(`/training/groups/${groupId}`)
       toast({ title: "Success", description: "Cohort deleted successfully" })
-      fetchStats()
+      fetchStats(true)
     } catch (error: any) {
       if (error.message && error.message.includes("not found")) return
       setGroups(previousGroups)
@@ -459,7 +459,7 @@ export default function AdminTrainingPage() {
         type,
       })
       toast({ title: "Success", description: "Trainer assigned successfully" })
-      fetchGroups()
+      fetchGroups(true)
     } catch (error: any) {
       setGroups(previousGroups)
       toast({ variant: "destructive", title: "Assignment Failed", description: error.message })
@@ -488,8 +488,8 @@ export default function AdminTrainingPage() {
         description: res.message || `Enrolled ${res.count ?? studentIds.length} student(s) into cohort`,
       })
       setAssignStudentOpen(false)
-      fetchGroups()
-      fetchStats()
+      fetchGroups(true)
+      fetchStats(true)
     } catch (error: any) {
       toast({ variant: "destructive", title: "Enrollment Failed", description: error.message })
     }

@@ -68,6 +68,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void refreshSession();
   }, [pathname, user]);
 
+  // Pre-warm CSRF token in the background once authenticated so mutations don't block
+  useEffect(() => {
+    if (user) {
+      void getCsrfState().catch(() => {});
+    }
+  }, [user]);
+
   const login = (nextUser: User) => {
     api.clearCache();
     hasFetchedRef.current = true;

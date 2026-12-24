@@ -10,7 +10,33 @@ import { useSidebar } from "@/components/layout/dashboard/dashboard-layout"
 import { studentNavItems, adminNavItems, trainerNavItems, recruiterNavItems } from "@/config/nav-items"
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { useAuth } from "@/contexts/auth-context"
+import { api } from "@/lib/api"
 import { LogOut, Loader2 } from "lucide-react"
+
+const ROUTE_PREFETCH_APIS: Record<string, string[]> = {
+  "/admin": ["/dashboard/admin"],
+  "/admin/students": ["/students"],
+  "/admin/placements": ["/placements", "/companies", "/placements/stats"],
+  "/admin/training": ["/training/groups", "/training/stats"],
+  "/admin/trainers": ["/training/trainers"],
+  "/admin/companies": ["/companies"],
+  "/admin/recruiters": ["/recruiters"],
+  "/admin/sessions": ["/training/sessions"],
+  "/student": ["/dashboard/student"],
+  "/student/placements": ["/placements", "/students/profile"],
+  "/student/profile": ["/students/profile"],
+  "/trainer": ["/training/dashboard/trainer"],
+  "/trainer/groups": ["/training/dashboard/trainer"],
+  "/trainer/schedule": ["/training/dashboard/trainer"],
+  "/recruiter": ["/recruiter/dashboard"],
+}
+
+function prefetchRouteData(href?: string) {
+  if (!href) return
+  const endpoints = ROUTE_PREFETCH_APIS[href]
+  if (!endpoints) return
+  endpoints.forEach((ep) => api.prefetch(ep))
+}
 
 interface SidebarProps {
   role: "student" | "admin" | "trainer" | "recruiter"
@@ -98,6 +124,8 @@ function NavContent({
               <Link
                 href={item.href}
                 prefetch={true}
+                onMouseEnter={() => prefetchRouteData(item.href)}
+                onFocus={() => prefetchRouteData(item.href)}
                 onClick={() => onLinkClick(item.href)}
                 className={cn(
                   "group relative flex items-center gap-3 rounded-md px-3 py-3 min-h-[44px] text-sm font-medium transition-colors duration-150 overflow-hidden border outline-none focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-500/40",

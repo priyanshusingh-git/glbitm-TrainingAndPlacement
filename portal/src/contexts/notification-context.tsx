@@ -42,11 +42,11 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  const fetchNotifications = useCallback(async () => {
+  const fetchNotifications = useCallback(async (fresh = false) => {
     if (!isAuthenticated) return;
     try {
       setIsLoading(true);
-      const data = await api.get('/notifications');
+      const data = await api.get('/notifications', { fresh });
       setNotifications(data);
     } catch (error) {
       // Silent failure — avoid cascading toasts on network blips
@@ -91,7 +91,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     const channel = ablyClient.channels.get(`user-${user.id}`);
 
     const onNotification = (event: { data?: unknown }) => {
-      fetchNotifications();
+      void fetchNotifications(true);
       const notification = event.data && typeof event.data === "object"
         ? event.data as Partial<Notification>
         : null;

@@ -107,13 +107,13 @@ export default function AdminSessionsPage() {
  fetchData();
  }, []);
 
- const fetchData = async () => {
- setLoading(true);
+ const fetchData = async (silent = false) => {
+ if (!silent) setLoading(true);
  try {
  const [sessionsData, groupsData, mastersData] = await Promise.all([
- api.get("/training/sessions"),
- api.get("/training/groups"),
- api.get("/training/group-masters")
+ api.get("/training/sessions", { fresh: silent }),
+ api.get("/training/groups", { fresh: silent }),
+ api.get("/training/group-masters", { fresh: silent })
  ]);
  setSessions(sessionsData);
  setGroups(groupsData);
@@ -125,7 +125,7 @@ export default function AdminSessionsPage() {
  variant:"destructive"
  });
  } finally {
- setLoading(false);
+ if (!silent) setLoading(false);
  }
  };
 
@@ -440,7 +440,7 @@ export default function AdminSessionsPage() {
  <SessionWizard
  isOpen={createDialogOpen}
  onClose={() => setCreateDialogOpen(false)}
- onSuccess={fetchData}
+ onSuccess={() => fetchData(true)}
  groups={groups}
  />
  </div>

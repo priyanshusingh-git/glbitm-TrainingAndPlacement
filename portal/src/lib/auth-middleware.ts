@@ -25,7 +25,7 @@ type CachedDbUser = {
   suspendedReason: string | null
 }
 
-const AUTH_USER_CACHE_TTL_MS = 10_000
+const AUTH_USER_CACHE_TTL_MS = 30_000
 const authUserCache = new Map<string, { user: CachedDbUser; expiresAt: number }>()
 
 export function invalidateAuthUserCache(userId: string) {

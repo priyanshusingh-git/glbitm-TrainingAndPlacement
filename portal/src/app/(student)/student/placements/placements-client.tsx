@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect, useState, useMemo } from "react"
+import Link from "next/link"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -189,14 +190,14 @@ export default function PlacementsPage() {
         title: "Application Submitted 🎉",
         description: "Your application has been registered successfully. Check the Applied Drives tab for your live progress tracker.",
       })
-      fetchInitialData()
+      fetchDrives(true)
     } catch (error: any) {
       toast({
         title: "Application Failed",
         description: error.message || "Failed to apply for this placement drive.",
         variant: "destructive",
       })
-      fetchInitialData()
+      fetchDrives(true)
     } finally {
       setApplyingId(null)
     }
@@ -942,9 +943,9 @@ export default function PlacementsPage() {
                     </p>
                     <p className="text-muted-foreground">
                       Add your resume link in{" "}
-                      <a href="/student/profile" className="font-semibold text-brown-800 dark:text-amber-400 underline">
+                      <Link href="/student/profile" className="font-semibold text-brown-800 dark:text-amber-400 underline">
                         My Profile
-                      </a>{" "}
+                      </Link>{" "}
                       before submitting this application.
                     </p>
                   </div>

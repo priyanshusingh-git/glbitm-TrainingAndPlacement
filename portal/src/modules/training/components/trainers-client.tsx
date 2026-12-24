@@ -1,8 +1,10 @@
 "use client"
 
-import { useState, useEffect } from"react"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from"@/components/ui/card"
+import { useState, useEffect, useCallback } from "react"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Heading } from "@/components/ui/heading"
+import { PageHeader } from "@/components/layout/page-header"
+import { useRealtime } from "@/contexts/ably-context"
 import { Button } from"@/components/ui/button"
 import { Input } from"@/components/ui/input"
 import { Label } from"@/components/ui/label"
@@ -68,6 +70,7 @@ import {
 
 export default function AdminTrainersPage() {
  const { toast } = useToast();
+ const { client: ablyClient } = useRealtime();
  const [trainers, setTrainers] = useState<any[]>([]);
  const [loading, setLoading] = useState(true);
  const [createTrainerOpen, setCreateTrainerOpen] = useState(false);
@@ -87,24 +90,38 @@ export default function AdminTrainersPage() {
 
 
 
- useEffect(() => {
- fetchTrainers();
- }, []);
-
- const fetchTrainers = async () => {
+ const fetchTrainers = useCallback(async (silent = false) => {
  try {
- setLoading(true);
+ if (!silent) setLoading(true);
  setFetchError(false);
- const data = await api.get('/training/trainers');
+ const data = await api.get('/training/trainers', { fresh: silent });
  setTrainers(data);
  } catch (error) {
  console.error(error);
+ if (!silent) {
  setFetchError(true);
  toast({ variant:"destructive", title:"Error", description:"Failed to fetch trainers" });
+ }
  } finally {
- setLoading(false);
+ if (!silent) setLoading(false);
  }
- }
+ }, [toast]);
+
+ useEffect(() => {
+ fetchTrainers();
+ }, [fetchTrainers]);
+
+ useEffect(() => {
+ if (!ablyClient) return;
+ const channel = ablyClient.channels.get("admin_updates");
+ const onLiveUpdate = () => {
+ void fetchTrainers(true);
+ };
+ channel.subscribe(onLiveUpdate);
+ return () => {
+ channel.unsubscribe(onLiveUpdate);
+ };
+ }, [ablyClient, fetchTrainers]);
 
  const handleCreateTrainer = async (e: any) => {
  e.preventDefault();
@@ -129,7 +146,7 @@ export default function AdminTrainersPage() {
  }
 
  setCreateTrainerOpen(false);
- fetchTrainers();
+ fetchTrainers(true);
  } catch (error: any) {
  toast({ variant:"destructive", title:"Error", description: error.message });
  } finally {
@@ -157,7 +174,7 @@ export default function AdminTrainersPage() {
  await api.put(`/training/trainers/${editingTrainer.id}`, data);
  toast({ title:"Success", description:"Trainer updated successfully" });
  setEditTrainerOpen(false);
- fetchTrainers();
+ fetchTrainers(true);
  } catch (error: any) {
  toast({ variant:"destructive", title:"Error", description: error.message });
  } finally {
@@ -171,7 +188,7 @@ export default function AdminTrainersPage() {
  setIsDeleting(true);
  await api.delete(`/training/trainers/${trainerToDelete}`);
  toast({ title:"Success", description:"Trainer deleted" });
- fetchTrainers();
+ fetchTrainers(true);
  } catch (error: any) {
  toast({ variant:"destructive", title:"Error", description: error.message });
  } finally {
@@ -206,15 +223,17 @@ export default function AdminTrainersPage() {
 
 
  return (
- <div className="space-y-6">
- <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
- <div>
- <Heading variant="page-title">Manage Trainers</Heading>
- </div>
+ <div className="space-y-6 pb-8">
+ <PageHeader
+ title="Manage Trainers"
+ description="Onboard, organize, and manage CDC technical, aptitude, and soft-skills trainers."
+ className="mb-6"
+ action={
  <Button onClick={() => setCreateTrainerOpen(true)}>
  <UserPlus className="mr-2 h-4 w-4" /> Add New Trainer
  </Button>
- </div>
+ }
+ />
 
  <Card>
  <CardHeader>
@@ -248,6 +267,20 @@ export default function AdminTrainersPage() {
  <SelectItem value="Other">Other</SelectItem>
  </SelectContent>
  </Select>
+ {(searchQuery || trainerTypeFilter !== "all") && (
+ <Button
+ type="button"
+ variant="ghost"
+ size="sm"
+ onClick={() => {
+ setSearchQuery("");
+ setTrainerTypeFilter("all");
+ }}
+ className="h-9 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+ >
+ <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset
+ </Button>
+ )}
  </div>
  </div>
  </CardHeader>
@@ -263,7 +296,7 @@ export default function AdminTrainersPage() {
  </div>
   <Heading variant="card-title" as="h3" className="text-destructive">Connection Error</Heading>
  <p className="text-muted-foreground max-w-sm mx-auto mb-6">We couldn't reach the server to load trainer records.</p>
- <Button onClick={fetchTrainers} variant="outline" className="gap-2">
+ <Button onClick={() => fetchTrainers()} variant="outline" className="gap-2">
  <RotateCcw className="h-4 w-4" />
  Retry Loading
  </Button>
@@ -320,7 +353,7 @@ export default function AdminTrainersPage() {
  )}
  </TableCell>
  <TableCell className="text-center">
- <Badge className="bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 border-emerald-500/20 px-2 py-0.5 rounded-full text-[10px] uppercase font-bold">
+ <Badge className="bg-success/10 text-success hover:bg-success/20 border-success/20 px-2 py-0.5 rounded-full text-[10px] uppercase font-bold">
  Active
  </Badge>
  </TableCell>
@@ -393,6 +426,20 @@ export default function AdminTrainersPage() {
  <SelectItem value="Other">Other</SelectItem>
  </SelectContent>
  </Select>
+ {(searchQuery || trainerTypeFilter !== "all") && (
+ <Button
+ type="button"
+ variant="ghost"
+ size="sm"
+ onClick={() => {
+ setSearchQuery("");
+ setTrainerTypeFilter("all");
+ }}
+ className="h-9 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+ >
+ <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset
+ </Button>
+ )}
  </div>
  <div className="space-y-1.5 col-span-2 md:col-span-1">
  <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Email <span className="text-destructive">*</span></Label>
@@ -486,6 +533,20 @@ export default function AdminTrainersPage() {
  <SelectItem value="Other">Other</SelectItem>
  </SelectContent>
  </Select>
+ {(searchQuery || trainerTypeFilter !== "all") && (
+ <Button
+ type="button"
+ variant="ghost"
+ size="sm"
+ onClick={() => {
+ setSearchQuery("");
+ setTrainerTypeFilter("all");
+ }}
+ className="h-9 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+ >
+ <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset
+ </Button>
+ )}
  </div>
  <div className="space-y-1.5">
  <Label className="text-xs font-bold uppercase tracking-wider text-foreground">Email <span className="text-destructive">*</span></Label>
@@ -577,7 +638,7 @@ export default function AdminTrainersPage() {
  <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
  <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
  <div className="flex items-center gap-3">
- <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shrink-0">
+ <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-success/10 text-success border border-success/20 shrink-0">
  <CheckCircle2 className="h-5 w-5" />
  </div>
  <div>

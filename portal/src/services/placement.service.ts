@@ -9,38 +9,45 @@ import { logger } from '@/lib/logger';
  */
 
 export const getPlacementDrives = async (studentId?: string) => {
-  const drives = await prisma.placementDrive.findMany({
-    orderBy: { date: 'asc' },
-    include: {
-      company: true,
-      applications: studentId
-        ? {
-            where: { studentId },
-          }
-        : true,
-      _count: {
-        select: { applications: true },
-      },
-    },
-  });
-
   if (studentId) {
-    return drives;
+    return prisma.placementDrive.findMany({
+      orderBy: { date: 'asc' },
+      include: {
+        company: true,
+        applications: {
+          where: { studentId },
+        },
+        _count: {
+          select: { applications: true },
+        },
+      },
+    });
   }
 
-  const students = await prisma.studentProfile.findMany({
-    where: { user: { role: 'STUDENT' } },
-    select: {
-      cgpa: true,
-      branch: true,
-      year: true,
-      class10Percentage: true,
-      class12Percentage: true,
-      semesterResults: {
-        select: { sgpa: true, backlogs: true },
+  const [drives, students] = await Promise.all([
+    prisma.placementDrive.findMany({
+      orderBy: { date: 'asc' },
+      include: {
+        company: true,
+        _count: {
+          select: { applications: true },
+        },
       },
-    },
-  });
+    }),
+    prisma.studentProfile.findMany({
+      where: { user: { role: 'STUDENT' } },
+      select: {
+        cgpa: true,
+        branch: true,
+        year: true,
+        class10Percentage: true,
+        class12Percentage: true,
+        semesterResults: {
+          select: { sgpa: true, backlogs: true },
+        },
+      },
+    }),
+  ]);
 
   return drives.map((drive) => ({
     ...drive,

@@ -90,15 +90,15 @@ export default function CompaniesPage() {
   fetchCompanies()
   }, [])
 
- const fetchCompanies = async () => {
+ const fetchCompanies = async (silent = false) => {
  try {
- setLoading(true)
- const data = await api.get('/companies')
+ if (!silent) setLoading(true)
+ const data = await api.get('/companies', { fresh: silent })
  setCompanies(data)
  } catch (error) {
  console.error("Failed to fetch companies:", error)
  } finally {
- setLoading(false)
+ if (!silent) setLoading(false)
  }
  }
 
@@ -112,7 +112,7 @@ export default function CompaniesPage() {
  setSubmitting(true)
  await api.post('/companies', formData)
  setIsDialogOpen(false)
- fetchCompanies()
+ fetchCompanies(true)
  } catch (error) { } finally { setSubmitting(false) }
  }
 

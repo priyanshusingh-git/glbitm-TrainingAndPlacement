@@ -89,19 +89,19 @@ export default function RecruitersClient() {
     fetchData()
   }, [])
 
-  const fetchData = async () => {
+  const fetchData = async (silent = false) => {
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       const [recruitersData, companiesData] = await Promise.all([
-        api.get("/recruiters"),
-        api.get("/companies"),
+        api.get("/recruiters", { fresh: silent }),
+        api.get("/companies", { fresh: silent }),
       ])
       setRecruiters(recruitersData)
       setCompanies(companiesData)
     } catch (error) {
       toast({ title: "Error", description: "Failed to load recruiters", variant: "destructive" })
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
@@ -120,7 +120,7 @@ export default function RecruitersClient() {
         setCredentials(res.credentials)
         setCredentialsOpen(true)
       }
-      fetchData()
+      fetchData(true)
     } catch (error: any) {
       toast({ title: "Error", description: error.message || "Failed to create recruiter", variant: "destructive" })
     } finally {
@@ -135,7 +135,7 @@ export default function RecruitersClient() {
       await api.delete(`/recruiters/${deleteId}`)
       toast({ title: "Recruiter deleted" })
       setDeleteId(null)
-      fetchData()
+      fetchData(true)
     } catch (error: any) {
       toast({ title: "Error", description: error.message || "Failed to delete", variant: "destructive" })
     } finally {
@@ -152,7 +152,7 @@ export default function RecruitersClient() {
       toast({
         title: recruiter.isSuspended ? "Account reinstated" : "Account suspended",
       })
-      fetchData()
+      fetchData(true)
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" })
     }

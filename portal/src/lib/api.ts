@@ -212,6 +212,13 @@ export const api = {
     return startNetworkFetch();
   },
 
+  prefetch: (endpoint: string, ttlMs = DEFAULT_CACHE_TTL_MS) => {
+    const cached = memoryCache.get(endpoint);
+    if (cached && Date.now() - cached.cachedAt < ttlMs) return;
+    if (inFlightRequests.has(endpoint)) return;
+    void api.get(endpoint, { ttlMs, skipRedirect: true }).catch(() => {});
+  },
+
   post: async (endpoint: string, data: any, options: ApiOptions = {}) => {
     invalidateMatchingCache(endpoint);
     const isFormData = data instanceof FormData;
