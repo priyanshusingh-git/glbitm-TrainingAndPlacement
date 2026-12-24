@@ -52,6 +52,7 @@ interface NavContentProps {
   navItems: any[]
   isCollapsed: boolean
   activePathname: string
+  pendingPathname: string | null
   activeLoggingOut: boolean
   onLinkClick: (href: string) => void
   onLogout: () => void
@@ -62,6 +63,7 @@ function NavContent({
   navItems,
   isCollapsed,
   activePathname,
+  pendingPathname,
   activeLoggingOut,
   onLinkClick,
   onLogout,
@@ -183,7 +185,10 @@ function NavContent({
                 >
                   {item.label}
                 </span>
-                {item.count && !isCollapsed && (
+                {pendingPathname === item.href && !isCollapsed && (
+                  <Loader2 className="ml-auto h-3.5 w-3.5 shrink-0 animate-spin text-amber-400" />
+                )}
+                {item.count && !isCollapsed && pendingPathname !== item.href && (
                   <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-brown-950">
                     {item.count}
                   </span>
@@ -328,7 +333,8 @@ export function Sidebar({ role }: SidebarProps) {
     setMobileOpen(false)
   }, [pathname, setMobileOpen])
 
-  const activePathname = pendingNav && pendingNav.from === pathname ? pendingNav.target : pathname
+  const pendingPathname = pendingNav && pendingNav.from === pathname ? pendingNav.target : null
+  const activePathname = pendingPathname || pathname
   const effectiveCollapsed = collapsed && !isPeeking
 
   return (
@@ -348,6 +354,7 @@ export function Sidebar({ role }: SidebarProps) {
           navItems={navItems}
           isCollapsed={effectiveCollapsed}
           activePathname={activePathname}
+          pendingPathname={pendingPathname}
           activeLoggingOut={activeLoggingOut}
           onLinkClick={handleLinkClick}
           onLogout={handleLogout}
@@ -383,6 +390,7 @@ export function Sidebar({ role }: SidebarProps) {
             navItems={navItems}
             isCollapsed={false}
             activePathname={activePathname}
+            pendingPathname={pendingPathname}
             activeLoggingOut={activeLoggingOut}
             onLinkClick={handleLinkClick}
             onLogout={handleLogout}

@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import { startNavigationProgress } from "@/components/layout/navigation-progress"
 import { api } from "@/lib/api"
 import { useRealtime } from "@/contexts/ably-context"
 import { useToast } from "@/hooks/use-toast"
@@ -57,6 +59,10 @@ const TIER_OPTIONS = ["Core", "Dream", "Super Dream", "Mass Recruiter"]
 export default function CompaniesClient() {
   const { toast } = useToast()
   const { client: ablyClient } = useRealtime()
+  const router = useRouter()
+  const pathname = usePathname()
+  const [openingHub, setOpeningHub] = useState<{ from: string; companyId: string } | null>(null)
+  const activeOpeningHubId = openingHub && openingHub.from === pathname ? openingHub.companyId : null
 
   const [companies, setCompanies] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -361,8 +367,24 @@ export default function CompaniesClient() {
                         </TableCell>
                         <TableCell className="text-right">
                           <Button size="sm" variant="outline" asChild className="h-8 text-xs gap-1 font-semibold">
-                            <Link href={`/admin/companies/${c.id}`}>
-                              Manage Hub <ArrowRight className="h-3 w-3" />
+                            <Link
+                              href={`/admin/companies/${c.id}`}
+                              onMouseEnter={() => router.prefetch(`/admin/companies/${c.id}`)}
+                              onFocus={() => router.prefetch(`/admin/companies/${c.id}`)}
+                              onClick={() => {
+                                setOpeningHub({ from: pathname, companyId: c.id })
+                                startNavigationProgress()
+                              }}
+                            >
+                              {activeOpeningHubId === c.id ? (
+                                <>
+                                  <Loader2 className="h-3 w-3 animate-spin" /> Opening...
+                                </>
+                              ) : (
+                                <>
+                                  Manage Hub <ArrowRight className="h-3 w-3" />
+                                </>
+                              )}
                             </Link>
                           </Button>
                         </TableCell>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from"react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { startNavigationProgress } from "@/components/layout/navigation-progress"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from"@/components/ui/card"
 import { Badge } from"@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -1474,7 +1475,7 @@ export default function StudentsClient() {
                           <DropdownMenuContent align="end" className="w-[180px]">
                             <DropdownMenuLabel className="text-[10px] uppercase tracking-widest text-muted-foreground font-black">Actions</DropdownMenuLabel>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => router.push(`/admin/students/${student.id}/profile`)} className="text-xs font-bold gap-2 cursor-pointer">
+                            <DropdownMenuItem onClick={() => { startNavigationProgress(); router.push(`/admin/students/${student.id}/profile`) }} className="text-xs font-bold gap-2 cursor-pointer">
                               <Eye className="h-3.5 w-3.5 text-brown-600" /> View Profile
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => { setEditingStudentId(student.id); setEditOpen(true); }} className="text-xs font-bold gap-2 cursor-pointer">
@@ -1773,7 +1774,7 @@ export default function StudentsClient() {
  <Button
  variant="outline"
  className="mt-6 font-bold"
- onClick={() => router.push(`/admin/students/${editingStudentId}/profile`)}
+ onClick={() => { startNavigationProgress(); router.push(`/admin/students/${editingStudentId}/profile`) }}
  >
  Go to Full Profile
  </Button>

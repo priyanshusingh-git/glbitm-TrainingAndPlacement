@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState, useMemo } from "react"
 import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import { startNavigationProgress } from "@/components/layout/navigation-progress"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -168,6 +170,16 @@ export default function AdminPlacementsPage() {
 
   const { toast } = useToast()
   const { client: ablyClient } = useRealtime()
+  const router = useRouter()
+  const pathname = usePathname()
+  const [openingPipeline, setOpeningPipeline] = useState<{ from: string; driveId: string } | null>(null)
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null)
+  const activeOpeningDriveId = openingPipeline && openingPipeline.from === pathname ? openingPipeline.driveId : null
+
+  const handleOpenPipeline = (driveId: string) => {
+    setOpeningPipeline({ from: pathname, driveId })
+    startNavigationProgress()
+  }
 
   useEffect(() => {
     fetchData()
@@ -416,13 +428,20 @@ export default function AdminPlacementsPage() {
   }
 
   const handleStatusUpdate = async (id: string, newStatus: string) => {
+    const previous = drives.find((d) => d.id === id)?.status
+    setUpdatingStatusId(id)
+    setDrives((prev) => prev.map((d) => (d.id === id ? { ...d, status: newStatus } : d)))
     try {
       await api.patch(`/placements/${id}`, { status: newStatus })
-      setDrives((prev) => prev.map((d) => (d.id === id ? { ...d, status: newStatus } : d)))
       toast({ title: "Status Updated", description: `Drive is now marked as ${newStatus}.` })
-      fetchData(true)
+      void fetchData(true)
     } catch (error: any) {
+      if (previous !== undefined) {
+        setDrives((prev) => prev.map((d) => (d.id === id ? { ...d, status: previous } : d)))
+      }
       toast({ title: "Error", description: error.message || "Failed to update drive status", variant: "destructive" })
+    } finally {
+      setUpdatingStatusId(null)
     }
   }
 
@@ -1561,12 +1580,31 @@ export default function AdminPlacementsPage() {
 
                 {/* Card Actions */}
                 <div className="p-4 pt-3 border-t border-border/40 mt-3 flex items-center justify-between gap-2">
-                  <Link href={`/admin/placements/${drive.id}`} className="flex-1">
+                  <Link
+                    href={`/admin/placements/${drive.id}`}
+                    className="flex-1"
+                    onMouseEnter={() => router.prefetch(`/admin/placements/${drive.id}`)}
+                    onFocus={() => router.prefetch(`/admin/placements/${drive.id}`)}
+                    onClick={() => handleOpenPipeline(drive.id)}
+                  >
                     <Button
                       size="sm"
+                      disabled={activeOpeningDriveId === drive.id || updatingStatusId === drive.id}
                       className="w-full h-10 sm:h-9 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer gap-1.5"
                     >
-                      <Layers className="h-3.5 w-3.5" /> Manage Pipeline ({applicantCount})
+                      {activeOpeningDriveId === drive.id ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Opening Pipeline...
+                        </>
+                      ) : updatingStatusId === drive.id ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Updating...
+                        </>
+                      ) : (
+                        <>
+                          <Layers className="h-3.5 w-3.5" /> Manage Pipeline ({applicantCount})
+                        </>
+                      )}
                     </Button>
                   </Link>
 
@@ -1675,12 +1713,28 @@ export default function AdminPlacementsPage() {
                   </TableCell>
                   <TableCell className="text-right pr-6">
                     <div className="flex items-center justify-end gap-1.5">
-                      <Link href={`/admin/placements/${drive.id}`}>
+                      <Link
+                        href={`/admin/placements/${drive.id}`}
+                        onMouseEnter={() => router.prefetch(`/admin/placements/${drive.id}`)}
+                        onFocus={() => router.prefetch(`/admin/placements/${drive.id}`)}
+                        onClick={() => handleOpenPipeline(drive.id)}
+                      >
                         <Button
                           size="sm"
-                          className="h-8 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
+                          disabled={activeOpeningDriveId === drive.id || updatingStatusId === drive.id}
+                          className="h-8 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer gap-1.5"
                         >
-                          Manage Pipeline
+                          {activeOpeningDriveId === drive.id ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Opening...
+                            </>
+                          ) : updatingStatusId === drive.id ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Updating...
+                            </>
+                          ) : (
+                            "Manage Pipeline"
+                          )}
                         </Button>
                       </Link>
                       <DropdownMenu>

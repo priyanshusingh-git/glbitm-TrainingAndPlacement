@@ -163,6 +163,24 @@ function invalidateMatchingCache(endpoint: string) {
       memoryCache.delete(key);
     }
   }
+  for (const key of Array.from(inFlightRequests.keys())) {
+    const keyPath = key.split("?")[0];
+    const matchesPrefix = Array.from(parentPrefixes).some(
+      (prefix) => keyPath === prefix || keyPath.startsWith(`${prefix}/`) || prefix.startsWith(`${keyPath}/`)
+    );
+    const touchesDashboard =
+      keyPath.includes("dashboard") &&
+      (baseKey.includes("portfolio") ||
+        baseKey.includes("placements") ||
+        baseKey.includes("training") ||
+        baseKey.includes("students") ||
+        baseKey.includes("companies") ||
+        baseKey.includes("messages"));
+
+    if (matchesPrefix || touchesDashboard) {
+      inFlightRequests.delete(key);
+    }
+  }
 }
 
 export const api = {
@@ -178,10 +196,11 @@ export const api = {
 
     // Helper to fetch and update cache
     const startNetworkFetch = () => {
-      if (inFlightRequests.has(endpoint)) {
+      if (!options.fresh && inFlightRequests.has(endpoint)) {
         return inFlightRequests.get(endpoint)!;
       }
-      const fetchPromise = (async () => {
+      let fetchPromise: Promise<any> | null = null;
+      fetchPromise = (async () => {
         try {
           const res = await fetch(`${API_URL}${endpoint}`, {
             method: "GET",
@@ -189,15 +208,20 @@ export const api = {
               ...getHeaders(false),
             },
             credentials: "include",
+            ...(options.fresh ? { cache: "no-store" as RequestCache } : {}),
           });
           const data = await handleResponse(res, options.skipRedirect);
-          memoryCache.set(endpoint, {
-            data,
-            cachedAt: Date.now(),
-          });
+          if (fetchPromise && inFlightRequests.get(endpoint) === fetchPromise) {
+            memoryCache.set(endpoint, {
+              data,
+              cachedAt: Date.now(),
+            });
+          }
           return data;
         } finally {
-          inFlightRequests.delete(endpoint);
+          if (fetchPromise && inFlightRequests.get(endpoint) === fetchPromise) {
+            inFlightRequests.delete(endpoint);
+          }
         }
       })();
       inFlightRequests.set(endpoint, fetchPromise);

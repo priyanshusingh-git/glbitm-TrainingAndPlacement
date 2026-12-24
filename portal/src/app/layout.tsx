@@ -1,4 +1,4 @@
-import React from"react"
+import React, { Suspense } from "react"
 import type { Metadata, Viewport } from 'next'
 import { Analytics } from '@vercel/analytics/next'
 import { cn } from "@/lib/utils"
@@ -41,6 +41,7 @@ import { NotificationProvider } from"@/contexts/notification-context"
 import { AblyRealtimeProvider } from "@/contexts/ably-context"
 import { Toaster } from"@/components/ui/toaster"
 import { FloatingNavActions } from "@/components/layout/floating-nav-actions"
+import { NavigationProgress } from "@/components/layout/navigation-progress"
 
 const fraunces = Fraunces({
  subsets: ["latin"],
@@ -72,6 +73,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={cn(fraunces.variable, inter.variable, firaCode.variable, "scroll-smooth")}>
       <body suppressHydrationWarning className="font-body antialiased text-foreground selection:bg-amber-500/20">
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
         <AuthProvider>
           <AblyRealtimeProvider>
             <NotificationProvider>

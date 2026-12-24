@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { startNavigationProgress } from "@/components/layout/navigation-progress"
 import { Card, CardContent } from "@/components/ui/card"
 import { Heading } from "@/components/ui/heading"
 import { Badge } from "@/components/ui/badge"
@@ -793,7 +794,7 @@ export default function AdminTrainingPage() {
             <div className="lg:col-span-7">
               <CohortCoverageMatrix
                 groups={groups}
-                onOpenGroup={(id) => router.push(`/admin/training/groups/${id}`)}
+                onOpenGroup={(id) => { startNavigationProgress(); router.push(`/admin/training/groups/${id}`) }}
                 onAssignTrainer={(id) => {
                   setSelectedGroup(id)
                   setAssignTrainerOpen(true)

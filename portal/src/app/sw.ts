@@ -5,7 +5,6 @@ import {
   NetworkFirst,
   NetworkOnly,
   Serwist,
-  StaleWhileRevalidate,
 } from 'serwist'
 
 declare const self: any
@@ -31,8 +30,9 @@ const serwist = new Serwist({
       matcher: ({ sameOrigin, url: { pathname } }) =>
         sameOrigin &&
         /^\/api\/(?:placements|students|training|dashboard|notifications)(?:\/|$)/.test(pathname),
-      handler: new StaleWhileRevalidate({
+      handler: new NetworkFirst({
         cacheName: 'api-data',
+        networkTimeoutSeconds: 4,
         plugins: [
           new ExpirationPlugin({ maxAgeSeconds: 30 * 60 }),
         ],

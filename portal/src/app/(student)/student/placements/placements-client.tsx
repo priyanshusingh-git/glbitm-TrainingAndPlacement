@@ -186,12 +186,38 @@ export default function PlacementsPage() {
         )
       )
 
-      await api.post("/placements/apply", { driveId, ...(extraPayload || {}) })
+      const createdApplication: any = await api.post("/placements/apply", { driveId, ...(extraPayload || {}) })
+
+      // Immediately persist the real application returned by the server in local state
+      const appliedRecord =
+        createdApplication && createdApplication.id
+          ? createdApplication
+          : {
+              id: "temp-app-id",
+              driveId,
+              status: "applied",
+              appliedAt: new Date().toISOString(),
+            }
+
+      setDrives((prevDrives) =>
+        prevDrives.map((d) =>
+          d.id === driveId
+            ? {
+                ...d,
+                applications: [appliedRecord],
+              }
+            : d
+        )
+      )
+      setSelectedDetailDrive((prev: any) =>
+        prev && prev.id === driveId ? { ...prev, applications: [appliedRecord] } : prev
+      )
+
       toast({
         title: "Application Submitted 🎉",
         description: "Your application has been registered successfully. Check the Applied Drives tab for your live progress tracker.",
       })
-      fetchDrives(true)
+      void fetchDrives(true)
     } catch (error: any) {
       toast({
         title: "Application Failed",
