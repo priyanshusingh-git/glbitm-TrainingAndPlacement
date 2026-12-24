@@ -6,7 +6,7 @@ import { logger } from "@/lib/logger"
 import { createProblemResponse } from "@/lib/problem-details"
 import { getIpAddress, getRequestId, getUserAgent } from "@/lib/request-context"
 import { SESSION_COOKIE_NAME } from "@/lib/role-cookie"
-import { verifyServerSession } from "@/lib/session"
+import { clearSessionCookies, verifyServerSession } from "@/lib/session"
 
 export type AuthUser = {
  id: string
@@ -58,12 +58,14 @@ export async function authenticate(req: NextRequest): Promise<AuthUser | NextRes
       userAgent: getUserAgent(req),
       error,
     })
-    return createProblemResponse(req, {
+    const response = createProblemResponse(req, {
       status: 401,
       code: "INVALID_SESSION",
       title: "Authentication failed",
       detail: "Your session is invalid or has expired.",
     })
+    clearSessionCookies(response)
+    return response
   }
 
   const userId = decodedToken.uid
@@ -79,12 +81,14 @@ export async function authenticate(req: NextRequest): Promise<AuthUser | NextRes
       userAgent: getUserAgent(req),
       uid: userId,
     })
-    return createProblemResponse(req, {
+    const response = createProblemResponse(req, {
       status: 401,
       code: "INVALID_SESSION",
       title: "Authentication failed",
       detail: "Your session is invalid or has expired.",
     })
+    clearSessionCookies(response)
+    return response
   }
 
   let dbUser: CachedDbUser | null = null
@@ -135,12 +139,14 @@ export async function authenticate(req: NextRequest): Promise<AuthUser | NextRes
       userAgent: getUserAgent(req),
       uid: userId,
     })
-    return createProblemResponse(req, {
+    const response = createProblemResponse(req, {
       status: 401,
       code: "INVALID_SESSION",
       title: "Authentication failed",
       detail: "Your session is invalid or has expired.",
     })
+    clearSessionCookies(response)
+    return response
   }
 
   if (dbUser.isSuspended) {
@@ -154,12 +160,14 @@ export async function authenticate(req: NextRequest): Promise<AuthUser | NextRes
   }
 
   if (decodedToken.sessionVersion !== dbUser.sessionVersion) {
-    return createProblemResponse(req, {
+    const response = createProblemResponse(req, {
       status: 401,
       code: "INVALID_SESSION",
       title: "Authentication failed",
       detail: "Your session is invalid or has expired.",
     })
+    clearSessionCookies(response)
+    return response
   }
 
   return {

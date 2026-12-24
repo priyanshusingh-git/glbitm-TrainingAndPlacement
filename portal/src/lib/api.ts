@@ -27,6 +27,7 @@ type CsrfState = {
 
 let csrfStateCache: CsrfState | null = null;
 let csrfStatePromise: Promise<CsrfState> | null = null;
+let isRedirectingToLogin = false;
 
 // ─── CLIENT-SIDE IN-MEMORY SWR CACHE ──────────────────────────────────────────
 interface CacheRecord<T = any> {
@@ -71,9 +72,10 @@ const handleResponse = async (res: Response, skipRedirect = false) => {
       memoryCache.clear();
       if (typeof window !== 'undefined' && !skipRedirect) {
         const isLoginPage = window.location.pathname === "/login";
-        if (!isLoginPage) {
+        if (!isLoginPage && !isRedirectingToLogin) {
+          isRedirectingToLogin = true;
           sessionStorage.setItem("sessionExpired", "true");
-          window.location.href = "/login";
+          window.location.replace("/login?expired=1");
         }
       }
       nextError.message = "Session expired. Please log in again.";

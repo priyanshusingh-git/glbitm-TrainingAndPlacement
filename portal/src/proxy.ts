@@ -172,6 +172,13 @@ export async function proxy(request: NextRequest) {
     console.error("[middleware] Rate limiter unavailable:", error)
   }
 
+  // Break any redirect loop if the client explicitly flagged a revoked/expired session on /login
+  if (path === "/login" && url.searchParams.get("expired") === "1") {
+    const response = NextResponse.next()
+    clearSessionCookies(response)
+    return finalizeResponse(response, requestId)
+  }
+
   if (session && (path === "/" || path === "/login")) {
     url.pathname = session.mustChangePassword ? "/change-password" : getDashboardPath(session.role)
     return finalizeResponse(NextResponse.redirect(url), requestId)
