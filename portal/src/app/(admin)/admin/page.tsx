@@ -35,15 +35,18 @@ export default function AdminDashboardPage() {
     fetchData();
   }, [fetchData]);
 
-  // Listen for real-time student updates to refresh data instantly
+  // Listen for real-time student, drive, and training updates to refresh data instantly
   useEffect(() => {
     if (!client) return;
-    const channel = client.channels.get("admin-activity");
+    const activityChannel = client.channels.get("admin-activity");
+    const updatesChannel = client.channels.get("admin_updates");
 
     const onUpdate = () => fetchData();
-    channel.subscribe("student-update", onUpdate);
+    activityChannel.subscribe("student-update", onUpdate);
+    updatesChannel.subscribe(onUpdate);
     return () => {
-      channel.unsubscribe("student-update", onUpdate);
+      activityChannel.unsubscribe("student-update", onUpdate);
+      updatesChannel.unsubscribe(onUpdate);
     };
   }, [client, fetchData]);
 
@@ -54,7 +57,7 @@ export default function AdminDashboardPage() {
         <PageHeader
           title="Dashboard"
           description="Orchestrate placements, CDC training cohorts, corporate partners, and student readiness."
-          className="mb-0"
+          className="mb-6"
           action={<BroadcastComposerDialog />}
         />
       </div>

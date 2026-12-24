@@ -3,6 +3,7 @@ import prisma from '@/lib/db';
 import { authorize } from '@/lib/auth-middleware';
 import { logger } from '@/lib/logger';
 import { logAudit } from '@/services/audit.service';
+import { broadcastMessage } from '@/lib/realtime';
 
 interface PreviewStudent {
   id: string;
@@ -151,6 +152,11 @@ export async function POST(req: NextRequest) {
           toSemester: details.fromSemester,
         },
       });
+
+      await Promise.allSettled([
+        broadcastMessage({ channel: 'admin-activity', event: 'student-update', payload: { kind: 'promotion_rollback' } }),
+        broadcastMessage({ channel: 'admin_updates', event: 'students_updated', payload: { kind: 'promotion_rollback' } }),
+      ]);
 
       return NextResponse.json({
         message: `Rolled back ${previousStates.length} student(s) to Semester ${details.fromSemester}`,
@@ -357,6 +363,11 @@ export async function POST(req: NextRequest) {
           previousStates,
         },
       });
+
+      await Promise.allSettled([
+        broadcastMessage({ channel: 'admin-activity', event: 'student-update', payload: { kind: 'promotion' } }),
+        broadcastMessage({ channel: 'admin_updates', event: 'students_updated', payload: { kind: 'promotion' } }),
+      ]);
 
       return NextResponse.json({
         promotionId: audit?.id ?? null,

@@ -3,7 +3,8 @@ import { authorize } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { broadcastMessage } from '@/lib/realtime';
-import { evaluateStudentEligibility } from '@/lib/eligibility';
+import { evaluateStudentEligibility, parseExternalPortalConfig } from '@/lib/eligibility';
+import { logAudit } from '@/services/audit.service';
 
 export async function POST(req: NextRequest) {
   const authResult = await authorize(req, ['STUDENT']);
@@ -11,7 +12,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const { driveId } = body;
+    const {
+      driveId,
+      externalApplicationId,
+      externalEmail,
+      proofUrl,
+      customResponses,
+    } = body;
 
     if (!driveId) {
       return NextResponse.json({ error: 'driveId is required' }, { status: 400 });
@@ -41,6 +48,22 @@ export async function POST(req: NextRequest) {
 
     if (drive.status === 'completed') {
       return NextResponse.json({ error: 'This placement drive is already completed and closed for applications.' }, { status: 400 });
+    }
+
+    if (drive.status === 'paused') {
+      return NextResponse.json({ error: 'Applications for this placement drive are currently paused by the T&P Cell.' }, { status: 400 });
+    }
+
+    if (drive.status === 'closed') {
+      return NextResponse.json({ error: 'This placement drive has been closed for new applications.' }, { status: 400 });
+    }
+
+    if (drive.deadline && new Date(drive.deadline) < new Date()) {
+      return NextResponse.json({ error: 'The application deadline for this placement drive has passed.' }, { status: 400 });
+    }
+
+    if (!student.resumeLink || !student.resumeLink.trim()) {
+      return NextResponse.json({ error: 'Please add your resume link in My Profile before applying to placement drives.' }, { status: 400 });
     }
 
     // Check if already applied
@@ -75,6 +98,43 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // 1.5 External Portal Validation (for companies like Capgemini, Cognizant, TCS, etc.)
+    const externalPortal = parseExternalPortalConfig(drive.eligibilityCriteria);
+    const trimmedExternalId =
+      typeof externalApplicationId === 'string' ? externalApplicationId.trim() : '';
+    const trimmedExternalEmail =
+      typeof externalEmail === 'string' ? externalEmail.trim() : '';
+    const trimmedProofUrl =
+      typeof proofUrl === 'string' ? proofUrl.trim() : '';
+
+    if (externalPortal.required) {
+      if (!trimmedExternalId) {
+        return NextResponse.json({
+          error: `${externalPortal.idLabel || 'External Application ID'} is required for this company drive.`
+        }, { status: 400 });
+      }
+      if (externalPortal.requireEmail && !trimmedExternalEmail) {
+        return NextResponse.json({
+          error: 'Registered company portal email is required for this drive.'
+        }, { status: 400 });
+      }
+      if (externalPortal.requireProofUrl && !trimmedProofUrl) {
+        return NextResponse.json({
+          error: 'Confirmation screenshot / proof link is required for this drive.'
+        }, { status: 400 });
+      }
+      if (externalPortal.customFields && externalPortal.customFields.length > 0) {
+        for (const field of externalPortal.customFields) {
+          const val = customResponses?.[field];
+          if (!val || !String(val).trim()) {
+            return NextResponse.json({
+              error: `Please provide "${field}" required by the company.`
+            }, { status: 400 });
+          }
+        }
+      }
+    }
+
     // Create Application
     const application = await prisma.application.create({
       data: {
@@ -86,6 +146,25 @@ export async function POST(req: NextRequest) {
         drive: { include: { company: true } }
       }
     });
+
+    if (externalPortal.required) {
+      await logAudit({
+        action: 'CREATE',
+        entityType: 'APPLICATION',
+        entityId: application.id,
+        performedById: authResult.id,
+        details: {
+          kind: 'EXTERNAL_APPLICATION',
+          driveId,
+          applicationId: application.id,
+          idLabel: externalPortal.idLabel || 'External Application ID',
+          externalApplicationId: trimmedExternalId,
+          externalEmail: trimmedExternalEmail || null,
+          proofUrl: trimmedProofUrl || null,
+          customResponses: customResponses || {},
+        },
+      });
+    }
 
     // Send Real-Time Confirmation Notification
     try {
@@ -103,6 +182,19 @@ export async function POST(req: NextRequest) {
         event: 'notification',
         payload: notif
       });
+
+      await Promise.allSettled([
+        broadcastMessage({
+          channel: 'admin-activity',
+          event: 'student-update',
+          payload: { studentId: student.id, action: 'DRIVE_APPLICATION', driveId },
+        }),
+        broadcastMessage({
+          channel: 'admin_updates',
+          event: 'drive_updated',
+          payload: { driveId, action: 'DRIVE_APPLICATION' },
+        }),
+      ]);
     } catch (notifErr) {
       logger.warn('Failed to send application confirmation notification:', notifErr);
     }

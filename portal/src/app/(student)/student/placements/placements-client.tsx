@@ -32,7 +32,8 @@ import {
   AlertTriangle,
   FileText,
   ExternalLink,
-  ShieldCheck
+  ShieldCheck,
+  Bookmark,
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { api } from "@/lib/api"
@@ -42,21 +43,47 @@ import { EnhancedEmpty } from "@/components/ui/enhanced-empty"
 import { LoadingGrid } from "@/components/ui/loading-states"
 import { PlacementPipeline, Stage } from "@/modules/students/components/placement-pipeline"
 import { useNotifications } from "@/contexts/notification-context"
+import { useRealtime } from "@/contexts/ably-context"
 import { cn } from "@/lib/utils"
-import { evaluateStudentEligibility, parseEligibilityCriteria } from "@/lib/eligibility"
+import { evaluateStudentEligibility, parseEligibilityCriteria, parseExternalPortalConfig, parseOfferDetails } from "@/lib/eligibility"
+import { buildStudentTimelineStages } from "@/lib/drive-stages"
 
 export default function PlacementsPage() {
   const [drives, setDrives] = useState<any[]>([])
   const [studentProfile, setStudentProfile] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
+  const [activeTab, setActiveTab] = useState("all")
+  const [driveChipFilter, setDriveChipFilter] = useState<"all" | "open" | "closing" | "saved">("all")
+  const [savedDriveIds, setSavedDriveIds] = useState<string[]>([])
   const [applyingId, setApplyingId] = useState<string | null>(null)
   const { toast } = useToast()
   const { notifications } = useNotifications()
+  const { client: ablyClient } = useRealtime()
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem("student_saved_drives")
+      if (raw) setSavedDriveIds(JSON.parse(raw))
+    } catch {
+      // Ignore storage error
+    }
     fetchInitialData()
   }, [])
+
+  const toggleSaveDrive = (driveId: string) => {
+    setSavedDriveIds((prev) => {
+      const next = prev.includes(driveId)
+        ? prev.filter((id) => id !== driveId)
+        : [...prev, driveId]
+      try {
+        localStorage.setItem("student_saved_drives", JSON.stringify(next))
+      } catch {
+        // Ignore storage error
+      }
+      return next
+    })
+  }
 
   // Auto-refresh drives when a new notification arrives
   useEffect(() => {
@@ -64,6 +91,17 @@ export default function PlacementsPage() {
       fetchDrives(true)
     }
   }, [notifications.length])
+
+  // Real-time drive status updates (paused, closed, reopened, new drive)
+  useEffect(() => {
+    if (!ablyClient) return
+    const channel = ablyClient.channels.get("placements_updates")
+    const onDriveChange = () => fetchDrives(true)
+    channel.subscribe(onDriveChange)
+    return () => {
+      channel.unsubscribe(onDriveChange)
+    }
+  }, [ablyClient])
 
   const fetchInitialData = async () => {
     try {
@@ -89,7 +127,7 @@ export default function PlacementsPage() {
   const fetchDrives = async (silent = false) => {
     try {
       if (!silent) setLoading(true)
-      const data = await api.get("/placements")
+      const data = await api.get("/placements", { fresh: silent })
       setDrives(Array.isArray(data) ? data : [])
     } catch (error) {
       console.error(error)
@@ -99,8 +137,31 @@ export default function PlacementsPage() {
   }
 
   const [selectedDetailDrive, setSelectedDetailDrive] = useState<any | null>(null)
+  const [confirmApplyDrive, setConfirmApplyDrive] = useState<any | null>(null)
+  const [externalAppId, setExternalAppId] = useState("")
+  const [externalEmail, setExternalEmail] = useState("")
+  const [externalProofUrl, setExternalProofUrl] = useState("")
+  const [externalCustomResponses, setExternalCustomResponses] = useState<Record<string, string>>({})
+  const [externalConfirmed, setExternalConfirmed] = useState(false)
 
-  const handleApply = async (driveId: string) => {
+  const openConfirmModal = (drive: any) => {
+    setExternalAppId("")
+    setExternalEmail("")
+    setExternalProofUrl("")
+    setExternalCustomResponses({})
+    setExternalConfirmed(false)
+    setConfirmApplyDrive(drive)
+  }
+
+  const handleApply = async (
+    driveId: string,
+    extraPayload?: {
+      externalApplicationId?: string
+      externalEmail?: string
+      proofUrl?: string
+      customResponses?: Record<string, string>
+    }
+  ) => {
     try {
       setApplyingId(driveId)
 
@@ -123,7 +184,7 @@ export default function PlacementsPage() {
         )
       )
 
-      await api.post("/placements/apply", { driveId })
+      await api.post("/placements/apply", { driveId, ...(extraPayload || {}) })
       toast({
         title: "Application Submitted 🎉",
         description: "Your application has been registered successfully. Check the Applied Drives tab for your live progress tracker.",
@@ -156,11 +217,26 @@ export default function PlacementsPage() {
     )
   }, [drives, searchQuery])
 
-  const activeDrives = filteredDrives.filter(
+  const baseActiveDrives = filteredDrives.filter(
     (d) =>
       d.status !== "completed" &&
       (evaluateEligibility(d).isEligible || (d.applications && d.applications.length > 0))
   )
+  const isClosingSoon = (d: any) => {
+    if (!d.deadline) return false
+    const diff = new Date(d.deadline).getTime() - Date.now()
+    return diff > 0 && diff <= 7 * 24 * 60 * 60 * 1000
+  }
+  const activeDrives = baseActiveDrives.filter((d) => {
+    const isApplied = d.applications && d.applications.length > 0
+    if (driveChipFilter === "open") return !isApplied && (!d.deadline || new Date(d.deadline) >= new Date())
+    if (driveChipFilter === "closing") return !isApplied && isClosingSoon(d)
+    if (driveChipFilter === "saved") return savedDriveIds.includes(d.id)
+    return true
+  })
+  const closingSoonCount = baseActiveDrives.filter(
+    (d) => !(d.applications && d.applications.length > 0) && isClosingSoon(d)
+  ).length
   const appliedDrives = filteredDrives.filter((d) => d.applications && d.applications.length > 0)
 
   // Map application status to multi-round stage timeline
@@ -210,8 +286,76 @@ export default function PlacementsPage() {
         description="Explore active campus recruitment drives, verify your cutoffs, and track your multi-round application progress in real time."
       />
 
-      {/* Search Bar */}
-      <div className="flex items-center gap-3">
+      {/* Interactive KPI Telemetry Strip */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          {
+            label: "Eligible Drives",
+            value: baseActiveDrives.length,
+            sub: "Open to your profile",
+            icon: Briefcase,
+            onClick: () => {
+              setActiveTab("all")
+              setDriveChipFilter("all")
+            },
+          },
+          {
+            label: "My Applications",
+            value: appliedDrives.length,
+            sub: "Live stage tracking",
+            icon: Clock,
+            onClick: () => setActiveTab("applied"),
+          },
+          {
+            label: "Closing Soon",
+            value: closingSoonCount,
+            sub: "Deadlines within 7 days",
+            icon: AlertTriangle,
+            onClick: () => {
+              setActiveTab("all")
+              setDriveChipFilter("closing")
+            },
+          },
+          {
+            label: "Saved Drives",
+            value: savedDriveIds.length,
+            sub: "Shortlisted to prep",
+            icon: Bookmark,
+            onClick: () => {
+              setActiveTab("all")
+              setDriveChipFilter("saved")
+            },
+          },
+        ].map((kpi) => {
+          const Icon = kpi.icon
+          return (
+            <button
+              key={kpi.label}
+              type="button"
+              onClick={kpi.onClick}
+              className="group flex items-center justify-between gap-3 rounded-md border border-border/70 bg-card px-4 py-3 text-left shadow-xs transition-all hover:border-brown-800/40 hover:bg-muted/20 cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-brown-800/20 bg-brown-800/10 text-brown-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-400">
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {kpi.label}
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground/80">{kpi.sub}</p>
+                </div>
+              </div>
+              <span className="font-display text-xl font-bold tabular-nums text-foreground">
+                {kpi.value}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Search Bar & Interactive Filter Chips */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -221,9 +365,36 @@ export default function PlacementsPage() {
             className="pl-9 h-10 text-xs sm:text-sm bg-card border-border/70"
           />
         </div>
+
+        {activeTab === "all" && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "open", label: "Open to Apply" },
+                { id: "closing", label: `Closing Soon (${closingSoonCount})` },
+                { id: "saved", label: `Saved (${savedDriveIds.length})` },
+              ] as const
+            ).map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setDriveChipFilter(chip.id)}
+                className={cn(
+                  "rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  driveChipFilter === chip.id
+                    ? "border-brown-800 bg-brown-800 text-cream"
+                    : "border-border/70 bg-card text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                )}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <Tabs defaultValue="all" className="w-full space-y-6">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
         <TabsList className="grid w-full grid-cols-2 h-auto rounded-md border border-border/70 bg-card p-1 gap-1 shadow-xs sm:inline-flex sm:w-auto">
           <TabsTrigger
             value="all"
@@ -267,6 +438,7 @@ export default function PlacementsPage() {
                 const isApplied = drive.applications && drive.applications.length > 0
                 const appStatus = isApplied ? drive.applications[0].status : null
                 const { isEligible, reasons } = evaluateEligibility(drive)
+                const offer = parseOfferDetails(drive.eligibilityCriteria, drive.ctc)
 
                 return (
                   <Card
@@ -283,20 +455,45 @@ export default function PlacementsPage() {
                             <Building2 className="h-5 w-5" />
                           </div>
 
-                          <div className="flex flex-col items-end gap-1">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => toggleSaveDrive(drive.id)}
+                              aria-label={savedDriveIds.includes(drive.id) ? "Remove bookmark" : "Bookmark drive"}
+                              className={cn(
+                                "rounded-sm border p-1.5 transition-colors cursor-pointer",
+                                savedDriveIds.includes(drive.id)
+                                  ? "border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                  : "border-border/60 bg-card text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              <Bookmark
+                                className={cn(
+                                  "h-3.5 w-3.5",
+                                  savedDriveIds.includes(drive.id) && "fill-current"
+                                )}
+                              />
+                            </button>
+                            <div className="flex flex-col items-end gap-1">
+                            {offer.offerType !== "FTE" && (
+                              <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] font-bold uppercase tracking-wider">
+                                {offer.offerType === "INTERNSHIP_PPO" ? "Intern + PPO" : "Internship"}
+                              </Badge>
+                            )}
                             {isApplied ? (
                               <Badge className="bg-brown-800 text-cream font-bold text-[10px] uppercase tracking-wider">
                                 Applied ({appStatus || "Submitted"})
                               </Badge>
                             ) : isEligible ? (
-                              <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-500/30 font-bold text-[10px] uppercase tracking-wider">
-                                Eligible ✅
+                              <Badge className="bg-success/10 text-success border-success/30 font-bold text-[10px] uppercase tracking-wider">
+                                Eligible
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="bg-rose-500/10 text-rose-700 border-rose-500/30 font-bold text-[10px] uppercase tracking-wider">
-                                Ineligible ⚠️
+                              <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/30 font-bold text-[10px] uppercase tracking-wider">
+                                Ineligible
                               </Badge>
                             )}
+                          </div>
                           </div>
                         </div>
 
@@ -365,20 +562,32 @@ export default function PlacementsPage() {
                       </Button>
 
                       {isApplied ? (
-                        <Button size="sm" variant="outline" disabled className="h-10 sm:h-9 flex-1 sm:flex-none text-xs font-semibold bg-emerald-50 text-emerald-800 border-emerald-200">
-                          Applied ✅
+                        <Button size="sm" variant="outline" disabled className="h-10 sm:h-9 flex-1 sm:flex-none text-xs font-semibold bg-success/10 text-success border-success/30">
+                          Applied
                         </Button>
                       ) : (
                         <Button
                           size="sm"
-                          onClick={() => handleApply(drive.id)}
-                          disabled={applyingId === drive.id || !isEligible}
+                          onClick={() => openConfirmModal(drive)}
+                          disabled={
+                            applyingId === drive.id ||
+                            !isEligible ||
+                            drive.status === "paused" ||
+                            drive.status === "closed" ||
+                            (drive.deadline ? new Date(drive.deadline) < new Date() : false)
+                          }
                           className="h-10 sm:h-9 flex-1 sm:flex-none text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
                         >
                           {applyingId === drive.id ? (
                             <span className="flex items-center gap-1.5">
                               <Loader2 className="h-3.5 w-3.5 animate-spin" /> Applying...
                             </span>
+                          ) : drive.status === "paused" ? (
+                            "Applications Paused"
+                          ) : drive.status === "closed" ? (
+                            "Drive Closed"
+                          ) : drive.deadline && new Date(drive.deadline) < new Date() ? (
+                            "Deadline Passed"
                           ) : (
                             "Apply Now"
                           )}
@@ -408,7 +617,7 @@ export default function PlacementsPage() {
               {appliedDrives.map((drive) => {
                 const application = drive.applications?.[0]
                 const status = application?.status || "applied"
-                const stages = buildStagesForApplication(status)
+                const stages: Stage[] = buildStudentTimelineStages(drive, status)
 
                 let nextEvent = null
                 if (["shortlisted", "test_shortlisted"].includes(status.toLowerCase())) {
@@ -612,26 +821,279 @@ export default function PlacementsPage() {
                 Close
               </Button>
               {selectedDetailDrive.applications && selectedDetailDrive.applications.length > 0 ? (
-                <Button size="sm" variant="outline" disabled className="h-10 sm:h-9 flex-1 sm:flex-none bg-emerald-50 text-emerald-800 border-emerald-200">
-                  Applied ✅
+                <Button size="sm" variant="outline" disabled className="h-10 sm:h-9 flex-1 sm:flex-none bg-success/10 text-success border-success/30">
+                  Applied
                 </Button>
               ) : (
                 <Button
                   size="sm"
                   onClick={() => {
-                    handleApply(selectedDetailDrive.id)
+                    const target = selectedDetailDrive
                     setSelectedDetailDrive(null)
+                    openConfirmModal(target)
                   }}
-                  disabled={applyingId === selectedDetailDrive.id || !evaluateEligibility(selectedDetailDrive).isEligible}
+                  disabled={
+                    applyingId === selectedDetailDrive.id ||
+                    !evaluateEligibility(selectedDetailDrive).isEligible ||
+                    selectedDetailDrive.status === "paused" ||
+                    selectedDetailDrive.status === "closed" ||
+                    (selectedDetailDrive.deadline ? new Date(selectedDetailDrive.deadline) < new Date() : false)
+                  }
                   className="h-10 sm:h-9 flex-1 sm:flex-none bg-brown-800 hover:bg-brown-900 text-cream"
                 >
-                  Apply Now
+                  {selectedDetailDrive.status === "paused"
+                    ? "Applications Paused"
+                    : selectedDetailDrive.status === "closed"
+                    ? "Drive Closed"
+                    : selectedDetailDrive.deadline && new Date(selectedDetailDrive.deadline) < new Date()
+                    ? "Deadline Passed"
+                    : "Apply Now"}
                 </Button>
               )}
             </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Confirm & Apply Modal */}
+      {confirmApplyDrive && (() => {
+        const extPortal = parseExternalPortalConfig(confirmApplyDrive.eligibilityCriteria)
+        const missingCustomField = (extPortal.customFields || []).some(
+          (f) => !externalCustomResponses[f]?.trim()
+        )
+        const canSubmitExternal =
+          !extPortal.required ||
+          (externalAppId.trim().length > 0 &&
+            (!extPortal.requireEmail || externalEmail.trim().length > 0) &&
+            (!extPortal.requireProofUrl || externalProofUrl.trim().length > 0) &&
+            !missingCustomField &&
+            externalConfirmed)
+
+        return (
+          <Dialog open={!!confirmApplyDrive} onOpenChange={(open) => !open && setConfirmApplyDrive(null)}>
+            <DialogContent className="sm:max-w-lg p-0 gap-0 border-border/80 shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
+              <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20 shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:bg-amber-400/10 dark:text-amber-400 border border-brown-800/20 dark:border-amber-400/20 shrink-0">
+                    <ShieldCheck className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <DialogTitle className="text-lg font-bold font-display text-foreground">
+                      Confirm Application
+                    </DialogTitle>
+                    <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                      {confirmApplyDrive.company?.name} — {confirmApplyDrive.role} ({confirmApplyDrive.ctc})
+                    </DialogDescription>
+                  </div>
+                </div>
+              </DialogHeader>
+
+              <div className="p-6 space-y-4 overflow-y-auto">
+                <div className="rounded-sm border border-border/70 bg-muted/20 p-3.5 space-y-2 text-xs">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Attached Profile Snapshot
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-muted-foreground">Branch:</span>{" "}
+                      <span className="font-semibold text-foreground">{studentProfile?.branch || "—"}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">CGPA:</span>{" "}
+                      <span className="font-mono font-semibold text-foreground">
+                        {studentProfile?.cgpa?.toFixed(2) ?? "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Roll No:</span>{" "}
+                      <span className="font-mono font-semibold text-foreground">
+                        {studentProfile?.rollNo || studentProfile?.admissionId || "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Deadline:</span>{" "}
+                      <span className="font-mono font-semibold text-foreground">
+                        {confirmApplyDrive.deadline
+                          ? format(new Date(confirmApplyDrive.deadline), "dd MMM yyyy")
+                          : "Open"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {studentProfile?.resumeLink ? (
+                  <div className="flex items-center justify-between rounded-sm border border-success/30 bg-success/10 px-3.5 py-2.5 text-xs">
+                    <span className="font-semibold text-success flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4" /> Resume Attached
+                    </span>
+                    <a
+                      href={studentProfile.resumeLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono text-[11px] font-semibold text-brown-800 dark:text-amber-400 hover:underline inline-flex items-center gap-1"
+                    >
+                      Preview <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                ) : (
+                  <div className="rounded-sm border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs space-y-1">
+                    <p className="font-semibold text-destructive flex items-center gap-1.5">
+                      <AlertCircle className="h-4 w-4" /> Resume Required
+                    </p>
+                    <p className="text-muted-foreground">
+                      Add your resume link in{" "}
+                      <a href="/student/profile" className="font-semibold text-brown-800 dark:text-amber-400 underline">
+                        My Profile
+                      </a>{" "}
+                      before submitting this application.
+                    </p>
+                  </div>
+                )}
+
+                {extPortal.required && (
+                  <div className="rounded-sm border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wider text-brown-800 dark:text-amber-400">
+                          External Portal Registration Required
+                        </p>
+                        {extPortal.instructions && (
+                          <p className="text-xs text-muted-foreground mt-0.5">{extPortal.instructions}</p>
+                        )}
+                      </div>
+                      {extPortal.portalUrl && (
+                        <Button size="sm" variant="outline" asChild className="h-8 text-xs cursor-pointer">
+                          <a href={extPortal.portalUrl} target="_blank" rel="noreferrer">
+                            Open Company Portal <ExternalLink className="ml-1.5 h-3 w-3" />
+                          </a>
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="space-y-2.5 pt-2 border-t border-border/50">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold uppercase tracking-wider text-foreground">
+                          {extPortal.idLabel || "External Application ID"} <span className="text-destructive">*</span>
+                        </label>
+                        <Input
+                          value={externalAppId}
+                          onChange={(e) => setExternalAppId(e.target.value)}
+                          placeholder={`Enter your ${extPortal.idLabel || "Application ID"}`}
+                          className="h-9 bg-card font-mono text-xs"
+                        />
+                      </div>
+
+                      {extPortal.requireEmail && (
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-bold uppercase tracking-wider text-foreground">
+                            Registered Portal Email <span className="text-destructive">*</span>
+                          </label>
+                          <Input
+                            type="email"
+                            value={externalEmail}
+                            onChange={(e) => setExternalEmail(e.target.value)}
+                            placeholder="Email used on company portal"
+                            className="h-9 bg-card font-mono text-xs"
+                          />
+                        </div>
+                      )}
+
+                      {extPortal.requireProofUrl && (
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-bold uppercase tracking-wider text-foreground">
+                            Confirmation Proof / Screenshot Link <span className="text-destructive">*</span>
+                          </label>
+                          <Input
+                            value={externalProofUrl}
+                            onChange={(e) => setExternalProofUrl(e.target.value)}
+                            placeholder="https://drive.google.com/..."
+                            className="h-9 bg-card font-mono text-xs"
+                          />
+                        </div>
+                      )}
+
+                      {(extPortal.customFields || []).map((field) => (
+                        <div key={field} className="space-y-1">
+                          <label className="text-[11px] font-bold uppercase tracking-wider text-foreground">
+                            {field} <span className="text-destructive">*</span>
+                          </label>
+                          <Input
+                            value={externalCustomResponses[field] || ""}
+                            onChange={(e) =>
+                              setExternalCustomResponses((prev) => ({
+                                ...prev,
+                                [field]: e.target.value,
+                              }))
+                            }
+                            placeholder={`Enter ${field}`}
+                            className="h-9 bg-card text-xs"
+                          />
+                        </div>
+                      ))}
+
+                      <label className="flex items-start gap-2 pt-1 text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={externalConfirmed}
+                          onChange={(e) => setExternalConfirmed(e.target.checked)}
+                          className="mt-0.5 h-3.5 w-3.5 rounded border-border"
+                        />
+                        <span className="text-muted-foreground">
+                          I confirm that I have registered on the company&apos;s external portal and entered the exact ID above.
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter className="p-6 pt-4 border-t border-border/50 flex items-center justify-end gap-2 shrink-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setConfirmApplyDrive(null)}
+                  disabled={applyingId === confirmApplyDrive.id}
+                  className="cursor-pointer"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={
+                    applyingId === confirmApplyDrive.id ||
+                    !studentProfile?.resumeLink ||
+                    !canSubmitExternal
+                  }
+                  onClick={async () => {
+                    const driveId = confirmApplyDrive.id
+                    await handleApply(
+                      driveId,
+                      extPortal.required
+                        ? {
+                            externalApplicationId: externalAppId.trim(),
+                            externalEmail: externalEmail.trim() || undefined,
+                            proofUrl: externalProofUrl.trim() || undefined,
+                            customResponses: externalCustomResponses,
+                          }
+                        : undefined
+                    )
+                    setConfirmApplyDrive(null)
+                  }}
+                  className="min-w-[150px] font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
+                >
+                  {applyingId === confirmApplyDrive.id ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Submitting...
+                    </span>
+                  ) : (
+                    "Confirm & Apply"
+                  )}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )
+      })()}
     </div>
   )
 }

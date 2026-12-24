@@ -51,6 +51,7 @@ import {
 import { Label } from"@/components/ui/label"
 import { useToast } from"@/hooks/use-toast"
 import { api } from"@/lib/api"
+import { useRealtime } from "@/contexts/ably-context"
 import { Progress } from"@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from"@/components/ui/tabs"
 import { ScrollArea } from"@/components/ui/scroll-area"
@@ -110,6 +111,7 @@ export default function StudentsClient() {
   const [lockFilter, setLockFilter] = useState("all")
   const [sortBy, setSortBy] = useState("name-asc")
   const { toast } = useToast()
+  const { client: ablyClient } = useRealtime()
 
   // Dynamic Additional Filters State (added on-demand)
   const [activeExtraFilters, setActiveExtraFilters] = useState<string[]>([])
@@ -213,10 +215,25 @@ export default function StudentsClient() {
  fetchStudents()
  }, [])
 
- const fetchStudents = async () => {
+ useEffect(() => {
+   if (!ablyClient) return
+   const activityChannel = ablyClient.channels.get("admin-activity")
+   const updatesChannel = ablyClient.channels.get("admin_updates")
+   const onLiveStudentUpdate = () => {
+     void fetchStudents(true)
+   }
+   activityChannel.subscribe("student-update", onLiveStudentUpdate)
+   updatesChannel.subscribe("students_updated", onLiveStudentUpdate)
+   return () => {
+     activityChannel.unsubscribe("student-update", onLiveStudentUpdate)
+     updatesChannel.unsubscribe("students_updated", onLiveStudentUpdate)
+   }
+ }, [ablyClient])
+
+ const fetchStudents = async (silent = false) => {
  try {
- setLoading(true)
- const data = await api.get('/students')
+ if (!silent) setLoading(true)
+ const data = await api.get('/students', { fresh: silent })
  setStudents(data)
  } catch (error) {
  console.error("Failed to fetch students:", error)

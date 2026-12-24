@@ -73,7 +73,31 @@ export async function GET(req: NextRequest) {
       orderBy: { appliedAt: 'desc' }
     });
 
-    return NextResponse.json(applications);
+    const appIds = applications.map((a) => a.id);
+    const externalLogs =
+      appIds.length > 0
+        ? await prisma.auditLog.findMany({
+            where: {
+              entityType: 'APPLICATION',
+              entityId: { in: appIds },
+            },
+            select: { entityId: true, details: true },
+          })
+        : [];
+
+    const externalMap = new Map<string, any>();
+    for (const log of externalLogs) {
+      if (log.entityId && (log.details as any)?.kind === 'EXTERNAL_APPLICATION') {
+        externalMap.set(log.entityId, log.details);
+      }
+    }
+
+    const enriched = applications.map((app) => ({
+      ...app,
+      externalSubmission: externalMap.get(app.id) || null,
+    }));
+
+    return NextResponse.json(enriched);
   } catch (error) {
     logger.error('GET Placement Applications Error:', error);
     return NextResponse.json({ error: 'Failed to fetch applications' }, { status: 500 });

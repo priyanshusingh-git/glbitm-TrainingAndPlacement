@@ -60,6 +60,7 @@ import {
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { api } from "@/lib/api"
+import { useRealtime } from "@/contexts/ably-context"
 import { useToast } from "@/components/ui/use-toast"
 import { PageHeader } from "@/components/layout/page-header"
 import { LoadingGrid } from "@/components/ui/loading-states"
@@ -95,6 +96,7 @@ export default function AdminTrainingPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { toast } = useToast()
+  const { client: ablyClient } = useRealtime()
 
   const yearOptions = useMemo(() => getTrainingYearOptions(), [])
 
@@ -189,6 +191,20 @@ export default function AdminTrainingPage() {
     fetchTrainers()
     fetchSessions()
   }, [])
+
+  useEffect(() => {
+    if (!ablyClient) return
+    const channel = ablyClient.channels.get("admin_updates")
+    const onGroupOrTrainingUpdate = () => {
+      void api.get("/training/stats", { fresh: true }).then(setStats).catch(() => {})
+      void api.get("/training/groups", { fresh: true }).then((d) => setGroups(d || [])).catch(() => {})
+      void api.get("/training/sessions", { fresh: true }).then((d) => setSessions(d || [])).catch(() => {})
+    }
+    channel.subscribe(onGroupOrTrainingUpdate)
+    return () => {
+      channel.unsubscribe(onGroupOrTrainingUpdate)
+    }
+  }, [ablyClient])
 
   useEffect(() => {
     const yearParam = searchParams.get("year")
@@ -590,7 +606,7 @@ export default function AdminTrainingPage() {
     <div className="space-y-4 pb-8">
       <PageHeader
         title="Training Groups"
-        className="mb-1"
+        className="mb-6"
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Button

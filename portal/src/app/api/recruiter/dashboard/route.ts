@@ -44,11 +44,10 @@ export async function GET(req: NextRequest) {
       take: 5,
     })
 
-    // Fetch shortlisted candidates across all drives for this company
-    const shortlistedApplications = await prisma.application.findMany({
+    // Fetch applied candidates across all drives for this company (only students who applied)
+    const appliedApplications = await prisma.application.findMany({
       where: {
         drive: { companyId: company.id },
-        status: { in: ['SHORTLISTED', 'OFFERED', 'PLACED'] },
       },
       include: {
         student: {
@@ -61,14 +60,14 @@ export async function GET(req: NextRequest) {
         drive: { select: { role: true } },
       },
       orderBy: { appliedAt: 'desc' },
-      take: 10,
+      take: 50,
     })
 
-    // Total shortlisted count
+    // Total shortlisted count (case-insensitive)
     const totalShortlisted = await prisma.application.count({
       where: {
         drive: { companyId: company.id },
-        status: { in: ['SHORTLISTED', 'OFFERED', 'PLACED'] },
+        status: { in: ['shortlisted', 'offered', 'placed', 'SHORTLISTED', 'OFFERED', 'PLACED'] },
       },
     })
 
@@ -76,7 +75,7 @@ export async function GET(req: NextRequest) {
       company,
       stats: { totalDrives, ongoingDrives, completedDrives, totalShortlisted },
       activeDrives,
-      shortlistedCandidates: shortlistedApplications,
+      shortlistedCandidates: appliedApplications,
     })
 
   } catch (error: any) {

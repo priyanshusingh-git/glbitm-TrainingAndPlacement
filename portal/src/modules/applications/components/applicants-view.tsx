@@ -158,6 +158,21 @@ export function ApplicantsView({ driveId, driveRole, companyName, isOpen, onClos
  <div className="flex flex-col">
  <span className="font-semibold text-sm leading-none">{app.student.user?.name}</span>
  <span className="text-xs text-muted-foreground mt-1">{app.student.user?.email}</span>
+ {app.externalSubmission?.externalApplicationId && (
+   <span className="text-[11px] font-mono text-brown-800 dark:text-amber-400 mt-1">
+     {app.externalSubmission.idLabel || "External ID"}: {app.externalSubmission.externalApplicationId}
+     {app.externalSubmission.proofUrl ? (
+       <a
+         href={app.externalSubmission.proofUrl}
+         target="_blank"
+         rel="noreferrer"
+         className="ml-2 underline"
+       >
+         Proof
+       </a>
+     ) : null}
+   </span>
+ )}
  </div>
  </div>
  </TableCell>

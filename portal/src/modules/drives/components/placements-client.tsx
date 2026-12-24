@@ -30,7 +30,10 @@ import {
   ChevronRight,
   Layers,
   GraduationCap,
-  Trash2
+  Trash2,
+  BellRing,
+  MoreVertical,
+  Mail,
 } from "lucide-react"
 import {
   Table,
@@ -68,8 +71,10 @@ import { LoadingGrid, LoadingTable } from "@/components/ui/loading-states"
 import { PageHeader } from "@/components/layout/page-header"
 import { useToast } from "@/hooks/use-toast"
 import { api } from "@/lib/api"
+import { useRealtime } from "@/contexts/ably-context"
 import { exportToCSV } from "@/lib/export-utils"
 import { cn } from "@/lib/utils"
+import { COMMON_ROUND_PRESETS } from "@/lib/drive-stages"
 import { format } from "date-fns"
 import { DriveOperationsDrawer } from "@/modules/applications/components/drive-operations-drawer"
 
@@ -98,7 +103,7 @@ export default function AdminPlacementsPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [tierFilter, setTierFilter] = useState("all")
-  const [viewMode, setViewMode] = useState<"grid" | "table">("grid")
+  const [viewMode, setViewMode] = useState<"grid" | "table">("table")
 
   // Selected Drive for Workspace Drawer
   const [activeDrive, setActiveDrive] = useState<any | null>(null)
@@ -106,10 +111,14 @@ export default function AdminPlacementsPage() {
 
   // Schedule Drive Form State
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [createStep, setCreateStep] = useState<1 | 2 | 3>(1)
   const [submitting, setSubmitting] = useState(false)
   const [formData, setFormData] = useState({
     companyId: "",
     role: "",
+    offerType: "FTE" as "FTE" | "INTERNSHIP" | "INTERNSHIP_PPO",
+    stipend: "",
+    internshipDuration: "",
     ctc: "",
     tier: "Dream",
     location: "",
@@ -122,24 +131,50 @@ export default function AdminPlacementsPage() {
     attachmentUrl: "",
     minCgpa: "7.0",
     maxBacklogs: "0",
+    minClass10: "",
+    minClass12: "",
     selectedBranches: ["CSE", "IT", "ECE"],
+    selectedPassingYears: [] as number[],
     status: "scheduled",
+    requireExternalPortal: false,
+    externalPortalUrl: "",
+    externalIdLabel: "Superset / Candidate ID",
+    requirePortalEmail: false,
+    requireProofUrl: false,
+    externalInstructions: "",
+    externalCustomFields: "",
   })
 
   const { toast } = useToast()
+  const { client: ablyClient } = useRealtime()
 
   useEffect(() => {
     fetchData()
   }, [])
 
-  const fetchData = async () => {
+  useEffect(() => {
+    if (!ablyClient) return
+    const updatesChannel = ablyClient.channels.get("admin_updates")
+    const placementsChannel = ablyClient.channels.get("placements_updates")
+    const onLiveUpdate = () => {
+      void fetchData(true)
+    }
+    updatesChannel.subscribe(onLiveUpdate)
+    placementsChannel.subscribe(onLiveUpdate)
+    return () => {
+      updatesChannel.unsubscribe(onLiveUpdate)
+      placementsChannel.unsubscribe(onLiveUpdate)
+    }
+  }, [ablyClient])
+
+  const fetchData = async (silent = false) => {
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       setFetchError(false)
       const [drivesData, companiesData, statsData] = await Promise.all([
-        api.get("/placements"),
-        api.get("/companies").catch(() => []),
-        api.get("/placements/stats").catch(() => null),
+        api.get("/placements", { fresh: silent }),
+        api.get("/companies", { fresh: silent }).catch(() => []),
+        api.get("/placements/stats", { fresh: silent }).catch(() => null),
       ])
       setDrives(Array.isArray(drivesData) ? drivesData : [])
       setCompanies(Array.isArray(companiesData) ? companiesData : [])
@@ -180,9 +215,13 @@ export default function AdminPlacementsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (createStep < 3) return
     const {
       companyId,
       role,
+      offerType,
+      stipend,
+      internshipDuration,
       date,
       deadline,
       ctc,
@@ -194,9 +233,19 @@ export default function AdminPlacementsPage() {
       attachmentUrl,
       minCgpa,
       maxBacklogs,
+      minClass10,
+      minClass12,
       selectedBranches,
+      selectedPassingYears,
       status,
       tier,
+      requireExternalPortal,
+      externalPortalUrl,
+      externalIdLabel,
+      requirePortalEmail,
+      requireProofUrl,
+      externalInstructions,
+      externalCustomFields,
     } = formData
 
     if (!companyId || !role.trim() || !date) {
@@ -208,20 +257,63 @@ export default function AdminPlacementsPage() {
       return
     }
 
+    const formattedCtc =
+      offerType === "INTERNSHIP"
+        ? stipend.trim()
+          ? `${stipend.trim()}${internshipDuration.trim() ? ` (${internshipDuration.trim()})` : ""}`
+          : "Internship"
+        : offerType === "INTERNSHIP_PPO"
+        ? [
+            stipend.trim() ? `Stipend: ${stipend.trim()}` : "",
+            ctc.trim() ? `PPO: ${ctc.trim()} LPA` : "",
+          ]
+            .filter(Boolean)
+            .join(" + ") || "Internship + PPO"
+        : ctc.trim()
+        ? `${ctc.trim()} LPA`
+        : ""
+
     try {
       setSubmitting(true)
-      // Package structured eligibility criteria
+      // Package structured eligibility criteria + optional external portal requirements
+      const parsedCustomFields = externalCustomFields
+        .split(",")
+        .map((f) => f.trim())
+        .filter(Boolean)
+
       const eligibilityCriteria = JSON.stringify({
         minCgpa: parseFloat(minCgpa) || 7.0,
         maxBacklogs: parseInt(maxBacklogs, 10) || 0,
+        ...(minClass10 ? { minClass10: parseFloat(minClass10) } : {}),
+        ...(minClass12 ? { minClass12: parseFloat(minClass12) } : {}),
         allowedBranches: selectedBranches,
+        ...(selectedPassingYears.length > 0 ? { allowedPassingYears: selectedPassingYears } : {}),
         tier,
+        offerDetails: {
+          offerType,
+          ...(stipend.trim() ? { stipend: stipend.trim() } : {}),
+          ...(internshipDuration.trim() ? { internshipDuration: internshipDuration.trim() } : {}),
+          ...(ctc.trim() ? { fullTimeCtc: `${ctc.trim()} LPA` } : {}),
+        },
+        ...(requireExternalPortal
+          ? {
+              externalPortal: {
+                required: true,
+                portalUrl: externalPortalUrl.trim() || undefined,
+                idLabel: externalIdLabel.trim() || "External Application ID",
+                requireEmail: requirePortalEmail,
+                requireProofUrl: requireProofUrl,
+                instructions: externalInstructions.trim() || undefined,
+                customFields: parsedCustomFields,
+              },
+            }
+          : {}),
       })
 
       await api.post("/placements", {
         companyId,
         role,
-        ctc: ctc ? `${ctc} LPA` : "",
+        ctc: formattedCtc,
         location,
         date,
         deadline: deadline || null,
@@ -243,6 +335,9 @@ export default function AdminPlacementsPage() {
       setFormData({
         companyId: "",
         role: "",
+        offerType: "FTE",
+        stipend: "",
+        internshipDuration: "",
         ctc: "",
         tier: "Dream",
         location: "",
@@ -255,8 +350,18 @@ export default function AdminPlacementsPage() {
         attachmentUrl: "",
         minCgpa: "7.0",
         maxBacklogs: "0",
+        minClass10: "",
+        minClass12: "",
         selectedBranches: ["CSE", "IT", "ECE"],
+        selectedPassingYears: [],
         status: "scheduled",
+        requireExternalPortal: false,
+        externalPortalUrl: "",
+        externalIdLabel: "Superset / Candidate ID",
+        requirePortalEmail: false,
+        requireProofUrl: false,
+        externalInstructions: "",
+        externalCustomFields: "",
       })
       fetchData()
     } catch (error: any) {
@@ -267,6 +372,22 @@ export default function AdminPlacementsPage() {
       })
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleSendReminder = async (id: string, sendEmail: boolean) => {
+    try {
+      const res = await api.post(`/placements/${id}/remind`, { sendEmail })
+      toast({
+        title: "Deadline Reminder Sent",
+        description: res.message,
+      })
+    } catch (error: any) {
+      toast({
+        title: "Reminder Failed",
+        description: error?.message || "Could not send deadline reminder.",
+        variant: "destructive",
+      })
     }
   }
 
@@ -365,106 +486,14 @@ export default function AdminPlacementsPage() {
   }
 
   return (
-    <div className="space-y-6 pb-12 animate-fade-up stagger-1">
-      {/* ════════════════════════════════════════════════════════════════════════ */}
-      {/* 📊 TOP INTERACTIVE FUNNEL / METRICS RAIL                                */}
-      {/* ════════════════════════════════════════════════════════════════════════ */}
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-        {/* Total Drives */}
-        <Card
-          onClick={() => setStatusFilter("all")}
-          className={cn(
-            "cursor-pointer transition-all border-border/70 hover:shadow-md hover:border-brown-800/40",
-            statusFilter === "all" && "ring-2 ring-brown-800 bg-brown-800/5"
-          )}
-        >
-          <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4 space-y-0">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Drives</CardTitle>
-            <Briefcase className="h-4 w-4 text-brown-800" />
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <div className="text-2xl font-bold font-display text-foreground">{stats?.totalDrives ?? drives.length}</div>
-            <p className="text-[10px] text-muted-foreground mt-0.5">Active academic season</p>
-          </CardContent>
-        </Card>
-
-        {/* Scheduled */}
-        <Card
-          onClick={() => setStatusFilter("scheduled")}
-          className={cn(
-            "cursor-pointer transition-all border-border/70 hover:shadow-md hover:border-brown-800/40",
-            statusFilter === "scheduled" && "ring-2 ring-brown-800 bg-brown-800/5"
-          )}
-        >
-          <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4 space-y-0">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Scheduled</CardTitle>
-            <Clock className="h-4 w-4 text-amber-600" />
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <div className="text-2xl font-bold font-display text-amber-700">
-              {stats?.scheduledCount ?? drives.filter((d) => d.status === "scheduled").length}
-            </div>
-            <p className="text-[10px] text-muted-foreground mt-0.5">Upcoming registration</p>
-          </CardContent>
-        </Card>
-
-        {/* Ongoing (with Pulse) */}
-        <Card
-          onClick={() => setStatusFilter("ongoing")}
-          className={cn(
-            "cursor-pointer transition-all border-border/70 hover:shadow-md hover:border-emerald-500/40 relative overflow-hidden",
-            statusFilter === "ongoing" && "ring-2 ring-success bg-success/5"
-          )}
-        >
-          <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4 space-y-0">
-            <div className="flex items-center gap-1.5">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-success"></span>
-              </span>
-              <CardTitle className="text-xs font-bold uppercase tracking-wider text-success">Ongoing Now</CardTitle>
-            </div>
-            <Sparkles className="h-4 w-4 text-success" />
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <div className="text-2xl font-bold font-display text-success">
-              {stats?.ongoingCount ?? drives.filter((d) => d.status === "ongoing").length}
-            </div>
-            <p className="text-[10px] text-muted-foreground mt-0.5">Live interviews & tests</p>
-          </CardContent>
-        </Card>
-
-        {/* Total Placed */}
-        <Card className="border-border/70 bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4 space-y-0">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Placed</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-success" />
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <div className="text-2xl font-bold font-display text-foreground">{stats?.placedCount ?? stats?.totalOffers ?? 0}</div>
-            <p className="text-[10px] text-muted-foreground mt-0.5">Offers issued to date</p>
-          </CardContent>
-        </Card>
-
-        {/* Total Applications */}
-        <Card className="col-span-2 md:col-span-1 border-border/70 bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-1 pt-4 px-4 space-y-0">
-            <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Applications</CardTitle>
-            <Users className="h-4 w-4 text-brown-800" />
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <div className="text-2xl font-bold font-display text-brown-900">{stats?.totalApplications ?? 0}</div>
-            <p className="text-[10px] text-muted-foreground mt-0.5">Student submissions</p>
-          </CardContent>
-        </Card>
-      </div>
-
+    <div className="space-y-4 pb-8 animate-fade-up stagger-1">
       {/* ════════════════════════════════════════════════════════════════════════ */}
       {/* 🚀 PAGE HEADER & ACTIONS                                                 */}
       {/* ════════════════════════════════════════════════════════════════════════ */}
       <PageHeader
-        title="Placement Drives Command Center"
-        description="Schedule campus recruitment drives, configure cutoffs, and manage real-time shortlisting pipelines."
+        title="Placement Drives"
+        description="Schedule campus recruitment drives, configure cutoffs, and manage shortlisting pipelines."
+        className="mb-6"
         action={
           <div className="flex items-center gap-2 flex-wrap">
             <Button
@@ -476,7 +505,13 @@ export default function AdminPlacementsPage() {
               <Download className="h-3.5 w-3.5" /> Export Drives CSV
             </Button>
 
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <Dialog
+              open={isDialogOpen}
+              onOpenChange={(open) => {
+                setIsDialogOpen(open)
+                if (!open) setCreateStep(1)
+              }}
+            >
               <DialogTrigger asChild>
                 <Button className="h-9 gap-2 font-semibold text-xs shadow-sm bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer">
                   <Plus className="h-4 w-4" /> Schedule Campus Drive
@@ -500,6 +535,43 @@ export default function AdminPlacementsPage() {
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 text-xs">
+                  {/* 3-Step Guided Wizard Indicator */}
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { step: 1 as const, title: "1. Role & Schedule" },
+                      { step: 2 as const, title: "2. Rounds & JD" },
+                      { step: 3 as const, title: "3. Eligibility & Portal" },
+                    ].map((item) => (
+                      <button
+                        key={item.step}
+                        type="button"
+                        onClick={() => {
+                          if (item.step > 1 && (!formData.companyId || !formData.role.trim() || !formData.date)) {
+                            toast({
+                              title: "Complete Step 1 first",
+                              description: "Select company, role title, and drive date before continuing.",
+                              variant: "destructive",
+                            })
+                            return
+                          }
+                          setCreateStep(item.step)
+                        }}
+                        className={cn(
+                          "rounded-sm border px-2.5 py-2 text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer truncate",
+                          createStep === item.step
+                            ? "border-brown-800 bg-brown-800 text-cream shadow-xs"
+                            : createStep > item.step
+                            ? "border-brown-800/30 bg-brown-800/10 text-brown-800 dark:text-amber-400"
+                            : "border-border/70 bg-muted/20 text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        {item.title}
+                      </button>
+                    ))}
+                  </div>
+
+                  {createStep === 1 && (
+                    <div className="space-y-4">
                   {/* Company & Role */}
                   <div className="space-y-3.5">
                     <div className="space-y-1.5">
@@ -538,20 +610,82 @@ export default function AdminPlacementsPage() {
                     </div>
                   </div>
 
+                  {/* Offer Type Tiles */}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Offer Structure <span className="text-destructive">*</span>
+                    </Label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: "FTE" as const, label: "Full-Time (FTE)" },
+                        { id: "INTERNSHIP" as const, label: "Internship Only" },
+                        { id: "INTERNSHIP_PPO" as const, label: "Internship + PPO" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setFormData((prev) => ({ ...prev, offerType: opt.id }))
+                          }
+                          className={cn(
+                            "rounded-sm border px-2.5 py-2 text-[11px] font-semibold transition-all cursor-pointer",
+                            formData.offerType === opt.id
+                              ? "border-brown-800 bg-brown-800/10 text-brown-900 ring-1 ring-brown-800 dark:text-amber-400 dark:ring-amber-500"
+                              : "border-border/70 bg-card text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Stipend & Duration (for Internship / Internship + PPO) */}
+                  {formData.offerType !== "FTE" && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-sm border border-amber-500/30 bg-amber-500/5 p-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                          Internship Stipend
+                        </Label>
+                        <Input
+                          name="stipend"
+                          value={formData.stipend}
+                          onChange={handleInputChange}
+                          placeholder="e.g. ₹25,000 / month"
+                          className="h-9 bg-card border-border/80"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                          Internship Duration
+                        </Label>
+                        <Input
+                          name="internshipDuration"
+                          value={formData.internshipDuration}
+                          onChange={handleInputChange}
+                          placeholder="e.g. 6 Months"
+                          className="h-9 bg-card border-border/80"
+                        />
+                      </div>
+                    </div>
+                  )}
+
                   {/* CTC, Tier, and Location */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
-                        Package (LPA)
-                      </Label>
-                      <Input
-                        name="ctc"
-                        value={formData.ctc}
-                        onChange={handleInputChange}
-                        placeholder="e.g. 14.5"
-                        className="h-10 bg-card border-border/80"
-                      />
-                    </div>
+                    {formData.offerType !== "INTERNSHIP" && (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                          {formData.offerType === "INTERNSHIP_PPO" ? "Full-Time PPO (LPA)" : "Package (LPA)"}
+                        </Label>
+                        <Input
+                          name="ctc"
+                          value={formData.ctc}
+                          onChange={handleInputChange}
+                          placeholder="e.g. 14.5"
+                          className="h-10 bg-card border-border/80"
+                        />
+                      </div>
+                    )}
 
                     <div className="space-y-1.5">
                       <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
@@ -613,9 +747,35 @@ export default function AdminPlacementsPage() {
                         onChange={handleInputChange}
                         className="h-10 bg-card border-border/80"
                       />
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {[
+                          { label: "+24h", hours: 24 },
+                          { label: "+3 Days", hours: 72 },
+                          { label: "+7 Days", hours: 168 },
+                        ].map((preset) => (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => {
+                              const target = new Date(Date.now() + preset.hours * 3600 * 1000)
+                              const local = new Date(target.getTime() - target.getTimezoneOffset() * 60000)
+                                .toISOString()
+                                .slice(0, 16)
+                              setFormData((prev) => ({ ...prev, deadline: local }))
+                            }}
+                            className="rounded-sm border border-border/70 bg-muted/30 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
+                    </div>
+                  )}
 
+                  {createStep === 2 && (
+                    <div className="space-y-4">
                   {/* Job Description & Specs */}
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
@@ -669,9 +829,33 @@ export default function AdminPlacementsPage() {
                         name="selectionProcess"
                         value={formData.selectionProcess}
                         onChange={handleInputChange}
-                        placeholder="e.g. Online Test -> Tech 1 -> HR"
+                        placeholder="e.g. Aptitude -> GD -> Tech 1 -> HR"
                         className="h-9 bg-card border-border/80"
                       />
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {COMMON_ROUND_PRESETS.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() =>
+                              setFormData((prev) => {
+                                const existing = prev.selectionProcess
+                                  .split(/\s*(?:->|→)\s*/)
+                                  .map((s) => s.trim())
+                                  .filter(Boolean)
+                                if (existing.includes(preset)) return prev
+                                return {
+                                  ...prev,
+                                  selectionProcess: [...existing, preset].join(" -> "),
+                                }
+                              })
+                            }
+                            className="rounded-sm border border-border/70 bg-muted/30 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          >
+                            + {preset}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
@@ -686,7 +870,11 @@ export default function AdminPlacementsPage() {
                       />
                     </div>
                   </div>
+                    </div>
+                  )}
 
+                  {createStep === 3 && (
+                    <div className="space-y-4">
                   {/* Institutional Cutoffs & Eligibility */}
                   <div className="p-4 rounded-md bg-muted/20 border border-border/70 space-y-3.5">
                     <div className="flex items-center gap-2">
@@ -721,6 +909,63 @@ export default function AdminPlacementsPage() {
                           className="h-9 bg-card"
                         />
                       </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[11px] font-semibold text-muted-foreground">
+                          Minimum 10th % (Optional)
+                        </Label>
+                        <Input
+                          name="minClass10"
+                          value={formData.minClass10}
+                          onChange={handleInputChange}
+                          placeholder="e.g. 60"
+                          className="h-9 bg-card"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[11px] font-semibold text-muted-foreground">
+                          Minimum 12th % (Optional)
+                        </Label>
+                        <Input
+                          name="minClass12"
+                          value={formData.minClass12}
+                          onChange={handleInputChange}
+                          placeholder="e.g. 60"
+                          className="h-9 bg-card"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 pt-1">
+                      <Label className="text-[11px] font-semibold text-muted-foreground">
+                        Eligible Passing Year(s) <span className="font-normal">(Leave empty for all years)</span>
+                      </Label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - 1 + i).map((yr) => {
+                          const isSelected = formData.selectedPassingYears.includes(yr)
+                          return (
+                            <button
+                              key={yr}
+                              type="button"
+                              onClick={() =>
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  selectedPassingYears: prev.selectedPassingYears.includes(yr)
+                                    ? prev.selectedPassingYears.filter((y) => y !== yr)
+                                    : [...prev.selectedPassingYears, yr].sort(),
+                                }))
+                              }
+                              className={cn(
+                                "px-2.5 py-1 rounded-sm text-xs font-mono font-semibold border transition-all cursor-pointer",
+                                isSelected
+                                  ? "bg-brown-800 text-cream border-brown-800 shadow-xs"
+                                  : "bg-card text-muted-foreground border-border/70 hover:bg-muted/50"
+                              )}
+                            >
+                              {yr}
+                            </button>
+                          )
+                        })}
+                      </div>
                     </div>
 
                     <div className="space-y-1.5 pt-1">
@@ -750,28 +995,167 @@ export default function AdminPlacementsPage() {
                     </div>
                   </div>
 
-                  <DialogFooter className="pt-4 border-t border-border/60 flex items-center justify-end gap-2">
+                  {/* External Company Portal Requirements (e.g. Capgemini, Cognizant, TCS) */}
+                  <div className="p-4 rounded-md bg-muted/20 border border-border/70 space-y-3.5">
+                    <label className="flex items-center gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.requireExternalPortal}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            requireExternalPortal: e.target.checked,
+                          }))
+                        }
+                        className="h-4 w-4 rounded border-border accent-brown-800"
+                      />
+                      <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                        Requires External Portal Registration (Capgemini, Cognizant, Superset, TCS)
+                      </span>
+                    </label>
+
+                    {formData.requireExternalPortal && (
+                      <div className="space-y-3 pt-2 border-t border-border/50">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-muted-foreground">
+                              Company Portal URL
+                            </Label>
+                            <Input
+                              name="externalPortalUrl"
+                              value={formData.externalPortalUrl}
+                              onChange={handleInputChange}
+                              placeholder="https://app.joinsuperset.com/..."
+                              className="h-9 bg-card font-mono text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-[11px] font-semibold text-muted-foreground">
+                              Application ID Label
+                            </Label>
+                            <Input
+                              name="externalIdLabel"
+                              value={formData.externalIdLabel}
+                              onChange={handleInputChange}
+                              placeholder="e.g. Superset ID, Cognizant Candidate ID"
+                              className="h-9 bg-card text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-4 text-xs">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={formData.requirePortalEmail}
+                              onChange={(e) =>
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  requirePortalEmail: e.target.checked,
+                                }))
+                              }
+                              className="h-3.5 w-3.5 rounded border-border"
+                            />
+                            <span>Collect Registered Portal Email</span>
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={formData.requireProofUrl}
+                              onChange={(e) =>
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  requireProofUrl: e.target.checked,
+                                }))
+                              }
+                              className="h-3.5 w-3.5 rounded border-border"
+                            />
+                            <span>Require Screenshot / Proof URL</span>
+                          </label>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold text-muted-foreground">
+                            Extra Company Fields (comma-separated, optional)
+                          </Label>
+                          <Input
+                            name="externalCustomFields"
+                            value={formData.externalCustomFields}
+                            onChange={handleInputChange}
+                            placeholder="e.g. Preferred Job Location, Laptop Availability"
+                            className="h-9 bg-card text-xs"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[11px] font-semibold text-muted-foreground">
+                            Instructions for Students (optional)
+                          </Label>
+                          <Input
+                            name="externalInstructions"
+                            value={formData.externalInstructions}
+                            onChange={handleInputChange}
+                            placeholder="e.g. Register using your official college email ID before submitting ID here."
+                            className="h-9 bg-card text-xs"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                    </div>
+                  )}
+
+                  <DialogFooter className="pt-4 border-t border-border/60 flex items-center justify-between gap-2">
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setIsDialogOpen(false)}
+                      onClick={() => {
+                        if (createStep > 1) {
+                          setCreateStep((prev) => (prev - 1) as 1 | 2 | 3)
+                        } else {
+                          setIsDialogOpen(false)
+                        }
+                      }}
                       disabled={submitting}
+                      className="cursor-pointer"
                     >
-                      Cancel
+                      {createStep > 1 ? "Back" : "Cancel"}
                     </Button>
-                    <Button
-                      type="submit"
-                      disabled={submitting || !formData.companyId || !formData.role.trim() || !formData.date}
-                      className="min-w-[140px] font-semibold bg-brown-800 hover:bg-brown-900 text-cream"
-                    >
-                      {submitting ? (
-                        <span className="flex items-center gap-1.5">
-                          <Loader2 className="h-4 w-4 animate-spin" /> Scheduling...
-                        </span>
-                      ) : (
-                        "Publish Campus Drive"
-                      )}
-                    </Button>
+                    {createStep < 3 ? (
+                      <Button
+                        key="wizard-next-btn"
+                        type="button"
+                        onClick={() => {
+                          if (createStep === 1 && (!formData.companyId || !formData.role.trim() || !formData.date)) {
+                            toast({
+                              title: "Missing required fields",
+                              description: "Please select company, role title, and drive date.",
+                              variant: "destructive",
+                            })
+                            return
+                          }
+                          setCreateStep((prev) => (prev + 1) as 1 | 2 | 3)
+                        }}
+                        className="min-w-[140px] font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
+                      >
+                        {createStep === 1 ? "Next: Rounds & JD" : "Next: Eligibility & Portal"}
+                      </Button>
+                    ) : (
+                      <Button
+                        key="wizard-submit-btn"
+                        type="submit"
+                        disabled={submitting || !formData.companyId || !formData.role.trim() || !formData.date}
+                        className="min-w-[150px] font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
+                      >
+                        {submitting ? (
+                          <span className="flex items-center gap-1.5">
+                            <Loader2 className="h-4 w-4 animate-spin" /> Scheduling...
+                          </span>
+                        ) : (
+                          "Publish Campus Drive"
+                        )}
+                      </Button>
+                    )}
                   </DialogFooter>
                 </form>
               </DialogContent>
@@ -780,10 +1164,84 @@ export default function AdminPlacementsPage() {
         }
       />
 
+      {/* Compact Single-Row KPI Telemetry Strip */}
+      <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-5">
+        {[
+          {
+            label: "Total Drives",
+            value: stats?.totalDrives ?? drives.length,
+            sub: "Active season",
+            icon: Briefcase,
+            active: statusFilter === "all",
+            onClick: () => setStatusFilter("all"),
+          },
+          {
+            label: "Scheduled",
+            value: stats?.scheduledCount ?? drives.filter((d) => d.status === "scheduled").length,
+            sub: "Upcoming drives",
+            icon: Clock,
+            active: statusFilter === "scheduled",
+            onClick: () => setStatusFilter("scheduled"),
+          },
+          {
+            label: "Ongoing Now",
+            value: stats?.ongoingCount ?? drives.filter((d) => d.status === "ongoing").length,
+            sub: "Live rounds",
+            icon: Sparkles,
+            active: statusFilter === "ongoing",
+            onClick: () => setStatusFilter("ongoing"),
+          },
+          {
+            label: "Total Placed",
+            value: stats?.placedCount ?? stats?.totalOffers ?? 0,
+            sub: "Offers issued",
+            icon: CheckCircle2,
+            active: false,
+            onClick: () => setStatusFilter("completed"),
+          },
+          {
+            label: "Applications",
+            value: stats?.totalApplications ?? 0,
+            sub: "Submissions",
+            icon: Users,
+            active: false,
+            onClick: () => setStatusFilter("all"),
+          },
+        ].map((kpi) => {
+          const Icon = kpi.icon
+          return (
+            <button
+              key={kpi.label}
+              type="button"
+              onClick={kpi.onClick}
+              className={cn(
+                "group flex items-center justify-between gap-2.5 rounded-md border bg-card px-3.5 py-2.5 text-left shadow-xs transition-all hover:border-brown-800/30 hover:bg-muted/20 cursor-pointer",
+                kpi.active ? "border-brown-800/50 ring-1 ring-brown-800/40 bg-brown-800/5" : "border-border/60"
+              )}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-brown-800/20 bg-brown-800/10 text-brown-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-400">
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    {kpi.label}
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground/80">{kpi.sub}</p>
+                </div>
+              </div>
+              <span className="font-display text-xl font-bold tracking-tight text-foreground tabular-nums shrink-0">
+                {kpi.value}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
       {/* ════════════════════════════════════════════════════════════════════════ */}
       {/* 🔍 SEARCH, FACETED FILTERS & VIEW MODE SWITCHER                          */}
       {/* ════════════════════════════════════════════════════════════════════════ */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-card rounded-md border border-border/70 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 bg-card rounded-md border border-border/70 shadow-xs">
         {/* Search */}
         <div className="relative w-full sm:flex-1 sm:min-w-[240px] sm:max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -798,13 +1256,13 @@ export default function AdminPlacementsPage() {
         {/* Filter Pills & View Toggles */}
         <div className="flex w-full sm:w-auto items-center gap-2 flex-wrap">
           {/* Status Pills */}
-          <div className="grid w-full grid-cols-4 sm:inline-flex sm:w-auto items-center rounded-md border border-border/70 bg-muted/30 p-0.5">
-            {["all", "scheduled", "ongoing", "completed"].map((st) => (
+          <div className="flex flex-wrap items-center rounded-md border border-border/70 bg-muted/30 p-0.5 gap-0.5">
+            {["all", "scheduled", "ongoing", "paused", "closed", "completed"].map((st) => (
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
                 className={cn(
-                  "px-1.5 sm:px-3 py-1.5 sm:py-1 rounded-sm text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer truncate",
+                  "px-2.5 py-1 rounded-sm text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer",
                   statusFilter === st
                     ? "bg-background text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -814,6 +1272,22 @@ export default function AdminPlacementsPage() {
               </button>
             ))}
           </div>
+
+          {(statusFilter !== "all" || tierFilter !== "all" || searchQuery.trim() !== "") && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setStatusFilter("all")
+                setTierFilter("all")
+                setSearchQuery("")
+              }}
+              className="h-8 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              Reset
+            </Button>
+          )}
 
           {/* Package Tier Dropdown */}
           <Select value={tierFilter} onValueChange={setTierFilter}>
@@ -868,7 +1342,7 @@ export default function AdminPlacementsPage() {
             <p className="text-xs text-muted-foreground max-w-sm mt-1">
               There was a problem loading the drives list. Please try again.
             </p>
-            <Button variant="outline" size="sm" onClick={fetchData} className="mt-4 gap-1.5 text-xs font-semibold">
+            <Button variant="outline" size="sm" onClick={() => fetchData()} className="mt-4 gap-1.5 text-xs font-semibold">
               <RotateCcw className="h-3.5 w-3.5" /> Retry
             </Button>
           </CardContent>
@@ -930,6 +1404,10 @@ export default function AdminPlacementsPage() {
                           "text-[10px] font-bold uppercase tracking-wider shrink-0",
                           isOngoing
                             ? "border-success/30 bg-success/10 text-success font-bold animate-pulse"
+                            : drive.status === "paused"
+                            ? "border-warning/30 bg-warning/10 text-warning"
+                            : drive.status === "closed"
+                            ? "border-destructive/30 bg-destructive/10 text-destructive"
                             : isCompleted
                             ? "border-muted text-muted-foreground bg-muted/30"
                             : "border-amber-500/30 bg-amber-500/10 text-amber-700"
@@ -999,18 +1477,31 @@ export default function AdminPlacementsPage() {
                       <DropdownMenuLabel>Drive Status</DropdownMenuLabel>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "scheduled")}>
-                        Mark as Scheduled
+                        {drive.status === "paused" || drive.status === "closed" ? "Reopen (Scheduled)" : "Mark as Scheduled"}
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "ongoing")}>
                         Mark as Ongoing
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "paused")}>
+                        Pause Applications
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "closed")}>
+                        Close Drive
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "completed")}>
                         Mark as Completed
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => handleSendReminder(drive.id, false)}>
+                        <BellRing className="h-3.5 w-3.5 mr-1.5" /> Send Deadline Reminder
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleSendReminder(drive.id, true)}>
+                        <Mail className="h-3.5 w-3.5 mr-1.5" /> Send Reminder + Email
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
                       <DropdownMenuItem
                         onClick={() => handleDeleteDrive(drive.id)}
-                        className="text-rose-600 focus:text-rose-700 focus:bg-rose-50 font-semibold cursor-pointer"
+                        className="text-destructive focus:text-destructive focus:bg-destructive/10 font-semibold cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Delete Drive
                       </DropdownMenuItem>
@@ -1025,7 +1516,7 @@ export default function AdminPlacementsPage() {
         /* ════════════════════════════════════════════════════════════════════════ */
         /* 📋 DENSE DATA TABLE VIEW                                                 */
         /* ════════════════════════════════════════════════════════════════════════ */
-        <Card className="border-border/70 overflow-hidden">
+        <Card className="border-border/70 overflow-hidden py-0 gap-0">
           <Table>
             <TableHeader className="bg-muted/40 border-b border-border/70">
               <TableRow>
@@ -1034,7 +1525,6 @@ export default function AdminPlacementsPage() {
                 <TableHead>Drive Date</TableHead>
                 <TableHead>Location</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Applicants</TableHead>
                 <TableHead className="text-right pr-6">Action</TableHead>
               </TableRow>
             </TableHeader>
@@ -1068,6 +1558,10 @@ export default function AdminPlacementsPage() {
                         "text-[10px] font-bold uppercase",
                         drive.status === "ongoing"
                           ? "border-success/30 bg-success/10 text-success"
+                          : drive.status === "paused"
+                          ? "border-warning/30 bg-warning/10 text-warning"
+                          : drive.status === "closed"
+                          ? "border-destructive/30 bg-destructive/10 text-destructive"
                           : drive.status === "completed"
                           ? "border-muted text-muted-foreground"
                           : "border-amber-500/30 bg-amber-500/10 text-amber-700"
@@ -1075,9 +1569,6 @@ export default function AdminPlacementsPage() {
                     >
                       {drive.status}
                     </Badge>
-                  </TableCell>
-                  <TableCell className="font-bold font-mono text-xs">
-                    {drive._count?.applications ?? 0}
                   </TableCell>
                   <TableCell className="text-right pr-6">
                     <div className="flex items-center justify-end gap-1.5">
@@ -1089,15 +1580,51 @@ export default function AdminPlacementsPage() {
                           Manage Pipeline
                         </Button>
                       </Link>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDeleteDrive(drive.id)}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                        title="Delete Drive"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 w-8 p-0 border-border/70 cursor-pointer"
+                            title="Drive Actions"
+                          >
+                            <MoreVertical className="h-3.5 w-3.5" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Drive Actions</DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "scheduled")}>
+                            {drive.status === "paused" || drive.status === "closed" ? "Reopen (Scheduled)" : "Mark as Scheduled"}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "ongoing")}>
+                            Mark as Ongoing
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "paused")}>
+                            Pause Applications
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "closed")}>
+                            Close Drive
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "completed")}>
+                            Mark as Completed
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onClick={() => handleSendReminder(drive.id, false)}>
+                            <BellRing className="h-3.5 w-3.5 mr-1.5" /> Send Deadline Reminder
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleSendReminder(drive.id, true)}>
+                            <Mail className="h-3.5 w-3.5 mr-1.5" /> Send Reminder + Email
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => handleDeleteDrive(drive.id)}
+                            className="text-destructive focus:text-destructive focus:bg-destructive/10 font-semibold cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Delete Drive
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </TableCell>
                 </TableRow>

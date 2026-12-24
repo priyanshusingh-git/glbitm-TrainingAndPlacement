@@ -16,8 +16,11 @@ import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
 import {
   BriefcaseBusiness, Building2, Calendar, MapPin, SearchX,
-  IndianRupee, Users, Clock, CheckCircle2, Award, UserCheck
+  IndianRupee, Users, Clock, CheckCircle2, Award, UserCheck, Download, Search
 } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { exportToCSV } from "@/lib/export-utils"
+import { useRealtime } from "@/contexts/ably-context"
 
 interface DashboardData {
   company: {
@@ -62,8 +65,10 @@ function getInitials(name: string) {
 
 export default function RecruiterDashboardClient() {
   const { toast } = useToast()
+  const { client: ablyClient } = useRealtime()
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [candidateSearch, setCandidateSearch] = useState("")
 
   // Drive Operations Drawer State
   const [activeDrive, setActiveDrive] = useState<any | null>(null)
@@ -73,15 +78,32 @@ export default function RecruiterDashboardClient() {
     fetchData()
   }, [])
 
-  const fetchData = async () => {
+  useEffect(() => {
+    if (!ablyClient) return
+    const updatesChannel = ablyClient.channels.get("admin_updates")
+    const placementsChannel = ablyClient.channels.get("placements_updates")
+    const onLiveUpdate = () => {
+      void fetchData(true)
+    }
+    updatesChannel.subscribe(onLiveUpdate)
+    placementsChannel.subscribe(onLiveUpdate)
+    return () => {
+      updatesChannel.unsubscribe(onLiveUpdate)
+      placementsChannel.unsubscribe(onLiveUpdate)
+    }
+  }, [ablyClient])
+
+  const fetchData = async (silent = false) => {
     try {
-      setLoading(true)
-      const res = await api.get("/recruiter/dashboard")
+      if (!silent) setLoading(true)
+      const res = await api.get("/recruiter/dashboard", { fresh: silent })
       setData(res)
     } catch (error) {
-      toast({ title: "Error", description: "Failed to load dashboard data.", variant: "destructive" })
+      if (!silent) {
+        toast({ title: "Error", description: "Failed to load dashboard data.", variant: "destructive" })
+      }
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
 
@@ -190,7 +212,7 @@ export default function RecruiterDashboardClient() {
                           className={cn(
                             "text-[10px] font-bold uppercase tracking-wider",
                             drive.status === 'ongoing'
-                              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 font-bold animate-pulse"
+                              ? "border-success/30 bg-success/10 text-success font-bold animate-pulse"
                               : "border-brown-800/30 bg-brown-800/10 text-brown-800"
                           )}
                         >
@@ -249,18 +271,74 @@ export default function RecruiterDashboardClient() {
         
         <TabsContent value="candidates" className="m-0">
           <Card className="border-border/70">
-            <CardHeader>
-              <CardTitle className="text-base font-bold font-display">Recent Shortlists &amp; Offers</CardTitle>
-              <CardDescription className="text-xs">Candidates moving forward in your recruitment processes.</CardDescription>
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-bold font-display">Applied Candidates</CardTitle>
+                <CardDescription className="text-xs">Only students who have applied to your company&apos;s placement drives.</CardDescription>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="relative w-full sm:w-56">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
+                    placeholder="Search candidate..."
+                    value={candidateSearch}
+                    onChange={(e) => setCandidateSearch(e.target.value)}
+                    className="pl-8 h-8 text-xs bg-card border-border/80"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={data.shortlistedCandidates.length === 0}
+                  onClick={() =>
+                    exportToCSV(
+                      data.shortlistedCandidates.map((app, idx) => ({
+                        "S.No": idx + 1,
+                        Name: app.student.user.name,
+                        Email: app.student.user.email,
+                        "Roll No": app.student.rollNo || "",
+                        Branch: app.student.branch || "",
+                        Role: app.drive.role,
+                        Status: app.status.toUpperCase(),
+                      })),
+                      `${data.company?.name || "Company"}_Shortlisted_Candidates`,
+                      [
+                        { key: "S.No", label: "S.No" },
+                        { key: "Name", label: "Name" },
+                        { key: "Email", label: "Email" },
+                        { key: "Roll No", label: "Roll No" },
+                        { key: "Branch", label: "Branch" },
+                        { key: "Role", label: "Role" },
+                        { key: "Status", label: "Status" },
+                      ]
+                    )
+                  }
+                  className="h-8 text-xs font-semibold gap-1.5 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" /> Export CSV
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               {data.shortlistedCandidates.length === 0 ? (
                 <div className="py-8 text-center text-sm text-muted-foreground italic">
-                  No candidates have been shortlisted yet.
+                  No students have applied to your drives yet.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {data.shortlistedCandidates.map(app => (
+                  {data.shortlistedCandidates
+                    .filter((app) => {
+                      const q = candidateSearch.trim().toLowerCase()
+                      if (!q) return true
+                      return (
+                        app.student.user.name?.toLowerCase().includes(q) ||
+                        app.student.user.email?.toLowerCase().includes(q) ||
+                        app.student.rollNo?.toLowerCase().includes(q) ||
+                        app.drive.role?.toLowerCase().includes(q)
+                      )
+                    })
+                    .map(app => (
                     <div key={app.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-md border border-border/60 hover:bg-muted/10 transition-colors">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-10 w-10 border border-border/60">

@@ -3,6 +3,8 @@ import { authorize } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { logAudit } from '@/services/audit.service';
+import { broadcastMessage } from '@/lib/realtime';
+import { evaluateStudentEligibility } from '@/lib/eligibility';
 
 // GET /api/placements/[id]
 export async function GET(
@@ -38,7 +40,52 @@ export async function GET(
  return NextResponse.json({ error: 'Placement drive not found' }, { status: 404 });
  }
 
- return NextResponse.json(drive);
+ let eligibleCount = 0;
+ let eligibleStudents: Array<{
+   id: string;
+   name: string | null;
+   rollNo: string | null;
+   admissionId: string | null;
+   branch: string | null;
+   currentSemester: number | null;
+   email: string;
+   hasApplied: boolean;
+ }> = [];
+ if (authResult.role === 'ADMIN') {
+   const appliedSet = new Set(drive.applications.map((a) => a.studentId));
+   const students = await prisma.studentProfile.findMany({
+     where: { user: { role: 'STUDENT' } },
+     select: {
+       id: true,
+       name: true,
+       rollNo: true,
+       admissionId: true,
+       branch: true,
+       year: true,
+       currentSemester: true,
+       cgpa: true,
+       class10Percentage: true,
+       class12Percentage: true,
+       user: { select: { name: true, email: true } },
+       semesterResults: { select: { sgpa: true, backlogs: true } },
+     },
+     orderBy: [{ branch: 'asc' }, { rollNo: 'asc' }],
+   });
+   const matched = students.filter((s) => evaluateStudentEligibility(s, drive).isEligible);
+   eligibleCount = matched.length;
+   eligibleStudents = matched.map((s) => ({
+     id: s.id,
+     name: s.name || s.user?.name || 'Student',
+     rollNo: s.rollNo,
+     admissionId: s.admissionId,
+     branch: s.branch,
+     currentSemester: s.currentSemester,
+     email: s.user?.email || '',
+     hasApplied: appliedSet.has(s.id),
+   }));
+ }
+
+ return NextResponse.json({ ...drive, eligibleCount, eligibleStudents });
  } catch (error) {
  logger.error('GET Placement Drive Error:', error);
  return NextResponse.json({ error: 'Server error' }, { status: 500 });
@@ -145,6 +192,19 @@ export async function PATCH(
  ipAddress,
  userAgent
  });
+
+ await Promise.allSettled([
+   broadcastMessage({
+     channel: 'placements_updates',
+     event: 'drive_updated',
+     payload: { driveId: id, status },
+   }),
+   broadcastMessage({
+     channel: 'admin_updates',
+     event: 'drive_updated',
+     payload: { driveId: id, status },
+   }),
+ ]);
 
  return NextResponse.json(updatedDrive);
  } catch (error) {

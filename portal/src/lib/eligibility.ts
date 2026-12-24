@@ -1,15 +1,94 @@
+export type OfferType = 'FTE' | 'INTERNSHIP' | 'INTERNSHIP_PPO';
+
+export interface OfferDetails {
+  offerType: OfferType;
+  stipend?: string;
+  internshipDuration?: string;
+  fullTimeCtc?: string;
+}
+
+export interface ExternalPortalConfig {
+  required: boolean;
+  portalUrl?: string;
+  idLabel?: string;
+  requireEmail?: boolean;
+  requireProofUrl?: boolean;
+  instructions?: string;
+  customFields?: string[];
+}
+
 export interface EligibilityCriteria {
   minCgpa?: number;
   allowedBranches?: string[];
+  allowedPassingYears?: number[];
   maxBacklogs?: number;
   minClass10?: number;
   minClass12?: number;
   tier?: string;
+  externalPortal?: ExternalPortalConfig;
+  offerDetails?: OfferDetails;
+}
+
+/**
+ * Extracts structured internship stipend + full-time CTC offer details from `eligibilityCriteria`.
+ */
+export function parseOfferDetails(raw?: string | null, fallbackCtc?: string | null): OfferDetails {
+  if (raw) {
+    try {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith('{')) {
+        const parsed = JSON.parse(trimmed);
+        const od = parsed?.offerDetails;
+        if (od && (od.offerType === 'FTE' || od.offerType === 'INTERNSHIP' || od.offerType === 'INTERNSHIP_PPO')) {
+          return {
+            offerType: od.offerType,
+            stipend: typeof od.stipend === 'string' ? od.stipend.trim() : undefined,
+            internshipDuration: typeof od.internshipDuration === 'string' ? od.internshipDuration.trim() : undefined,
+            fullTimeCtc: typeof od.fullTimeCtc === 'string' ? od.fullTimeCtc.trim() : undefined,
+          };
+        }
+      }
+    } catch {
+      // Fall back to default FTE
+    }
+  }
+  return {
+    offerType: 'FTE',
+    fullTimeCtc: fallbackCtc || undefined,
+  };
+}
+
+/**
+ * Extracts optional external company portal registration settings from `eligibilityCriteria`.
+ */
+export function parseExternalPortalConfig(raw?: string | null): ExternalPortalConfig {
+  if (!raw) return { required: false };
+  try {
+    const trimmed = raw.trim();
+    if (!trimmed.startsWith('{')) return { required: false };
+    const parsed = JSON.parse(trimmed);
+    const ext = parsed?.externalPortal;
+    if (!ext || !ext.required) return { required: false };
+    return {
+      required: true,
+      portalUrl: typeof ext.portalUrl === 'string' ? ext.portalUrl.trim() : undefined,
+      idLabel: typeof ext.idLabel === 'string' && ext.idLabel.trim() ? ext.idLabel.trim() : 'External Application ID',
+      requireEmail: Boolean(ext.requireEmail),
+      requireProofUrl: Boolean(ext.requireProofUrl),
+      instructions: typeof ext.instructions === 'string' ? ext.instructions.trim() : undefined,
+      customFields: Array.isArray(ext.customFields)
+        ? ext.customFields.map((f: any) => String(f).trim()).filter(Boolean)
+        : [],
+    };
+  } catch {
+    return { required: false };
+  }
 }
 
 export interface StudentEligibilityProfile {
   cgpa?: number | null;
   branch?: string | null;
+  year?: number | null;
   class10Percentage?: number | null;
   class12Percentage?: number | null;
   semesterResults?: Array<{
@@ -38,6 +117,9 @@ export function parseEligibilityCriteria(raw?: string | null): EligibilityCriter
           ? Number(parsed.minCgpa)
           : undefined,
         allowedBranches: Array.isArray(parsed.allowedBranches) ? parsed.allowedBranches : undefined,
+        allowedPassingYears: Array.isArray(parsed.allowedPassingYears)
+          ? parsed.allowedPassingYears.map((y: any) => Number(y)).filter((y: number) => !Number.isNaN(y))
+          : undefined,
         maxBacklogs: parsed.maxBacklogs !== undefined && parsed.maxBacklogs !== null && parsed.maxBacklogs !== ''
           ? Number(parsed.maxBacklogs)
           : undefined,
@@ -124,6 +206,22 @@ export function evaluateStudentEligibility(
     if (!isAllowed) {
       reasons.push(
         `Eligible branches: ${criteria.allowedBranches.join(', ')} (Your Branch: ${studentBranch || 'N/A'})`
+      );
+    }
+  }
+
+  if (criteria.allowedPassingYears && criteria.allowedPassingYears.length > 0) {
+    const rawYear = typeof student.year === 'number' ? student.year : null;
+    const studentPassingYear =
+      rawYear === null
+        ? null
+        : rawYear >= 2000
+        ? rawYear
+        : new Date().getFullYear() + Math.max(0, 4 - rawYear);
+
+    if (studentPassingYear === null || !criteria.allowedPassingYears.includes(studentPassingYear)) {
+      reasons.push(
+        `Eligible passing year(s): ${criteria.allowedPassingYears.join(', ')} (Your Year: ${studentPassingYear ?? 'N/A'})`
       );
     }
   }

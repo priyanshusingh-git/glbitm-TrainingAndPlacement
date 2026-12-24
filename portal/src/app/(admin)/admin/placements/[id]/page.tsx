@@ -86,19 +86,12 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useToast } from "@/hooks/use-toast"
 import { api } from "@/lib/api"
+import { useRealtime } from "@/contexts/ably-context"
 import { exportToCSV } from "@/lib/export-utils"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
-
-const STAGES = [
-  { id: "applied", label: "Applied", color: "bg-muted/60 text-muted-foreground border-border" },
-  { id: "shortlisted", label: "Test Shortlisted", color: "bg-amber-500/10 text-amber-700 border-amber-500/30" },
-  { id: "interview_round_1", label: "Tech Round 1", color: "bg-amber-500/10 text-amber-800 border-amber-500/30" },
-  { id: "interview_round_2", label: "Tech Round 2", color: "bg-brown-800/10 text-brown-800 border-brown-800/30" },
-  { id: "hr_round", label: "HR Round", color: "bg-purple-500/10 text-purple-700 border-purple-500/30" },
-  { id: "placed", label: "Placed / Offered", color: "bg-emerald-500/10 text-emerald-700 border-emerald-500/30" },
-  { id: "rejected", label: "Not Selected", color: "bg-rose-500/10 text-rose-700 border-rose-500/30" },
-]
+import { buildDriveStages } from "@/lib/drive-stages"
+import { parseOfferDetails } from "@/lib/eligibility"
 
 export default function AdminDrivePipelinePage() {
   const params = useParams()
@@ -111,8 +104,13 @@ export default function AdminDrivePipelinePage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [stageFilter, setStageFilter] = useState("all")
   const [branchFilter, setBranchFilter] = useState("all")
-  const [minCgpaFilter, setMinCgpaFilter] = useState("all")
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+
+  // Excel Shortlist Import State
+  const [excelColumns, setExcelColumns] = useState<string[]>([])
+  const [excelRows, setExcelRows] = useState<Array<Record<string, any>>>([])
+  const [selectedExcelColumn, setSelectedExcelColumn] = useState("")
+  const [parsingExcel, setParsingExcel] = useState(false)
 
   // Modal Dialog states
   const [editDialogOpen, setEditDialogOpen] = useState(false)
@@ -127,10 +125,26 @@ export default function AdminDrivePipelinePage() {
   const [importTargetStage, setImportTargetStage] = useState("shortlisted")
   const [submittingBulk, setSubmittingBulk] = useState(false)
 
+  // Panel & Lab Allocation State
+  const [isPanelModalOpen, setIsPanelModalOpen] = useState(false)
+  const [panelMode, setPanelMode] = useState<"panels" | "labs">("panels")
+  const [panelStageId, setPanelStageId] = useState("applied")
+  const [panelCount, setPanelCount] = useState("10")
+  const [panelPrefix, setPanelPrefix] = useState("Panel")
+  const [panelVenues, setPanelVenues] = useState("")
+  const [panelLabsInput, setPanelLabsInput] = useState("Lab 1: 40, Lab 2: 40, Lab 3: 40")
+  const [panelSlotTime, setPanelSlotTime] = useState("")
+  const [panelNotifyStudents, setPanelNotifyStudents] = useState(true)
+  const [submittingPanels, setSubmittingPanels] = useState(false)
+  const [allocationsByStage, setAllocationsByStage] = useState<Record<string, any>>({})
+
   // Student Profile Inspection Sheet
   const [inspectedCandidate, setInspectedCandidate] = useState<any | null>(null)
 
+  const driveStages = useMemo(() => buildDriveStages(drive), [drive])
+
   const { toast } = useToast()
+  const { client: ablyClient } = useRealtime()
 
   // Edit Drive Form State
   const [editForm, setEditForm] = useState({
@@ -155,15 +169,32 @@ export default function AdminDrivePipelinePage() {
     }
   }, [driveId])
 
-  const fetchDriveAndApplications = async () => {
+  useEffect(() => {
+    if (!ablyClient || !driveId) return
+    const updatesChannel = ablyClient.channels.get("admin_updates")
+    const placementsChannel = ablyClient.channels.get("placements_updates")
+    const onLiveUpdate = () => {
+      void fetchDriveAndApplications(true)
+    }
+    updatesChannel.subscribe(onLiveUpdate)
+    placementsChannel.subscribe(onLiveUpdate)
+    return () => {
+      updatesChannel.unsubscribe(onLiveUpdate)
+      placementsChannel.unsubscribe(onLiveUpdate)
+    }
+  }, [ablyClient, driveId])
+
+  const fetchDriveAndApplications = async (silent = false) => {
     try {
-      setLoading(true)
-      const [driveData, appsData] = await Promise.all([
-        api.get(`/placements/${driveId}`),
-        api.get(`/placements/applications?driveId=${driveId}`),
+      if (!silent) setLoading(true)
+      const [driveData, appsData, panelsData] = await Promise.all([
+        api.get(`/placements/${driveId}`, { fresh: silent }),
+        api.get(`/placements/applications?driveId=${driveId}`, { fresh: silent }),
+        api.get(`/placements/${driveId}/panels`, { fresh: silent }).catch(() => ({ allocationsByStage: {} })),
       ])
       setDrive(driveData)
       setApplications(Array.isArray(appsData) ? appsData : [])
+      setAllocationsByStage(panelsData?.allocationsByStage || {})
 
       let criteria: any = {}
       if (driveData.eligibilityCriteria) {
@@ -254,6 +285,126 @@ export default function AdminDrivePipelinePage() {
     }
   }
 
+  const handleShortlistExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setParsingExcel(true)
+    e.target.value = ""
+    try {
+      const XLSX = await import("xlsx")
+      const buffer = await file.arrayBuffer()
+      const wb = XLSX.read(buffer, { type: "array" })
+      const ws = wb.Sheets[wb.SheetNames[0]]
+      const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: "" })
+      if (!rows.length) {
+        toast({ title: "Empty file", description: "No rows found in the uploaded sheet.", variant: "destructive" })
+        return
+      }
+      const cols = Object.keys(rows[0]).filter(Boolean)
+      setExcelRows(rows)
+      setExcelColumns(cols)
+
+      const preferred =
+        cols.find((c) => /roll/i.test(c)) ||
+        cols.find((c) => /email/i.test(c)) ||
+        cols.find((c) => /admission|id/i.test(c)) ||
+        cols[0] ||
+        ""
+      setSelectedExcelColumn(preferred)
+      if (preferred) {
+        const extracted = rows.map((r) => String(r[preferred] ?? "").trim()).filter(Boolean)
+        setImportText(extracted.join("\n"))
+        toast({
+          title: "Sheet Loaded",
+          description: `Extracted ${extracted.length} value(s) from "${preferred}".`,
+        })
+      }
+    } catch {
+      toast({ title: "Upload Failed", description: "Could not parse Excel/CSV file.", variant: "destructive" })
+    } finally {
+      setParsingExcel(false)
+    }
+  }
+
+  const handleSelectExcelColumn = (col: string) => {
+    setSelectedExcelColumn(col)
+    const extracted = excelRows.map((r) => String(r[col] ?? "").trim()).filter(Boolean)
+    setImportText(extracted.join("\n"))
+  }
+
+  const panelLookupByAppId = useMemo(() => {
+    const map = new Map<string, any>()
+    Object.values(allocationsByStage).forEach((alloc: any) => {
+      ;(alloc?.assignments || []).forEach((a: any) => {
+        map.set(a.applicationId, a)
+      })
+    })
+    return map
+  }, [allocationsByStage])
+
+  const handleAutoAssignPanels = async () => {
+    try {
+      setSubmittingPanels(true)
+      const stageObj = driveStages.find((s) => s.id === panelStageId)
+      const res = await api.post(`/placements/${driveId}/panels`, {
+        mode: panelMode,
+        stageId: panelStageId,
+        stageLabel: stageObj?.label || panelStageId,
+        panelCount: Number(panelCount) || 10,
+        panelPrefix,
+        venues: panelVenues,
+        labs: panelLabsInput,
+        slotTime: panelSlotTime,
+        notifyStudents: panelNotifyStudents,
+      })
+      toast({
+        title: panelMode === "labs" ? "Labs Assigned" : "Panels Assigned",
+        description: res.message,
+      })
+      if (res.allocation) {
+        setAllocationsByStage((prev) => ({
+          ...prev,
+          [panelStageId]: res.allocation,
+        }))
+      }
+    } catch (error: any) {
+      toast({
+        title: "Allocation Failed",
+        description: error?.message || "Could not assign panels/labs.",
+        variant: "destructive",
+      })
+    } finally {
+      setSubmittingPanels(false)
+    }
+  }
+
+  const handleExportPanelCSV = (alloc: any) => {
+    if (!alloc?.assignments?.length) return
+    exportToCSV(
+      alloc.assignments.map((a: any, idx: number) => ({
+        "S.No": idx + 1,
+        "Panel / Lab": a.panelName,
+        "Seat #": a.seatNumber ?? "",
+        Venue: a.venue || "",
+        "Slot Time": a.slotTime || "",
+        Name: a.name,
+        "Roll No": a.rollNo || "",
+        Branch: a.branch || "",
+      })),
+      `${drive?.company?.name}_${alloc.stageLabel || "Round"}_Allocations`,
+      [
+        { key: "S.No", label: "S.No" },
+        { key: "Panel / Lab", label: "Panel / Lab" },
+        { key: "Seat #", label: "Seat #" },
+        { key: "Venue", label: "Venue" },
+        { key: "Slot Time", label: "Slot Time" },
+        { key: "Name", label: "Name" },
+        { key: "Roll No", label: "Roll No" },
+        { key: "Branch", label: "Branch" },
+      ]
+    )
+  }
+
   const handleExecuteImportShortlist = async () => {
     if (!importText.trim()) return
     const identifiers = importText
@@ -294,7 +445,17 @@ export default function AdminDrivePipelinePage() {
     e.preventDefault()
     try {
       setSubmittingEdit(true)
+      let existingCriteria: any = {}
+      if (drive?.eligibilityCriteria) {
+        try {
+          if (drive.eligibilityCriteria.startsWith("{")) {
+            existingCriteria = JSON.parse(drive.eligibilityCriteria)
+          }
+        } catch {}
+      }
+
       const eligibilityCriteria = JSON.stringify({
+        ...existingCriteria,
         minCgpa: parseFloat(editForm.minCgpa) || 7.0,
         maxBacklogs: parseInt(editForm.maxBacklogs, 10) || 0,
       })
@@ -345,30 +506,77 @@ export default function AdminDrivePipelinePage() {
     }
   }
 
-  // Filtered Candidate List
+  // Filtered Candidate List (supports "eligible" filter showing all eligible students)
   const filteredApplications = useMemo(() => {
+    const q = searchQuery.toLowerCase()
+    if (stageFilter === "eligible") {
+      const appByStudentId = new Map<string, any>()
+      applications.forEach((a) => {
+        if (a.student?.id) appByStudentId.set(a.student.id, a)
+      })
+      const eligibleList: any[] = drive?.eligibleStudents || []
+      return eligibleList
+        .map((s) => {
+          const existingApp = appByStudentId.get(s.id)
+          if (existingApp) return existingApp
+          return {
+            id: `eligible-${s.id}`,
+            status: "not_applied",
+            appliedAt: null,
+            isEligibleOnly: true,
+            student: {
+              id: s.id,
+              name: s.name,
+              rollNo: s.rollNo,
+              admissionId: s.admissionId,
+              branch: s.branch,
+              currentSemester: s.currentSemester,
+              user: { name: s.name, email: s.email },
+            },
+          }
+        })
+        .filter((app) => {
+          const student = app.student || {}
+          const user = student.user || {}
+          const matchesSearch =
+            !q ||
+            user.name?.toLowerCase().includes(q) ||
+            user.email?.toLowerCase().includes(q) ||
+            student.rollNo?.toLowerCase().includes(q) ||
+            student.admissionId?.toLowerCase().includes(q)
+          const matchesBranch = branchFilter === "all" || student.branch === branchFilter
+          return matchesSearch && matchesBranch
+        })
+    }
+
     return applications.filter((app) => {
       const student = app.student || {}
       const user = student.user || {}
 
       const matchesSearch =
-        user.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        user.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        student.rollNo?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        student.admissionId?.toLowerCase().includes(searchQuery.toLowerCase())
+        user.name?.toLowerCase().includes(q) ||
+        user.email?.toLowerCase().includes(q) ||
+        student.rollNo?.toLowerCase().includes(q) ||
+        student.admissionId?.toLowerCase().includes(q)
 
-      const matchesStage = stageFilter === "all" || app.status === stageFilter
+      const matchesStage = (() => {
+        if (stageFilter === "all" || stageFilter === "applied") return true
+        const appStatus = app.status === "offered" ? "placed" : app.status
+        if (stageFilter === "placed") return appStatus === "placed"
+        if (stageFilter === "rejected") return appStatus === "rejected"
+        const filterIdx = driveStages.findIndex((s) => s.id === stageFilter)
+        const placedIdx = driveStages.findIndex((s) => s.id === "placed")
+        const appIdx = driveStages.findIndex((s) => s.id === appStatus)
+        if (filterIdx !== -1 && placedIdx !== -1) {
+          return appIdx >= filterIdx && appIdx <= placedIdx
+        }
+        return app.status === stageFilter
+      })()
       const matchesBranch = branchFilter === "all" || student.branch === branchFilter
 
-      let matchesCgpa = true
-      if (minCgpaFilter !== "all") {
-        const minVal = parseFloat(minCgpaFilter)
-        matchesCgpa = (student.cgpa || 0) >= minVal
-      }
-
-      return matchesSearch && matchesStage && matchesBranch && matchesCgpa
+      return matchesSearch && matchesStage && matchesBranch
     })
-  }, [applications, searchQuery, stageFilter, branchFilter, minCgpaFilter])
+  }, [applications, drive?.eligibleStudents, driveStages, searchQuery, stageFilter, branchFilter])
 
   // Select all logic
   const handleSelectAll = (checked: boolean) => {
@@ -397,6 +605,7 @@ export default function AdminDrivePipelinePage() {
       Branch: app.student?.branch || "N/A",
       CGPA: app.student?.cgpa || "N/A",
       "Active Backlogs": (app.student?.semesterResults || []).reduce((acc: number, sem: any) => acc + (sem.backlogs || 0), 0),
+      "External Application ID": app.externalSubmission?.externalApplicationId || "",
       "Pipeline Stage": app.status?.toUpperCase(),
       "Applied On": app.appliedAt ? format(new Date(app.appliedAt), "yyyy-MM-dd HH:mm") : "N/A",
     }))
@@ -412,6 +621,7 @@ export default function AdminDrivePipelinePage() {
         { key: "Branch", label: "Branch" },
         { key: "CGPA", label: "CGPA" },
         { key: "Active Backlogs", label: "Active Backlogs" },
+        { key: "External Application ID", label: "External Application ID" },
         { key: "Pipeline Stage", label: "Pipeline Stage" },
         { key: "Applied On", label: "Applied On" },
       ]
@@ -479,7 +689,7 @@ export default function AdminDrivePipelinePage() {
             variant="ghost"
             size="sm"
             onClick={handleDeleteDrive}
-            className="h-9 text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+            className="h-9 text-xs font-semibold text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
           </Button>
@@ -487,7 +697,7 @@ export default function AdminDrivePipelinePage() {
       </div>
 
       {/* ── DRIVE HERO BANNER CARD ── */}
-      <Card className="border-border/70 shadow-sm bg-card overflow-hidden">
+      <Card className="border-border/70 shadow-sm bg-card overflow-hidden py-0 gap-0">
         <CardHeader className="bg-muted/10 border-b border-border/40 p-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
@@ -502,7 +712,11 @@ export default function AdminDrivePipelinePage() {
                     className={cn(
                       "text-xs font-bold uppercase tracking-wider",
                       drive.status === "ongoing"
-                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 animate-pulse"
+                        ? "border-success/30 bg-success/10 text-success animate-pulse"
+                        : drive.status === "paused"
+                        ? "border-warning/30 bg-warning/10 text-warning"
+                        : drive.status === "closed"
+                        ? "border-destructive/30 bg-destructive/10 text-destructive"
                         : drive.status === "completed"
                         ? "border-muted text-muted-foreground"
                         : "border-amber-500/30 bg-amber-500/10 text-amber-700"
@@ -528,6 +742,24 @@ export default function AdminDrivePipelinePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              {(() => {
+                const offer = parseOfferDetails(drive.eligibilityCriteria, drive.ctc)
+                return (
+                  <>
+                    {offer.offerType !== "FTE" && (
+                      <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-wider">
+                        {offer.offerType === "INTERNSHIP_PPO" ? "Internship + PPO" : "Internship"}
+                        {offer.internshipDuration ? ` · ${offer.internshipDuration}` : ""}
+                      </Badge>
+                    )}
+                    {offer.stipend && (
+                      <div className="px-3 py-1.5 rounded-md bg-muted/40 border border-border/60 text-xs font-semibold text-foreground flex items-center gap-1.5">
+                        <span>Stipend: <span className="font-mono font-bold">{offer.stipend}</span></span>
+                      </div>
+                    )}
+                  </>
+                )
+              })()}
               {drive.ctc && (
                 <div className="px-3.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-900 flex items-center gap-1.5">
                   <IndianRupee className="h-4 w-4 text-amber-700" />
@@ -551,13 +783,47 @@ export default function AdminDrivePipelinePage() {
         </CardHeader>
 
         {/* ── STAGE METRICS RAIL ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 border-b border-border/40 divide-x divide-y sm:divide-y-0 divide-border/40 bg-muted/20 text-center">
-          {STAGES.map((st) => {
-            const count = applications.filter((a) => a.status === st.id).length
+        <div
+          className="grid grid-cols-2 sm:grid-cols-4 border-b border-border/40 divide-x divide-y sm:divide-y-0 divide-border/40 bg-muted/20 text-center"
+          style={{
+            gridTemplateColumns: `repeat(${Math.max(2, driveStages.length + 1)}, minmax(0, 1fr))`,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedIds([])
+              setStageFilter(stageFilter === "eligible" ? "all" : "eligible")
+            }}
+            className={cn(
+              "p-3 transition-colors cursor-pointer text-center hover:bg-muted/40",
+              stageFilter === "eligible" && "bg-brown-800/10 font-bold"
+            )}
+          >
+            <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground line-clamp-1">
+              Eligible
+            </div>
+            <div className="text-xl font-bold font-mono text-foreground mt-0.5">
+              {drive.eligibleCount ?? 0}
+            </div>
+          </button>
+          {driveStages.map((st, stageIdx) => {
+            const placedIdx = driveStages.findIndex((s) => s.id === "placed")
+            const count = applications.filter((a) => {
+              const appStatus = a.status === "offered" ? "placed" : a.status
+              if (st.id === "applied") return true
+              if (st.id === "placed") return appStatus === "placed"
+              if (st.id === "rejected") return appStatus === "rejected"
+              const appIdx = driveStages.findIndex((s) => s.id === appStatus)
+              return appIdx >= stageIdx && appIdx <= placedIdx
+            }).length
             return (
               <div
                 key={st.id}
-                onClick={() => setStageFilter(st.id === stageFilter ? "all" : st.id)}
+                onClick={() => {
+                  setSelectedIds([])
+                  setStageFilter(st.id === stageFilter ? "all" : st.id)
+                }}
                 className={cn(
                   "p-3 transition-colors cursor-pointer hover:bg-muted/40",
                   stageFilter === st.id && "bg-brown-800/10 font-bold"
@@ -614,7 +880,8 @@ export default function AdminDrivePipelinePage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Stages</SelectItem>
-                  {STAGES.map((st) => (
+                  <SelectItem value="eligible">Eligible (All)</SelectItem>
+                  {driveStages.map((st) => (
                     <SelectItem key={st.id} value={st.id}>{st.label}</SelectItem>
                   ))}
                 </SelectContent>
@@ -632,19 +899,6 @@ export default function AdminDrivePipelinePage() {
                 </SelectContent>
               </Select>
 
-              <Select value={minCgpaFilter} onValueChange={setMinCgpaFilter}>
-                <SelectTrigger className="h-9 text-xs w-[130px] border-border/70 bg-card">
-                  <SelectValue placeholder="Min CGPA" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Any CGPA</SelectItem>
-                  <SelectItem value="8.0">≥ 8.0 CGPA</SelectItem>
-                  <SelectItem value="7.5">≥ 7.5 CGPA</SelectItem>
-                  <SelectItem value="7.0">≥ 7.0 CGPA</SelectItem>
-                  <SelectItem value="6.5">≥ 6.5 CGPA</SelectItem>
-                </SelectContent>
-              </Select>
-
               <Button
                 variant="outline"
                 size="sm"
@@ -652,6 +906,15 @@ export default function AdminDrivePipelinePage() {
                 className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5 text-brown-800" /> Import Shortlist
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsPanelModalOpen(true)}
+                className="h-9 text-xs font-semibold gap-1.5 border-brown-800/30 text-brown-800 dark:text-amber-400 cursor-pointer"
+              >
+                <Layers className="h-3.5 w-3.5" /> Assign Panels / Labs
               </Button>
             </div>
           </div>
@@ -684,10 +947,10 @@ export default function AdminDrivePipelinePage() {
           )}
 
           {/* CANDIDATE DATA TABLE */}
-          <Card className="border-border/70 overflow-hidden shadow-xs">
-            <Table>
+          <Card className="border-border/70 overflow-hidden shadow-xs py-0 gap-0">
+            <Table className="min-w-[820px]">
               <TableHeader className="bg-muted/40 border-b border-border/70">
-                <TableRow>
+                <TableRow className="whitespace-nowrap">
                   <TableHead className="w-10">
                     <Checkbox
                       checked={
@@ -699,7 +962,6 @@ export default function AdminDrivePipelinePage() {
                   </TableHead>
                   <TableHead className="min-w-[220px]">Candidate Student</TableHead>
                   <TableHead>Roll No &amp; Branch</TableHead>
-                  <TableHead>CGPA / Backlogs</TableHead>
                   <TableHead>Current Pipeline Stage</TableHead>
                   <TableHead>Applied On</TableHead>
                   <TableHead className="text-right pr-6">Stage Transition</TableHead>
@@ -708,7 +970,7 @@ export default function AdminDrivePipelinePage() {
               <TableBody>
                 {filteredApplications.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-40 text-center text-muted-foreground text-xs">
+                    <TableCell colSpan={6} className="h-40 text-center text-muted-foreground text-xs">
                       No candidate applications match your filters.
                     </TableCell>
                   </TableRow>
@@ -717,22 +979,19 @@ export default function AdminDrivePipelinePage() {
                     const student = app.student || {}
                     const user = student.user || {}
                     const isSelected = selectedIds.includes(app.id)
-                    const stageObj = STAGES.find((s) => s.id === app.status) || STAGES[0]
-                    const totalBacklogs = (student.semesterResults || []).reduce(
-                      (acc: number, sem: any) => acc + (sem.backlogs || 0),
-                      0
-                    )
+                    const stageObj = driveStages.find((s) => s.id === app.status) || driveStages[0]
 
                     return (
                       <TableRow
                         key={app.id}
                         className={cn(
-                          "hover:bg-muted/30 transition-colors",
+                          "hover:bg-muted/30 transition-colors whitespace-nowrap",
                           isSelected && "bg-brown-800/5"
                         )}
                       >
                         <TableCell>
                           <Checkbox
+                            disabled={Boolean(app.isEligibleOnly)}
                             checked={isSelected}
                             onCheckedChange={(checked) => handleSelectRow(app.id, Boolean(checked))}
                           />
@@ -755,6 +1014,21 @@ export default function AdminDrivePipelinePage() {
                                 {user.name || "Student"}
                               </button>
                               <span className="text-xs text-muted-foreground">{user.email}</span>
+                              {app.externalSubmission?.externalApplicationId && (
+                                <span className="text-[11px] font-mono text-brown-800 dark:text-amber-400 mt-0.5">
+                                  {app.externalSubmission.idLabel || "External ID"}: {app.externalSubmission.externalApplicationId}
+                                  {app.externalSubmission.proofUrl ? (
+                                    <a
+                                      href={app.externalSubmission.proofUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="ml-2 underline"
+                                    >
+                                      Proof
+                                    </a>
+                                  ) : null}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </TableCell>
@@ -767,28 +1041,27 @@ export default function AdminDrivePipelinePage() {
                           </div>
                         </TableCell>
 
-                        {/* CGPA & Backlogs */}
-                        <TableCell className="text-xs">
-                          <div className="flex flex-col">
-                            <span className="font-bold text-foreground font-mono">
-                              CGPA: {student.cgpa ? student.cgpa.toFixed(2) : "N/A"}
-                            </span>
-                            <span
-                              className={cn(
-                                "text-[10px] font-semibold",
-                                totalBacklogs > 0 ? "text-rose-600 font-bold" : "text-emerald-700"
-                              )}
-                            >
-                              {totalBacklogs > 0 ? `${totalBacklogs} Active Backlog(s)` : "Clean Track"}
-                            </span>
-                          </div>
-                        </TableCell>
-
                         {/* Pipeline Stage Badge */}
                         <TableCell>
-                          <Badge variant="outline" className={cn("text-[10px] font-bold uppercase", stageObj.color)}>
-                            {stageObj.label}
-                          </Badge>
+                          <div className="flex items-center gap-1.5">
+                            {app.status === "not_applied" ? (
+                              <Badge variant="outline" className="text-[10px] font-bold uppercase border-amber-500/30 bg-amber-500/10 text-amber-700">
+                                Not Applied
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" className={cn("text-[10px] font-bold uppercase", stageObj.color)}>
+                                {stageObj.label}
+                              </Badge>
+                            )}
+                            {panelLookupByAppId.get(app.id) && (
+                              <Badge variant="secondary" className="text-[10px] font-mono">
+                                {panelLookupByAppId.get(app.id).panelName}
+                                {panelLookupByAppId.get(app.id).seatNumber
+                                  ? ` #${panelLookupByAppId.get(app.id).seatNumber}`
+                                  : ""}
+                              </Badge>
+                            )}
+                          </div>
                         </TableCell>
 
                         {/* Applied On */}
@@ -798,37 +1071,41 @@ export default function AdminDrivePipelinePage() {
 
                         {/* Transition Action Dropdown */}
                         <TableCell className="text-right pr-6">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setInspectedCandidate(app)}
-                              className="h-8 text-xs font-semibold border-border/70 hover:bg-muted/50"
-                            >
-                              Inspect Profile
-                            </Button>
+                          {app.isEligibleOnly ? (
+                            <span className="text-xs text-muted-foreground">Eligible (Awaiting Apply)</span>
+                          ) : (
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setInspectedCandidate(app)}
+                                className="h-8 text-xs font-semibold border-border/70 hover:bg-muted/50"
+                              >
+                                Inspect Profile
+                              </Button>
 
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button size="sm" className="h-8 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer">
-                                  Move Stage
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuLabel>Change Candidate Stage</DropdownMenuLabel>
-                                <DropdownMenuSeparator />
-                                {STAGES.map((st) => (
-                                  <DropdownMenuItem
-                                    key={st.id}
-                                    onClick={() => handleUpdateCandidateStatus(app.id, st.id)}
-                                    className="cursor-pointer text-xs"
-                                  >
-                                    Mark as {st.label}
-                                  </DropdownMenuItem>
-                                ))}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </div>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button size="sm" className="h-8 text-xs font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer">
+                                    Move Stage
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuLabel>Change Candidate Stage</DropdownMenuLabel>
+                                  <DropdownMenuSeparator />
+                                  {driveStages.map((st) => (
+                                    <DropdownMenuItem
+                                      key={st.id}
+                                      onClick={() => handleUpdateCandidateStatus(app.id, st.id)}
+                                      className="cursor-pointer text-xs"
+                                    >
+                                      Mark as {st.label}
+                                    </DropdownMenuItem>
+                                  ))}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          )}
                         </TableCell>
                       </TableRow>
                     )
@@ -839,7 +1116,6 @@ export default function AdminDrivePipelinePage() {
           </Card>
         </TabsContent>
 
-        {/* ════════════════════════════════════════════════════════════════════ */}
         {/* 📜 TAB 2: RICH JOB DESCRIPTION & DRIVE SPECS                        */}
         {/* ════════════════════════════════════════════════════════════════════ */}
         <TabsContent value="jd" className="m-0 space-y-6 focus-visible:outline-none">
@@ -956,6 +1232,240 @@ export default function AdminDrivePipelinePage() {
         </TabsContent>
       </Tabs>
 
+      {/* ── AUTO-ASSIGN PANELS & TEST LABS DIALOG ── */}
+      <Dialog open={isPanelModalOpen} onOpenChange={setIsPanelModalOpen}>
+        <DialogContent className="sm:max-w-[660px] max-h-[90vh] flex flex-col p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+          <PrestigeDialogHeader
+            icon={<Layers className="h-5 w-5" />}
+            title="Auto-Assign Panels & Test Labs"
+            description="Automatically distribute candidates across GD, Tech, or HR interview panels, or assign capacity-based test labs."
+          />
+
+          <div className="flex-1 overflow-y-auto p-6 space-y-5">
+            {/* Mode Tiles */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                Allocation Mode
+              </Label>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { id: "panels" as const, label: "Interview / GD Panels (Equal Split)" },
+                  { id: "labs" as const, label: "Test Labs (Capacity & Seat #)" },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setPanelMode(m.id)}
+                    className={cn(
+                      "rounded-sm border px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer",
+                      panelMode === m.id
+                        ? "border-brown-800 bg-brown-800/10 text-brown-900 ring-1 ring-brown-800 dark:text-amber-400 dark:ring-amber-500"
+                        : "border-border/70 bg-card text-muted-foreground hover:bg-muted/40"
+                    )}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Target Round */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Target Round / Stage
+                </Label>
+                <Select value={panelStageId} onValueChange={setPanelStageId}>
+                  <SelectTrigger className="h-10 rounded-sm bg-card border-border/80 text-xs">
+                    <SelectValue placeholder="Select stage" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {driveStages
+                      .filter((s) => s.id !== "rejected" && s.id !== "placed")
+                      .map((st) => (
+                        <SelectItem key={st.id} value={st.id}>
+                          {st.label}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Slot / Start Time <span className="text-[11px] font-normal text-muted-foreground">Optional</span>
+                </Label>
+                <Input
+                  value={panelSlotTime}
+                  onChange={(e) => setPanelSlotTime(e.target.value)}
+                  placeholder="e.g. 10:30 AM"
+                  className="h-10 rounded-sm bg-card border-border/80 text-xs"
+                />
+              </div>
+            </div>
+
+            {panelMode === "panels" ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Number of Panels
+                    </Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={panelCount}
+                      onChange={(e) => setPanelCount(e.target.value)}
+                      className="h-10 rounded-sm bg-card border-border/80 font-mono text-xs"
+                    />
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {["4", "6", "8", "10", "12"].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setPanelCount(n)}
+                          className={cn(
+                            "rounded-sm border px-2 py-0.5 text-[10px] font-mono font-semibold cursor-pointer",
+                            panelCount === n
+                              ? "border-brown-800 bg-brown-800 text-cream"
+                              : "border-border/70 bg-muted/30 text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          {n} Panels
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      Panel Prefix
+                    </Label>
+                    <Input
+                      value={panelPrefix}
+                      onChange={(e) => setPanelPrefix(e.target.value)}
+                      placeholder="e.g. GD Panel, Tech Panel, HR Panel"
+                      className="h-10 rounded-sm bg-card border-border/80 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    Rooms / Meeting Links <span className="text-[11px] font-normal text-muted-foreground">Optional (comma-separated)</span>
+                  </Label>
+                  <Input
+                    value={panelVenues}
+                    onChange={(e) => setPanelVenues(e.target.value)}
+                    placeholder="e.g. Room 101, Room 102, Room 103..."
+                    className="h-10 rounded-sm bg-card border-border/80 text-xs"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Labs &amp; Seat Capacities (e.g. Lab 1: 40, Lab 2: 35)
+                </Label>
+                <Input
+                  value={panelLabsInput}
+                  onChange={(e) => setPanelLabsInput(e.target.value)}
+                  placeholder="Lab 1: 40, Lab 2: 40, Lab 3: 30"
+                  className="h-10 rounded-sm bg-card border-border/80 font-mono text-xs"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Students will be assigned sequentially to each lab up to its seat capacity with seat numbers.
+                </p>
+              </div>
+            )}
+
+            <label className="flex items-start gap-2.5 rounded-sm border border-border/70 bg-muted/20 p-3 text-xs cursor-pointer">
+              <Checkbox
+                checked={panelNotifyStudents}
+                onCheckedChange={(c) => setPanelNotifyStudents(c === true)}
+                className="mt-0.5"
+              />
+              <div>
+                <span className="font-bold uppercase tracking-wider text-foreground">
+                  Notify Students of Their Assigned {panelMode === "labs" ? "Lab & Seat" : "Panel"}
+                </span>
+                <p className="text-muted-foreground mt-0.5">
+                  Sends an instant in-app notification to each student with their exact {panelMode === "labs" ? "lab and seat number" : "panel and room"}.
+                </p>
+              </div>
+            </label>
+
+            {allocationsByStage[panelStageId]?.assignments?.length > 0 && (
+              <div className="rounded-sm border border-border/70 bg-muted/15 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    Current Allocation ({allocationsByStage[panelStageId].totalAssigned} Students)
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleExportPanelCSV(allocationsByStage[panelStageId])}
+                    className="h-7 text-[11px] font-semibold gap-1 cursor-pointer"
+                  >
+                    <Download className="h-3 w-3" /> Export CSV
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-40 overflow-y-auto">
+                  {Array.from(
+                    (allocationsByStage[panelStageId].assignments as any[]).reduce(
+                      (acc: Map<string, number>, item: any) => {
+                        acc.set(item.panelName, (acc.get(item.panelName) || 0) + 1)
+                        return acc
+                      },
+                      new Map<string, number>()
+                    )
+                  ).map(([name, count]) => (
+                    <div
+                      key={name}
+                      className="flex items-center justify-between rounded-sm border border-border/60 bg-card px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="font-semibold truncate">{name}</span>
+                      <Badge variant="secondary" className="font-mono text-[10px]">
+                        {count}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="p-6 pt-4 border-t border-border/50 flex items-center justify-end gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsPanelModalOpen(false)}
+              disabled={submittingPanels}
+              className="cursor-pointer"
+            >
+              Close
+            </Button>
+            <Button
+              type="button"
+              onClick={handleAutoAssignPanels}
+              disabled={submittingPanels}
+              className="min-w-[170px] font-semibold bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer"
+            >
+              {submittingPanels ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Assigning...
+                </span>
+              ) : panelMode === "labs" ? (
+                "Auto-Assign Labs"
+              ) : (
+                "Auto-Assign Panels"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* ── BULK MOVE DIALOG ── */}
       <Dialog open={isBulkMoveOpen} onOpenChange={setIsBulkMoveOpen}>
         <DialogContent className="sm:max-w-[500px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
@@ -975,7 +1485,7 @@ export default function AdminDrivePipelinePage() {
                   <SelectValue placeholder="Select stage" />
                 </SelectTrigger>
                 <SelectContent>
-                  {STAGES.map((st) => (
+                  {driveStages.map((st) => (
                     <SelectItem key={st.id} value={st.id}>{st.label}</SelectItem>
                   ))}
                 </SelectContent>
@@ -1037,15 +1547,26 @@ export default function AdminDrivePipelinePage() {
       </Dialog>
 
       {/* ── IMPORT SHORTLIST DIALOG ── */}
-      <Dialog open={isImportShortlistOpen} onOpenChange={setIsImportShortlistOpen}>
-        <DialogContent className="sm:max-w-[540px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+      <Dialog
+        open={isImportShortlistOpen}
+        onOpenChange={(open) => {
+          setIsImportShortlistOpen(open)
+          if (!open) {
+            setExcelColumns([])
+            setExcelRows([])
+            setSelectedExcelColumn("")
+            setImportText("")
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[560px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
           <PrestigeDialogHeader
             icon={<Upload className="h-5 w-5" />}
-            title="Import Shortlist by Roll Nos"
-            description="Paste comma, space, or newline separated Roll Numbers or Emails from the company's result sheet."
+            title="Import Shortlist from Excel / CSV"
+            description="Upload a .xlsx, .xls, or .csv sheet and select the Roll No or Email column to shortlist students."
           />
 
-          <div className="p-6 space-y-5">
+          <div className="p-6 space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
                 Target Stage <span className="text-destructive">*</span>
@@ -1055,25 +1576,76 @@ export default function AdminDrivePipelinePage() {
                   <SelectValue placeholder="Target stage" />
                 </SelectTrigger>
                 <SelectContent>
-                  {STAGES.map((st) => (
+                  {driveStages.map((st) => (
                     <SelectItem key={st.id} value={st.id}>{st.label}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
-                Paste Roll Numbers / Emails <span className="text-destructive">*</span>
-              </Label>
-              <textarea
-                value={importText}
-                onChange={(e) => setImportText(e.target.value)}
-                rows={6}
-                placeholder="210027010001, 210027010002, 210027010003..."
-                className="w-full rounded-sm border border-border/80 bg-card p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brown-800/20"
+            <div className="rounded-sm border border-border/70 bg-muted/20 p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  Upload Excel / CSV Sheet
+                </Label>
+                {parsingExcel && <Loader2 className="h-3.5 w-3.5 animate-spin text-brown-800" />}
+              </div>
+              <Input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                disabled={parsingExcel}
+                onChange={handleShortlistExcelUpload}
+                className="h-9 text-xs bg-card cursor-pointer"
               />
+              {excelColumns.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <Label className="text-[11px] font-bold uppercase tracking-wider text-brown-800 dark:text-amber-400">
+                    Select Column (Roll No / Email / ID)
+                  </Label>
+                  <Select value={selectedExcelColumn} onValueChange={handleSelectExcelColumn}>
+                    <SelectTrigger className="h-9 rounded-sm bg-card border-border/80 text-xs">
+                      <SelectValue placeholder="Choose column from sheet" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {excelColumns.map((col) => (
+                        <SelectItem key={col} value={col}>
+                          {col}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
+
+            {importText.trim() && (
+              <div className="rounded-sm border border-border/70 bg-muted/15 p-3.5 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold uppercase tracking-wider text-foreground">
+                    Extracted Identifiers
+                  </span>
+                  <Badge variant="secondary" className="font-mono text-[10px]">
+                    {importText.split(/[\n,\s;]+/).filter(Boolean).length} student(s)
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                  {importText
+                    .split(/[\n,\s;]+/)
+                    .filter(Boolean)
+                    .slice(0, 24)
+                    .map((val, idx) => (
+                      <Badge key={`${val}-${idx}`} variant="outline" className="font-mono text-[10px]">
+                        {val}
+                      </Badge>
+                    ))}
+                  {importText.split(/[\n,\s;]+/).filter(Boolean).length > 24 && (
+                    <span className="text-[11px] text-muted-foreground self-center">
+                      +{importText.split(/[\n,\s;]+/).filter(Boolean).length - 24} more
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
 
             <DialogFooter className="pt-4 border-t border-border/50 flex items-center justify-end gap-2">
               <Button type="button" variant="outline" onClick={() => setIsImportShortlistOpen(false)} disabled={submittingBulk}>

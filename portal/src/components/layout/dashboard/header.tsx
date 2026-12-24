@@ -400,7 +400,7 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  </DropdownMenuTrigger>
  <DropdownMenuContent align="end" className="w-56 rounded-md border-border/70">
  <DropdownMenuItem asChild>
- <Link href={role ==="student" ?"/student/profile" : role ==="admin" ?"/admin/profile" : role === "trainer" ? "/trainer/profile" : "/recruiter"}>Profile</Link>
+ <Link href={role ==="student" ?"/student/profile" : role ==="admin" ?"/admin/profile" : role === "trainer" ? "/trainer/profile" : "/recruiter/profile"}>Profile</Link>
  </DropdownMenuItem>
  <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setChangePasswordOpen(true); }} className="cursor-pointer">
  Change Password

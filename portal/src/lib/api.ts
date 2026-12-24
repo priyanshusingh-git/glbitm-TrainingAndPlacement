@@ -136,16 +136,28 @@ export interface ApiOptions {
 }
 
 function invalidateMatchingCache(endpoint: string) {
-  // If a mutation touches a portfolio or dashboard resource, invalidate relevant entries
   const baseKey = endpoint.split("?")[0];
-  for (const key of memoryCache.keys()) {
-    if (
-      key.startsWith(baseKey) ||
-      (baseKey.includes("portfolio") && key.includes("dashboard")) ||
-      (baseKey.includes("placements") && key.includes("dashboard")) ||
-      (baseKey.includes("training") && key.includes("dashboard")) ||
-      (baseKey.includes("students") && key.includes("dashboard"))
-    ) {
+  const segments = baseKey.split("/").filter(Boolean);
+  // Invalidate both exact subpaths and parent collection routes (e.g. PATCH /placements/123 -> /placements)
+  const parentPrefixes = new Set<string>([baseKey]);
+  if (segments.length >= 1) parentPrefixes.add(`/${segments[0]}`);
+  if (segments.length >= 2) parentPrefixes.add(`/${segments[0]}/${segments[1]}`);
+
+  for (const key of Array.from(memoryCache.keys())) {
+    const keyPath = key.split("?")[0];
+    const matchesPrefix = Array.from(parentPrefixes).some(
+      (prefix) => keyPath === prefix || keyPath.startsWith(`${prefix}/`) || prefix.startsWith(`${keyPath}/`)
+    );
+    const touchesDashboard =
+      keyPath.includes("dashboard") &&
+      (baseKey.includes("portfolio") ||
+        baseKey.includes("placements") ||
+        baseKey.includes("training") ||
+        baseKey.includes("students") ||
+        baseKey.includes("companies") ||
+        baseKey.includes("messages"));
+
+    if (matchesPrefix || touchesDashboard) {
       memoryCache.delete(key);
     }
   }

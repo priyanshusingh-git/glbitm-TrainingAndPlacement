@@ -9,7 +9,7 @@ import { logger } from '@/lib/logger';
  */
 
 export const getPlacementDrives = async (studentId?: string) => {
-  return prisma.placementDrive.findMany({
+  const drives = await prisma.placementDrive.findMany({
     orderBy: { date: 'asc' },
     include: {
       company: true,
@@ -23,6 +23,29 @@ export const getPlacementDrives = async (studentId?: string) => {
       },
     },
   });
+
+  if (studentId) {
+    return drives;
+  }
+
+  const students = await prisma.studentProfile.findMany({
+    where: { user: { role: 'STUDENT' } },
+    select: {
+      cgpa: true,
+      branch: true,
+      year: true,
+      class10Percentage: true,
+      class12Percentage: true,
+      semesterResults: {
+        select: { sgpa: true, backlogs: true },
+      },
+    },
+  });
+
+  return drives.map((drive) => ({
+    ...drive,
+    eligibleCount: students.filter((s) => evaluateStudentEligibility(s, drive).isEligible).length,
+  }));
 };
 
 export const notifyEligibleStudentsForDrive = async (drive: {

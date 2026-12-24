@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
           id: true,
           cgpa: true,
           branch: true,
+          year: true,
           class10Percentage: true,
           class12Percentage: true,
           semesterResults: {
