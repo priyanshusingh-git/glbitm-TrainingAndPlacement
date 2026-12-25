@@ -75,13 +75,16 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     }
   };
 
-  // Fetch notifications on mount / auth change
+  // Defer initial notifications fetch slightly so primary page data wins the DB pool first
   useEffect(() => {
     if (!isAuthenticated || !user) {
       setNotifications([]);
       return;
     }
-    fetchNotifications();
+    const timer = window.setTimeout(() => {
+      void fetchNotifications();
+    }, 400);
+    return () => window.clearTimeout(timer);
   }, [isAuthenticated, user?.id, fetchNotifications]);
 
   // Subscribe to user-specific Ably channel for real-time notifications

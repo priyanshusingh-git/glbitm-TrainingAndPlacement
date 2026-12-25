@@ -28,7 +28,10 @@ describe('getPrismaClientOptions', () => {
     const opts = getPrismaClientOptions() as any;
     expect(opts.adapter).toEqual({
       __mockPgAdapter: true,
-      opts: { connectionString: 'postgresql://user:pass@db.example.com:5432/neondb' },
+      opts: expect.objectContaining({
+        connectionString: 'postgresql://user:pass@db.example.com:5432/neondb',
+        keepAlive: true,
+      }),
     });
   });
 
@@ -39,7 +42,10 @@ describe('getPrismaClientOptions', () => {
     const opts = getPrismaClientOptions() as any;
     expect(opts.adapter).toEqual({
       __mockPgAdapter: true,
-      opts: { connectionString: 'postgresql://user:pass@db-pooler.example.com:5432/neondb' },
+      opts: expect.objectContaining({
+        connectionString: 'postgresql://user:pass@db-pooler.example.com:5432/neondb',
+        keepAlive: true,
+      }),
     });
   });
 

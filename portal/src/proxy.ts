@@ -74,6 +74,33 @@ function finalizeResponse(response: NextResponse, requestId: string) {
 
 let authSecretsValidated = false
 
+// Fast per-instance in-memory limiter for authenticated read-only GET/HEAD requests
+// (avoids a cross-region Upstash Redis RTT on every single API fetch).
+const LOCAL_GET_WINDOW_MS = 60_000
+const LOCAL_GET_LIMIT = 180
+const localGetHits = new Map<string, { count: number; resetAt: number }>()
+
+function checkLocalGetLimit(key: string): { success: boolean; remaining: number; reset: number } {
+  const now = Date.now()
+  if (localGetHits.size > 5000) {
+    for (const [k, v] of localGetHits) {
+      if (v.resetAt <= now) localGetHits.delete(k)
+    }
+  }
+  const existing = localGetHits.get(key)
+  if (!existing || existing.resetAt <= now) {
+    const reset = now + LOCAL_GET_WINDOW_MS
+    localGetHits.set(key, { count: 1, resetAt: reset })
+    return { success: true, remaining: LOCAL_GET_LIMIT - 1, reset }
+  }
+  existing.count += 1
+  return {
+    success: existing.count <= LOCAL_GET_LIMIT,
+    remaining: Math.max(0, LOCAL_GET_LIMIT - existing.count),
+    reset: existing.resetAt,
+  }
+}
+
 export async function proxy(request: NextRequest) {
   if (!authSecretsValidated) {
     try {
@@ -152,9 +179,18 @@ export async function proxy(request: NextRequest) {
       path === "/api/ably/auth" ||
       path.startsWith("/api/ably/")
 
+    const isHeavyEndpoint =
+      path.startsWith("/api/students/bulk-import") ||
+      path.startsWith("/api/upload") ||
+      path.startsWith("/api/search")
+    const isReadOnlyMethod = request.method === "GET" || request.method === "HEAD"
+
     if (path.startsWith("/api") && !isRateLimitExempt) {
       const rateLimitKey = session ? `user:${session.uid}` : `ip:${getIpAddress(request)}`
-      const result = await generalApiLimiter.limit(rateLimitKey)
+      const useFastLocalLimiter = Boolean(session && isReadOnlyMethod && !isHeavyEndpoint)
+      const result = useFastLocalLimiter
+        ? checkLocalGetLimit(rateLimitKey)
+        : await generalApiLimiter.limit(rateLimitKey)
       if (!result.success) {
         const retryAfter = Math.max(
           1,
@@ -164,7 +200,11 @@ export async function proxy(request: NextRequest) {
           { error: "Too Many Requests", retryAfter },
           { status: 429 }
         )
-        applyRateLimitHeaders(response, result, retryAfter)
+        if (!useFastLocalLimiter) {
+          applyRateLimitHeaders(response, result, retryAfter)
+        } else {
+          response.headers.set("Retry-After", String(retryAfter))
+        }
         return finalizeResponse(response, requestId)
       }
     }

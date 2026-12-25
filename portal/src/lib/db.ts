@@ -20,7 +20,13 @@ export function getPrismaClientOptions(): ConstructorParameters<typeof PrismaCli
 
   if (pgConnectionString) {
     return {
-      adapter: new PrismaPg({ connectionString: pgConnectionString }),
+      adapter: new PrismaPg({
+        connectionString: pgConnectionString,
+        max: 10,
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 10_000,
+        keepAlive: true,
+      }),
     }
   }
 

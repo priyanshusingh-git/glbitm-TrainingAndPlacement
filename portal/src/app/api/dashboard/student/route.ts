@@ -51,18 +51,24 @@ export async function GET(req: NextRequest) {
 
  try {
  const student = await prisma.studentProfile.findUnique({
- where: { userId: authResult.id },
- include: {
- batch: { include: { instructor: true } },
- // trainingGroup: true, // Might not exist in schema if optional or removed? Backend had it.
- // results: { include: { test: true } }, // Backend schema check needed. Assuming relation exists.
- // applications: { include: { drive: { include: { company: true } } } },
- projects: true,
- certifications: true,
- codingProfiles: true,
- attendances: true,
- semesterResults: true // Added for completeness if needed
- }
+   where: { userId: authResult.id },
+   include: {
+     projects: {
+       select: { id: true, title: true, techStack: true, status: true },
+     },
+     certifications: {
+       select: { id: true, name: true, issuer: true, issueDate: true },
+     },
+     codingProfiles: {
+       select: { id: true, platform: true, username: true, statsJSON: true, currentMonthSolved: true, monthlyGoal: true },
+     },
+     attendances: {
+       select: { status: true, batchId: true },
+     },
+     semesterResults: {
+       select: { sgpa: true },
+     },
+   },
  });
 
  if (!student) {
@@ -309,11 +315,15 @@ export async function GET(req: NextRequest) {
       })),
       certifications: student.certifications.map((c: any) => ({
         id: c.id,
-        name: c.title,
+        name: c.name,
         issuer: c.issuer,
         date: new Date(c.issueDate).toLocaleDateString()
       }))
     }
+  }, {
+    headers: {
+      "Cache-Control": "private, max-age=10, stale-while-revalidate=30",
+    },
   });
 
 

@@ -75,54 +75,59 @@ export function AblyRealtimeProvider({ children }: { children: React.ReactNode }
 
     let cleanupListeners: (() => void) | undefined;
 
-    void loadAblyClient().then((ablyClient) => {
-      if (cancelled || !ablyClient) {
-        initialized.current = false;
-        return;
-      }
+    // Defer real-time WebSocket handshake slightly so primary page data loads first
+    const deferTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      void loadAblyClient().then((ablyClient) => {
+        if (cancelled || !ablyClient) {
+          initialized.current = false;
+          return;
+        }
 
-      setClient(ablyClient);
+        setClient(ablyClient);
 
-      // Handlers
-      const onConnected = () => {
-        setIsConnected(true);
-        console.log("[Ably] Secure real-time connection established.");
-      };
-      const onDisconnected = () => {
-        setIsConnected(false);
-        console.warn("[Ably] Disconnected. Will retry automatically.");
-      };
-      const onSuspended = () => {
-        setIsConnected(false);
-        console.warn("[Ably] Connection suspended (likely a transient auth/network issue). Retrying...");
-        ablyClient.connect();
-      };
-      const onFailed = () => {
-        console.error("[Ably] Connection permanently failed.");
-        setIsConnected(false);
-      };
+        // Handlers
+        const onConnected = () => {
+          setIsConnected(true);
+          console.log("[Ably] Secure real-time connection established.");
+        };
+        const onDisconnected = () => {
+          setIsConnected(false);
+          console.warn("[Ably] Disconnected. Will retry automatically.");
+        };
+        const onSuspended = () => {
+          setIsConnected(false);
+          console.warn("[Ably] Connection suspended (likely a transient auth/network issue). Retrying...");
+          ablyClient.connect();
+        };
+        const onFailed = () => {
+          console.error("[Ably] Connection permanently failed.");
+          setIsConnected(false);
+        };
 
-      ablyClient.connection.on("connected", onConnected);
-      ablyClient.connection.on("disconnected", onDisconnected);
-      ablyClient.connection.on("suspended", onSuspended);
-      ablyClient.connection.on("failed", onFailed);
+        ablyClient.connection.on("connected", onConnected);
+        ablyClient.connection.on("disconnected", onDisconnected);
+        ablyClient.connection.on("suspended", onSuspended);
+        ablyClient.connection.on("failed", onFailed);
 
-      // Only connect if not already connecting/connected
-      const state = ablyClient.connection.state;
-      if (state === "initialized" || state === "closed" || state === "suspended") {
-        ablyClient.connect();
-      }
+        // Only connect if not already connecting/connected
+        const state = ablyClient.connection.state;
+        if (state === "initialized" || state === "closed" || state === "suspended") {
+          ablyClient.connect();
+        }
 
-      cleanupListeners = () => {
-        ablyClient.connection.off("connected", onConnected);
-        ablyClient.connection.off("disconnected", onDisconnected);
-        ablyClient.connection.off("suspended", onSuspended);
-        ablyClient.connection.off("failed", onFailed);
-      };
-    });
+        cleanupListeners = () => {
+          ablyClient.connection.off("connected", onConnected);
+          ablyClient.connection.off("disconnected", onDisconnected);
+          ablyClient.connection.off("suspended", onSuspended);
+          ablyClient.connection.off("failed", onFailed);
+        };
+      });
+    }, 800);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(deferTimer);
       cleanupListeners?.();
     };
   }, [isAuthenticated]);
