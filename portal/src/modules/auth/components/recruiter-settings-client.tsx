@@ -3,19 +3,17 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from"@/components/ui/card"
 import { Label } from"@/components/ui/label"
 import { Switch } from"@/components/ui/switch"
-import { useSidebar } from"@/components/layout/dashboard/dashboard-layout"
-import { Heading } from "@/components/ui/heading"
+import { useSidebar } from "@/components/layout/dashboard/dashboard-layout"
+import { PageHeader } from "@/components/layout/page-header"
 
 export default function TrainerSettingsPage() {
  const { expandOnHover, setExpandOnHover } = useSidebar()
 
  return (
- <div className="space-y-6">
- <div>
- <Heading variant="page-title">Settings</Heading>
- </div>
+ <div className="space-y-4 pb-8">
+ <PageHeader title="Settings" className="mb-4" />
 
- <div className="grid gap-6">
+ <div className="grid gap-4">
  <Card>
  <CardHeader>
  <CardTitle>Interface Settings</CardTitle>

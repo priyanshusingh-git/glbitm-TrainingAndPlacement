@@ -30,14 +30,14 @@ export function CompanySection({ companies }: CompanySectionProps) {
 
  return (
  <Card className="overflow-hidden border-border/50 bg-card py-0 gap-0">
-  <CardHeader className="flex flex-row items-center justify-between border-b border-border/50 bg-muted/10 py-4">
-   <CardTitle className="flex items-center gap-2 text-lg font-bold tracking-tight">
-     <div className="rounded-sm border border-border/60 bg-primary/10 p-2 shadow-sm">
+  <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 bg-muted/10 py-4">
+   <CardTitle className="flex min-w-0 items-center gap-2 text-lg font-bold tracking-tight">
+     <div className="shrink-0 rounded-sm border border-border/60 bg-primary/10 p-2 shadow-sm">
        <Building2 className="h-5 w-5 text-primary" />
      </div>
-     Company Management
+     <span className="truncate">Company Management</span>
    </CardTitle>
-  <Button size="sm" asChild className="cursor-pointer">
+  <Button size="sm" asChild className="shrink-0 cursor-pointer">
     <Link href="/admin/companies?action=new">
       <Plus className="mr-2 h-4 w-4" />
       Add Company
@@ -85,7 +85,7 @@ export function CompanySection({ companies }: CompanySectionProps) {
           </Badge>
         </div>
 
- <div className="grid grid-cols-2 gap-2 text-sm">
+ <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
  <div className="flex items-center gap-1.5 text-muted-foreground">
  <MapPin className="h-3.5 w-3.5" />
  <span>{company.location}</span>
@@ -116,7 +116,7 @@ export function CompanySection({ companies }: CompanySectionProps) {
  </div>
  )}
 
- <div className="flex gap-2 pt-2">
+ <div className="flex flex-wrap gap-2 pt-2">
  <Button variant="outline" size="sm" asChild className="flex-1 bg-transparent cursor-pointer">
    <Link href="/admin/companies">View Details</Link>
  </Button>

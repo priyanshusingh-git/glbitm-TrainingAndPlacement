@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import prisma from "@/lib/db"
 import { parseRoleClaim } from "@/lib/auth-claims"
-import { hasStaffPermission, type StaffPermission } from "@/lib/staff-permissions"
+import {
+  hasStaffActionPermission,
+  hasStaffPermission,
+  type StaffAction,
+  type StaffPermission,
+} from "@/lib/staff-permissions"
 import { logger } from "@/lib/logger"
 import { createProblemResponse } from "@/lib/problem-details"
 import { getIpAddress, getRequestId, getUserAgent } from "@/lib/request-context"
@@ -206,6 +211,17 @@ export async function authorizeStaffPermission(
   req: NextRequest,
   permission: StaffPermission
 ): Promise<AuthUser | NextResponse> {
+  return authorizeStaffPermissionAny(req, [permission])
+}
+
+/**
+ * Authorizes an ADMIN user who holds at least one of the listed granular staff permissions
+ * (SUPER_ADMIN / legacy main admins with no staffRole always pass).
+ */
+export async function authorizeStaffPermissionAny(
+  req: NextRequest,
+  permissions: StaffPermission[]
+): Promise<AuthUser | NextResponse> {
   const authResult = await authorize(req, ["ADMIN"])
   if (authResult instanceof NextResponse) return authResult
 
@@ -214,12 +230,44 @@ export async function authorizeStaffPermission(
     select: { role: true, staffRole: true, staffPermissions: true },
   })
 
-  if (!hasStaffPermission(dbStaff, permission)) {
+  if (!permissions.some((p) => hasStaffPermission(dbStaff, p))) {
     return createProblemResponse(req, {
       status: 403,
       code: "FORBIDDEN",
       title: "Access denied",
-      detail: `Missing required permission: ${permission}.`,
+      detail: `Missing required permission: ${permissions.join(" or ")}.`,
+    })
+  }
+
+  return authResult
+}
+
+/**
+ * Authorizes an ADMIN user who holds a granular CRUD action permission
+ * (`create` | `update` | `delete`) on a given staff module.
+ * Legacy profiles with only the base module token still pass; configured
+ * profiles enforce exact action flags.
+ */
+export async function authorizeStaffAction(
+  req: NextRequest,
+  permission: StaffPermission,
+  action: StaffAction
+): Promise<AuthUser | NextResponse> {
+  const authResult = await authorize(req, ["ADMIN"])
+  if (authResult instanceof NextResponse) return authResult
+
+  const dbStaff = await prisma.user.findUnique({
+    where: { id: authResult.id },
+    select: { role: true, staffRole: true, staffPermissions: true },
+  })
+
+  if (!hasStaffActionPermission(dbStaff, permission, action)) {
+    const actionLabel = action === "create" ? "add" : action === "update" ? "modify" : "delete"
+    return createProblemResponse(req, {
+      status: 403,
+      code: "FORBIDDEN",
+      title: "Action not permitted",
+      detail: `Your role does not have permission to ${actionLabel} records in ${permission}.`,
     })
   }
 

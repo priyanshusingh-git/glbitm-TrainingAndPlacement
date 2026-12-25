@@ -3,6 +3,8 @@
 import React, { useEffect, useState, useMemo } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
+import { useAuth } from "@/contexts/auth-context"
+import { hasStaffActionPermission } from "@/lib/staff-permissions"
 import { startNavigationProgress } from "@/components/layout/navigation-progress"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -30,6 +32,7 @@ import {
   CheckCircle2,
   MoreHorizontal,
   ChevronRight,
+  ChevronDown,
   Layers,
   GraduationCap,
   Trash2,
@@ -71,6 +74,7 @@ import {
 } from "@/components/ui/select"
 import { LoadingGrid, LoadingTable } from "@/components/ui/loading-states"
 import { PageHeader } from "@/components/layout/page-header"
+import { DataTableToolbar } from "@/components/layout/dashboard/data-table-toolbar"
 import { useToast } from "@/hooks/use-toast"
 import { api } from "@/lib/api"
 import { useRealtime } from "@/contexts/ably-context"
@@ -169,7 +173,11 @@ export default function AdminPlacementsPage() {
   })
 
   const { toast } = useToast()
+  const { user: currentUser } = useAuth()
   const { client: ablyClient } = useRealtime()
+  const canCreateDrive = hasStaffActionPermission(currentUser, "manage_drives", "create")
+  const canUpdateDrive = hasStaffActionPermission(currentUser, "manage_drives", "update")
+  const canDeleteDrive = hasStaffActionPermission(currentUser, "manage_drives", "delete")
   const router = useRouter()
   const pathname = usePathname()
   const [openingPipeline, setOpeningPipeline] = useState<{ from: string; driveId: string } | null>(null)
@@ -544,27 +552,37 @@ export default function AdminPlacementsPage() {
       {/* ════════════════════════════════════════════════════════════════════════ */}
       <PageHeader
         title="Placement Drives"
-        description="Schedule campus recruitment drives, configure cutoffs, and manage shortlisting pipelines."
-        className="mb-6"
+        className="mb-4"
         action={
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCoordinatorsOpen(true)}
-              className="h-9 gap-1.5 font-semibold text-xs border-border/80 hover:bg-muted/60 cursor-pointer"
-            >
-              <UserCheck className="h-3.5 w-3.5" /> Coordinators
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportDrivesList}
-              className="h-9 gap-1.5 font-semibold text-xs border-border/80 hover:bg-muted/60"
-            >
-              <Download className="h-3.5 w-3.5" /> Export Drives (.xlsx)
-            </Button>
+          <div className="flex items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 px-2.5 text-xs font-medium border-border/80 bg-card hover:bg-muted/60 cursor-pointer"
+                >
+                  Actions
+                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  onClick={() => setCoordinatorsOpen(true)}
+                  className="cursor-pointer gap-2 text-xs font-medium"
+                >
+                  <UserCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                  Coordinators
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={handleExportDrivesList}
+                  className="cursor-pointer gap-2 text-xs font-medium"
+                >
+                  <Download className="h-3.5 w-3.5 text-muted-foreground" />
+                  Export Drives (.xlsx)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <Dialog
               open={isDialogOpen}
@@ -573,11 +591,13 @@ export default function AdminPlacementsPage() {
                 if (!open) setCreateStep(1)
               }}
             >
-              <DialogTrigger asChild>
-                <Button className="h-9 gap-2 font-semibold text-xs shadow-sm bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer">
-                  <Plus className="h-4 w-4" /> Schedule Campus Drive
-                </Button>
-              </DialogTrigger>
+              {canCreateDrive && (
+                <DialogTrigger asChild>
+                  <Button size="sm" className="h-8 gap-1.5 px-3 text-xs font-semibold shadow-sm bg-brown-800 hover:bg-brown-900 text-cream cursor-pointer">
+                    <Plus className="h-3.5 w-3.5" /> Schedule Drive
+                  </Button>
+                </DialogTrigger>
+              )}
               <DialogContent className="w-[calc(100vw-1.5rem)] sm:max-w-[580px] max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-2xl">
                 <DialogHeader className="p-4 sm:p-6 pb-4 border-b border-border/60 bg-muted/20 text-left">
                   <div className="flex items-center gap-3">
@@ -1363,91 +1383,87 @@ export default function AdminPlacementsPage() {
         })}
       </div>
 
-      {/* ════════════════════════════════════════════════════════════════════════ */}
-      {/* 🔍 SEARCH, FACETED FILTERS & VIEW MODE SWITCHER                          */}
-      {/* ════════════════════════════════════════════════════════════════════════ */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 bg-card rounded-md border border-border/70 shadow-xs">
-        {/* Search */}
-        <div className="relative w-full sm:flex-1 sm:min-w-[240px] sm:max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search company, role, or location..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-10 sm:h-9 text-xs bg-muted/20 border-border/70"
-          />
-        </div>
-
-        {/* Filter Controls & View Toggles */}
-        <div className="flex w-full sm:w-auto items-center gap-2 flex-wrap">
-          <Select value={cycleFilter} onValueChange={setCycleFilter}>
-            <SelectTrigger className="h-8 w-[125px] text-xs bg-card">
-              <SelectValue placeholder="All Cycles" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Cycles</SelectItem>
-              {cycleOptions.map((c) => (
-                <SelectItem key={c} value={c}>{c}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {(statusFilter !== "all" || tierFilter !== "all" || cycleFilter !== "all" || searchQuery.trim() !== "") && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setStatusFilter("all")
-                setTierFilter("all")
-                setCycleFilter("all")
-                setSearchQuery("")
-              }}
-              className="h-8 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              Reset
-            </Button>
-          )}
-
-          {/* Package Tier Dropdown */}
-          <Select value={tierFilter} onValueChange={setTierFilter}>
-            <SelectTrigger className="h-9 flex-1 sm:flex-none sm:w-[140px] text-xs border-border/70 bg-card">
-              <SelectValue placeholder="Package Tier" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Packages</SelectItem>
-              <SelectItem value="super_dream">Super Dream (≥ 15 LPA)</SelectItem>
-              <SelectItem value="dream">Dream (8 - 15 LPA)</SelectItem>
-              <SelectItem value="core">Core (5 - 8 LPA)</SelectItem>
-              <SelectItem value="mass">Mass (&lt; 5 LPA)</SelectItem>
-            </SelectContent>
-          </Select>
-
-          {/* View Mode Toggle (Grid / Table) */}
-          <div className="flex items-center rounded-md border border-border/70 bg-muted/30 p-0.5">
+      <DataTableToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search company, role, or location..."
+        filterTitle="Drive Filters"
+        filterDescription="Filter placement drives by status and package tier."
+        inlineFacets={[
+          {
+            id: "cycle",
+            title: "Cycle",
+            options: [
+              { label: "All Cycles", value: "all" },
+              ...cycleOptions.map((c) => ({ label: c, value: c })),
+            ],
+            value: cycleFilter,
+            onChange: setCycleFilter,
+          },
+        ]}
+        facets={[
+          {
+            id: "status",
+            title: "Drive Status",
+            options: [
+              { label: "All Status", value: "all" },
+              { label: "Scheduled", value: "scheduled" },
+              { label: "Ongoing", value: "ongoing" },
+              { label: "Completed", value: "completed" },
+              { label: "Cancelled", value: "cancelled" },
+            ],
+            value: statusFilter,
+            onChange: setStatusFilter,
+          },
+          {
+            id: "tier",
+            title: "Package Tier",
+            options: [
+              { label: "All Packages", value: "all" },
+              { label: "Super Dream (≥ 15 LPA)", value: "super_dream" },
+              { label: "Dream (8 - 15 LPA)", value: "dream" },
+              { label: "Core (5 - 8 LPA)", value: "core" },
+              { label: "Mass (< 5 LPA)", value: "mass" },
+            ],
+            value: tierFilter,
+            onChange: setTierFilter,
+          },
+        ]}
+        onClear={() => {
+          setStatusFilter("all")
+          setTierFilter("all")
+          setCycleFilter("all")
+          setSearchQuery("")
+        }}
+        rightActions={
+          <div className="flex h-8 items-center rounded-md border border-border/80 bg-muted/30 p-0.5">
             <button
+              type="button"
               onClick={() => setViewMode("grid")}
               className={cn(
-                "p-1.5 rounded-sm transition-colors cursor-pointer",
-                viewMode === "grid" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+                "flex h-6.5 w-6.5 items-center justify-center rounded-sm transition-colors cursor-pointer",
+                viewMode === "grid" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
               )}
               title="Card Grid View"
+              aria-label="Card Grid View"
             >
-              <LayoutGrid className="h-4 w-4" />
+              <LayoutGrid className="h-3.5 w-3.5" />
             </button>
             <button
+              type="button"
               onClick={() => setViewMode("table")}
               className={cn(
-                "p-1.5 rounded-sm transition-colors cursor-pointer",
-                viewMode === "table" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground"
+                "flex h-6.5 w-6.5 items-center justify-center rounded-sm transition-colors cursor-pointer",
+                viewMode === "table" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
               )}
               title="Dense Table View"
+              aria-label="Dense Table View"
             >
-              <TableIcon className="h-4 w-4" />
+              <TableIcon className="h-3.5 w-3.5" />
             </button>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* ════════════════════════════════════════════════════════════════════════ */}
       {/* 🗂️ DRIVES LIST: CARD GRID VIEW                                          */}
@@ -1608,46 +1624,56 @@ export default function AdminPlacementsPage() {
                     </Button>
                   </Link>
 
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button size="sm" variant="ghost" className="h-10 w-10 sm:h-9 sm:w-9 p-0 cursor-pointer">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Drive Status</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "scheduled")}>
-                        {drive.status === "paused" || drive.status === "closed" ? "Reopen (Scheduled)" : "Mark as Scheduled"}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "ongoing")}>
-                        Mark as Ongoing
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "paused")}>
-                        Pause Applications
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "closed")}>
-                        Close Drive
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "completed")}>
-                        Mark as Completed
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => handleSendReminder(drive.id, false)}>
-                        <BellRing className="h-3.5 w-3.5 mr-1.5" /> Send Deadline Reminder
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleSendReminder(drive.id, true)}>
-                        <Mail className="h-3.5 w-3.5 mr-1.5" /> Send Reminder + Email
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => handleDeleteDrive(drive.id)}
-                        className="text-destructive focus:text-destructive focus:bg-destructive/10 font-semibold cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Delete Drive
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  {(canUpdateDrive || canDeleteDrive) && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="sm" variant="ghost" className="h-10 w-10 sm:h-9 sm:w-9 p-0 cursor-pointer">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        {canUpdateDrive && (
+                          <>
+                            <DropdownMenuLabel>Drive Status</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "scheduled")}>
+                              {drive.status === "paused" || drive.status === "closed" ? "Reopen (Scheduled)" : "Mark as Scheduled"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "ongoing")}>
+                              Mark as Ongoing
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "paused")}>
+                              Pause Applications
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "closed")}>
+                              Close Drive
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "completed")}>
+                              Mark as Completed
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => handleSendReminder(drive.id, false)}>
+                              <BellRing className="h-3.5 w-3.5 mr-1.5" /> Send Deadline Reminder
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleSendReminder(drive.id, true)}>
+                              <Mail className="h-3.5 w-3.5 mr-1.5" /> Send Reminder + Email
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                        {canDeleteDrive && (
+                          <>
+                            {canUpdateDrive && <DropdownMenuSeparator />}
+                            <DropdownMenuItem
+                              onClick={() => handleDeleteDrive(drive.id)}
+                              className="text-destructive focus:text-destructive focus:bg-destructive/10 font-semibold cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Delete Drive
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </div>
               </Card>
             )
@@ -1737,51 +1763,61 @@ export default function AdminPlacementsPage() {
                           )}
                         </Button>
                       </Link>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 w-8 p-0 border-border/70 cursor-pointer"
-                            title="Drive Actions"
-                          >
-                            <MoreVertical className="h-3.5 w-3.5" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Drive Actions</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "scheduled")}>
-                            {drive.status === "paused" || drive.status === "closed" ? "Reopen (Scheduled)" : "Mark as Scheduled"}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "ongoing")}>
-                            Mark as Ongoing
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "paused")}>
-                            Pause Applications
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "closed")}>
-                            Close Drive
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "completed")}>
-                            Mark as Completed
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => handleSendReminder(drive.id, false)}>
-                            <BellRing className="h-3.5 w-3.5 mr-1.5" /> Send Deadline Reminder
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleSendReminder(drive.id, true)}>
-                            <Mail className="h-3.5 w-3.5 mr-1.5" /> Send Reminder + Email
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => handleDeleteDrive(drive.id)}
-                            className="text-destructive focus:text-destructive focus:bg-destructive/10 font-semibold cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Delete Drive
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      {(canUpdateDrive || canDeleteDrive) && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 w-8 p-0 border-border/70 cursor-pointer"
+                              title="Drive Actions"
+                            >
+                              <MoreVertical className="h-3.5 w-3.5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canUpdateDrive && (
+                              <>
+                                <DropdownMenuLabel>Drive Actions</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "scheduled")}>
+                                  {drive.status === "paused" || drive.status === "closed" ? "Reopen (Scheduled)" : "Mark as Scheduled"}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "ongoing")}>
+                                  Mark as Ongoing
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "paused")}>
+                                  Pause Applications
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "closed")}>
+                                  Close Drive
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleStatusUpdate(drive.id, "completed")}>
+                                  Mark as Completed
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => handleSendReminder(drive.id, false)}>
+                                  <BellRing className="h-3.5 w-3.5 mr-1.5" /> Send Deadline Reminder
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleSendReminder(drive.id, true)}>
+                                  <Mail className="h-3.5 w-3.5 mr-1.5" /> Send Reminder + Email
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                            {canDeleteDrive && (
+                              <>
+                                {canUpdateDrive && <DropdownMenuSeparator />}
+                                <DropdownMenuItem
+                                  onClick={() => handleDeleteDrive(drive.id)}
+                                  className="text-destructive focus:text-destructive focus:bg-destructive/10 font-semibold cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 mr-1.5" /> Delete Drive
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>

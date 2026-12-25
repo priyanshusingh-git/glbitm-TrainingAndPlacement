@@ -14,9 +14,11 @@ export async function GET(req: NextRequest) {
  select: {
  id: true,
  email: true,
+ name: true,
  role: true,
  mustChangePassword: true,
  staffRole: true,
+ staffPost: true,
  staffPermissions: true,
  staffDepartment: true,
  studentProfile: {
@@ -44,11 +46,12 @@ export async function GET(req: NextRequest) {
  email: dbUser.email,
  role: authResult.role,
  mustChangePassword: authResult.mustChangePassword,
- name: dbUser.studentProfile?.name,
+ name: dbUser.studentProfile?.name || dbUser.name || undefined,
  photoUrl: dbUser.studentProfile?.photoUrl,
  isCoordinator: dbUser.studentProfile?.isCoordinator ?? false,
  coordinatorRole: dbUser.studentProfile?.coordinatorRole ?? null,
  staffRole: dbUser.staffRole ?? "SUPER_ADMIN",
+ staffPost: dbUser.staffPost ?? null,
  staffPermissions: dbUser.staffPermissions ?? [],
  staffDepartment: dbUser.staffDepartment ?? null,
  }))

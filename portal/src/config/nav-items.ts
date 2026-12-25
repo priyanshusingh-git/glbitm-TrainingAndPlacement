@@ -61,30 +61,30 @@ export const studentNavItems: NavItem[] = [
 ]
 
 export const adminNavItems: NavItem[] = [
- { type:"header", label:"Overview" },
- { label:"Dashboard", href:"/admin", icon: LayoutDashboard, bottomNav: true, bottomNavLabel: "Overview" },
- { label:"Analytics", href:"/admin/analytics", icon: BarChart3, requiredPermission: "view_analytics" },
+  { type: "header", label: "Overview" },
+  { label: "Dashboard", href: "/admin", icon: LayoutDashboard, bottomNav: true, bottomNavLabel: "Overview" },
+  { label: "Analytics", href: "/admin/analytics", icon: BarChart3, requiredPermission: "view_analytics" },
 
- { type:"header", label:"Management" },
- { label:"Manage Students", href:"/admin/students", icon: Users, bottomNav: true, bottomNavLabel: "Students", requiredPermission: "manage_students" },
- { label:"Manage Trainers", href:"/admin/trainers", icon: User, requiredPermission: "manage_trainers" },
- { label:"Staff & Access", href:"/admin/staff", icon: UserCog, requiredPermission: "manage_staff" },
- { label:"Venues & Labs", href:"/admin/venues", icon: MapPin, requiredPermission: "manage_drives" },
-
- { type:"header", label:"Learning & Logistics" },
- { label:"Training Groups", href:"/admin/training", icon: BookOpen, requiredPermission: "manage_training" },
- { label:"Manage Sessions", href:"/admin/sessions", icon: Calendar, requiredPermission: "manage_training" },
- { label:"Bootcamps", href:"/admin/bootcamps", icon: Award, requiredPermission: "manage_tests" },
- { label:"Tests", href:"/admin/tests", icon: FileText, requiredPermission: "manage_tests" },
-
-  { type: "header", label: "Corporate Relations" },
-  { label: "Companies & Recruiters", href: "/admin/companies", icon: Building2, bottomNav: true, bottomNavLabel: "Partners", requiredPermission: "manage_companies" },
+  { type: "header", label: "Placements" },
   { label: "Placements", href: "/admin/placements", icon: Briefcase, bottomNav: true, bottomNavLabel: "Drives", requiredPermission: "manage_drives" },
+  { label: "Companies", href: "/admin/companies", icon: Building2, bottomNav: true, bottomNavLabel: "Partners", requiredPermission: "manage_companies" },
   { label: "Coordinators", href: "/admin/coordinators", icon: ClipboardList, requiredPermission: "manage_coordinators" },
 
- { type:"header", label:"System Administration" },
- { label:"Activity Log", href:"/admin/activity", icon: Activity, requiredPermission: "view_analytics" },
- { label:"Settings", href:"/admin/settings", icon: Settings, requiredPermission: "system_settings" },
+  { type: "header", label: "Training" },
+  { label: "Training Groups", href: "/admin/training", icon: BookOpen, requiredPermission: "manage_training" },
+  { label: "Sessions", href: "/admin/sessions", icon: Calendar, requiredPermission: "manage_training" },
+  { label: "Bootcamps", href: "/admin/bootcamps", icon: Award, requiredPermission: "manage_tests" },
+  { label: "Tests", href: "/admin/tests", icon: FileText, requiredPermission: "manage_tests" },
+
+  { type: "header", label: "Manage" },
+  { label: "Students", href: "/admin/students", icon: Users, bottomNav: true, bottomNavLabel: "Students", requiredPermission: "manage_students" },
+  { label: "Trainers", href: "/admin/trainers", icon: User, requiredPermission: "manage_trainers" },
+  { label: "Staff", href: "/admin/staff", icon: UserCog, requiredPermission: "manage_staff" },
+  { label: "Venues", href: "/admin/venues", icon: MapPin, requiredPermission: "manage_drives" },
+
+  { type: "header", label: "Others" },
+  { label: "Activity Log", href: "/admin/activity", icon: Activity, requiredPermission: "view_analytics" },
+  { label: "Settings", href: "/admin/settings", icon: Settings, requiredPermission: "system_settings" },
 ]
 
 export const trainerNavItems: NavItem[] = [

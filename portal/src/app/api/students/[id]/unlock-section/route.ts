@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorizeStaffPermission } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 
 // Map frontend section names to Prisma field names (only lockable student sections)
@@ -10,7 +10,7 @@ const sectionFieldMap: Record<string, string> = {
 };
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffPermission(req, 'manage_students');
  if (authResult instanceof NextResponse) return authResult;
 
  const { id } = await params;

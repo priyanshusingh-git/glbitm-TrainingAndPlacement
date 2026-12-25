@@ -52,11 +52,8 @@ export default function TrainerGroupsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-fade-up">
-        <PageHeader
-          title="My Training Groups"
-          description="Cohorts you are currently training."
-        />
+      <div className="space-y-4">
+        <PageHeader title="My Groups" className="mb-4" />
         <LoadingGrid items={6} />
       </div>
     );
@@ -73,17 +70,18 @@ export default function TrainerGroupsPage() {
  }
 
  return (
- <div className="space-y-6">
-  <div className="flex items-center gap-4">
-    <Button variant="ghost" size="icon" className="hover:bg-primary/10 text-primary" asChild>
-      <Link href="/trainer"><ArrowLeft className="h-4 w-4" /></Link>
-    </Button>
-    <div className="flex flex-col gap-1">
-      <Heading variant="page-title">My Groups</Heading>
-    </div>
-  </div>
+ <div className="space-y-4 pb-8">
+  <PageHeader
+    title="My Groups"
+    className="mb-4"
+    action={
+      <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" asChild>
+        <Link href="/trainer"><ArrowLeft className="h-3.5 w-3.5" /> Dashboard</Link>
+      </Button>
+    }
+  />
 
- <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+ <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
  {assignments.length === 0 ? (
  <div className="col-span-full text-center py-12 text-muted-foreground">
  No groups assigned to you yet.
@@ -102,7 +100,7 @@ export default function TrainerGroupsPage() {
             <CardDescription className="text-xs font-medium uppercase tracking-wider text-muted-foreground/60">{assignment.group.branch} • Year {assignment.group.year}</CardDescription>
           </CardHeader>
           <CardContent className="p-5">
-            <div className="flex items-center justify-between p-3 rounded-md bg-muted/30 border border-border/40">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-md bg-muted/30 border border-border/40">
               <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground/50">Students Enrolled</span>
               <span className="text-lg font-bold text-foreground">{assignment.group._count.students}</span>
             </div>

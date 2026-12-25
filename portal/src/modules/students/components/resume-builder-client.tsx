@@ -62,7 +62,7 @@ export function ResumeBuilderClient() {
           description="Auto-generated from your verified academics, projects, certifications, and coding profiles."
           className="mb-4"
           action={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" asChild className="h-9">
                 <Link href="/student/profile">
                   <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Edit Profile
@@ -77,7 +77,7 @@ export function ResumeBuilderClient() {
       </div>
 
       {/* Printable Resume Sheet */}
-      <div className="mx-auto max-w-[820px] rounded-md border border-border/80 bg-white text-[#1E0F05] shadow-sm p-8 sm:p-10 space-y-5 print:border-0 print:shadow-none print:p-4 print:max-w-none">
+      <div className="mx-auto max-w-[820px] rounded-md border border-border/80 bg-white text-[#1E0F05] shadow-sm p-4 sm:p-8 lg:p-10 space-y-5 print:border-0 print:shadow-none print:p-4 print:max-w-none">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b-2 border-[#512912] pb-4">
           <div className="space-y-1">

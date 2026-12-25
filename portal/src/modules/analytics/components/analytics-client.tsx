@@ -82,88 +82,77 @@ export default function AnalyticsPage() {
  }
 
  return (
- <div className="space-y-6 min-w-0">
+ <div className="space-y-4 pb-8 min-w-0">
  <PageHeader
- title="Analytics & Reports"
- description="Data-driven insights into placement performance and student progress."
- action={
- <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
- <Select value={selectedYear} onValueChange={setSelectedYear}>
- <SelectTrigger className="w-full sm:w-[180px]">
- <SelectValue placeholder="Select Year" />
- </SelectTrigger>
- <SelectContent>
- <SelectItem value="2026">Academic Year 2025-26</SelectItem>
- <SelectItem value="2025">Academic Year 2024-25</SelectItem>
- <SelectItem value="2024">Academic Year 2023-24</SelectItem>
- </SelectContent>
- </Select>
- <Button variant="outline" className="w-full sm:w-auto">
- <Download className="mr-2 h-4 w-4" /> Export Report
- </Button>
- </div>
- }
+   title="Analytics"
+   className="mb-4"
+   action={
+     <div className="flex items-center gap-2">
+       <Select value={selectedYear} onValueChange={setSelectedYear}>
+         <SelectTrigger className="h-8 w-[165px] text-xs bg-card border-border/80">
+           <SelectValue placeholder="Select Year" />
+         </SelectTrigger>
+         <SelectContent>
+           <SelectItem value="2026" className="text-xs">AY 2025-26</SelectItem>
+           <SelectItem value="2025" className="text-xs">AY 2024-25</SelectItem>
+           <SelectItem value="2024" className="text-xs">AY 2023-24</SelectItem>
+         </SelectContent>
+       </Select>
+       <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs font-medium bg-card border-border/80 cursor-pointer">
+         <Download className="h-3.5 w-3.5 text-muted-foreground" /> Export
+       </Button>
+     </div>
+   }
  />
 
- <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
- <Card>
- <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
- <CardTitle className="text-sm font-medium">Total Placed</CardTitle>
- <Users className="h-4 w-4 text-muted-foreground" />
- </CardHeader>
- <CardContent>
- <div className="text-2xl font-bold">{data.stats?.totalPlaced || 0}</div>
- <p className="text-xs text-muted-foreground">
- <span className="text-success inline-flex items-center gap-1">
- <TrendingUp className="h-3 w-3" /> Live
- </span> stats
- </p>
- </CardContent>
- </Card>
- <Card>
- <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
- <CardTitle className="text-sm font-medium">Placement Rate</CardTitle>
- <Award className="h-4 w-4 text-muted-foreground" />
- </CardHeader>
- <CardContent>
- <div className="text-2xl font-bold">{data.stats?.placementRate ||"0%"}</div>
- <p className="text-xs text-muted-foreground">
- Based on eligible students
- </p>
- </CardContent>
- </Card>
- <Card>
- <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
- <CardTitle className="text-sm font-medium">Average Package</CardTitle>
- <Building2 className="h-4 w-4 text-muted-foreground" />
- </CardHeader>
- <CardContent>
- <div className="text-2xl font-bold">{data.stats?.avgPackage ||"0 LPA"}</div>
- <p className="text-xs text-muted-foreground">
- Across all departments
- </p>
- </CardContent>
- </Card>
- <Card>
- <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
- <CardTitle className="text-sm font-medium">Companies Database</CardTitle>
- <Building2 className="h-4 w-4 text-muted-foreground" />
- </CardHeader>
- <CardContent>
- <div className="text-2xl font-bold">{data.stats?.companiesCount || 0}</div>
- <p className="text-xs text-muted-foreground">
- Registered recruiters
- </p>
- </CardContent>
- </Card>
+ {/* Compact 4-Card KPI Strip */}
+ <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+   <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+     <div>
+       <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Placed</p>
+       <p className="text-xl font-bold font-display tabular-nums mt-0.5">{data.stats?.totalPlaced || 0}</p>
+     </div>
+     <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:text-amber-400">
+       <Users className="h-4 w-4" />
+     </div>
+   </div>
+   <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+     <div>
+       <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Placement Rate</p>
+       <p className="text-xl font-bold font-display tabular-nums mt-0.5">{data.stats?.placementRate || "0%"}</p>
+     </div>
+     <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-success/10 text-success">
+       <Award className="h-4 w-4" />
+     </div>
+   </div>
+   <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+     <div>
+       <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Avg Package</p>
+       <p className="text-xl font-bold font-display tabular-nums mt-0.5">{data.stats?.avgPackage || "0 LPA"}</p>
+     </div>
+     <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-amber-500/10 text-amber-700 dark:text-amber-400">
+       <TrendingUp className="h-4 w-4" />
+     </div>
+   </div>
+   <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+     <div>
+       <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Companies</p>
+       <p className="text-xl font-bold font-display tabular-nums mt-0.5">{data.stats?.companiesCount || 0}</p>
+     </div>
+     <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:text-amber-400">
+       <Building2 className="h-4 w-4" />
+     </div>
+   </div>
  </div>
 
- <Tabs defaultValue="placements" className="w-full min-w-0">
- <TabsList className="grid h-auto w-full grid-cols-3 p-1 sm:inline-flex sm:w-auto">
- <TabsTrigger value="placements" className="truncate px-2 text-xs sm:px-3 sm:text-sm">Placement Stats</TabsTrigger>
- <TabsTrigger value="departments" className="truncate px-2 text-xs sm:px-3 sm:text-sm">Departments</TabsTrigger>
- <TabsTrigger value="skills" className="truncate px-2 text-xs sm:px-3 sm:text-sm">Skill Analysis</TabsTrigger>
- </TabsList>
+ <Tabs defaultValue="placements" className="w-full min-w-0 space-y-4">
+   <div className="border-b border-border/60 pb-2.5">
+     <TabsList className="flex h-auto min-h-0 w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-0.5 gap-1 sm:inline-flex sm:w-auto">
+       <TabsTrigger value="placements" className="truncate px-3 text-xs font-semibold">Placement Stats</TabsTrigger>
+       <TabsTrigger value="departments" className="truncate px-3 text-xs font-semibold">Departments</TabsTrigger>
+       <TabsTrigger value="skills" className="truncate px-3 text-xs font-semibold">Skill Analysis</TabsTrigger>
+     </TabsList>
+   </div>
 
  <TabsContent value="placements" className="space-y-6">
  <div className="grid gap-6 md:grid-cols-2">
@@ -174,11 +163,11 @@ export default function AnalyticsPage() {
  </CardHeader>
  <CardContent className="min-w-0 px-3 sm:px-6">
  <ChartContainer config={chartConfig} className="h-[240px] w-full sm:h-[300px]">
- <LineChart data={data.yearlyTrend} margin={{ top: 10, right: 4, left: -12, bottom: 0 }}>
+ <LineChart data={data.yearlyTrend} margin={{ top: 10, right: 4, left: -4, bottom: 0 }}>
  <CartesianGrid strokeDasharray="3 3" vertical={false} />
  <XAxis dataKey="year" tickLine={false} axisLine={false} tickMargin={10} />
- <YAxis yAxisId="left" tickLine={false} axisLine={false} width={36} />
- <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} width={36} />
+ <YAxis yAxisId="left" tickLine={false} axisLine={false} width={34} />
+ <YAxis yAxisId="right" orientation="right" tickLine={false} axisLine={false} width={34} />
  <ChartTooltip content={<ChartTooltipContent />} />
  <Legend />
  <Line yAxisId="left" type="monotone" dataKey="percentage" stroke="var(--primary)" strokeWidth={2} name="Placement %" />

@@ -57,11 +57,8 @@ export default function TrainerSchedulePage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-fade-up">
-        <PageHeader
-          title="My Schedule"
-          description="View upcoming training sessions and timetable."
-        />
+      <div className="space-y-4">
+        <PageHeader title="My Schedule" className="mb-4" />
         <LoadingGrid items={6} />
       </div>
     );
@@ -81,21 +78,24 @@ export default function TrainerSchedulePage() {
  const past = sessions.filter(s => isPast(new Date(s.date))).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 
  return (
- <div className="space-y-6">
-  <div className="flex items-center gap-4">
-    <Button variant="ghost" size="icon" className="hover:bg-primary/10 text-primary" asChild>
-      <Link href="/trainer"><ArrowLeft className="h-4 w-4" /></Link>
-    </Button>
-    <div className="flex flex-col gap-1">
-        <Heading variant="page-title">My Schedule</Heading>
-    </div>
-  </div>
+ <div className="space-y-4 pb-8">
+  <PageHeader
+    title="My Schedule"
+    className="mb-4"
+    action={
+      <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" asChild>
+        <Link href="/trainer"><ArrowLeft className="h-3.5 w-3.5" /> Dashboard</Link>
+      </Button>
+    }
+  />
 
  <Tabs defaultValue="upcoming" className="space-y-4">
- <TabsList>
- <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
- <TabsTrigger value="past">Past</TabsTrigger>
+ <div className="border-b border-border/60 pb-2.5">
+ <TabsList className="h-auto min-h-0 p-0.5 gap-1">
+ <TabsTrigger value="upcoming" className="px-3 text-xs font-semibold">Upcoming</TabsTrigger>
+ <TabsTrigger value="past" className="px-3 text-xs font-semibold">Past</TabsTrigger>
  </TabsList>
+ </div>
 
  <TabsContent value="upcoming" className="space-y-4">
  {upcoming.length === 0 ? (

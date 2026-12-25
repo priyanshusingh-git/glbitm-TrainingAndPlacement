@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from"next/server";
 import db from"@/lib/db";
-import { authorize, AuthUser } from"@/lib/auth-middleware";
+import { authorizeStaffAction, authorizeStaffPermission } from"@/lib/auth-middleware";
 
 export async function GET(req: NextRequest) {
- const authResult = await authorize(req, ["ADMIN"]);
+ const authResult = await authorizeStaffPermission(req, "system_settings");
  if (authResult instanceof NextResponse) return authResult;
 
  try {
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
- const authResult = await authorize(req, ["ADMIN"]);
+ const authResult = await authorizeStaffAction(req, "system_settings", "update");
  if (authResult instanceof NextResponse) return authResult;
 
  try {

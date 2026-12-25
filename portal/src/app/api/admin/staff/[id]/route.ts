@@ -1,17 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorize, invalidateAuthUserCache } from '@/lib/auth-middleware';
+import { invalidateServerStaffMetaCache } from '@/lib/server-auth';
 import prisma from '@/lib/db';
 import { logAudit } from '@/services/audit.service';
 import { logger } from '@/lib/logger';
 import { broadcastMessage } from '@/lib/realtime';
-import { getStaffRoleMeta, hasStaffPermission } from '@/lib/staff-permissions';
+import { getStaffRoleMeta, hasStaffActionPermission, hasStaffPermission } from '@/lib/staff-permissions';
 
-async function requireStaffManager(userId: string) {
+async function requireStaffManager(userId: string, action?: 'create' | 'update' | 'delete') {
   const actor = await prisma.user.findUnique({
     where: { id: userId },
     select: { role: true, staffRole: true, staffPermissions: true },
   });
-  return hasStaffPermission(actor, 'manage_staff');
+  return action
+    ? hasStaffActionPermission(actor, 'manage_staff', action)
+    : hasStaffPermission(actor, 'manage_staff');
 }
 
 /**
@@ -25,7 +28,7 @@ export async function PATCH(
   if (authResult instanceof NextResponse) return authResult;
 
   try {
-    const canManage = await requireStaffManager(authResult.id);
+    const canManage = await requireStaffManager(authResult.id, 'update');
     if (!canManage) {
       return NextResponse.json({ error: 'You do not have permission to update staff accounts.' }, { status: 403 });
     }
@@ -40,6 +43,12 @@ export async function PATCH(
     if (!target) {
       return NextResponse.json({ error: 'Staff member not found' }, { status: 404 });
     }
+    if (!target.staffRole || target.staffRole === 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'The Main Administrator account is protected and cannot be modified, restricted, or suspended.' },
+        { status: 403 }
+      );
+    }
 
     const updateData: Record<string, any> = {};
     if (typeof body.name === 'string' && body.name.trim()) {
@@ -47,10 +56,21 @@ export async function PATCH(
     }
     if (typeof body.staffRole === 'string') {
       const roleMeta = getStaffRoleMeta(body.staffRole);
+      if (roleMeta.id === 'SUPER_ADMIN') {
+        return NextResponse.json(
+          { error: 'Staff profiles cannot be promoted to Main Administrator through Staff Management.' },
+          { status: 403 }
+        );
+      }
       updateData.staffRole = roleMeta.id;
     }
     if (Array.isArray(body.staffPermissions)) {
       updateData.staffPermissions = body.staffPermissions;
+    }
+    if (body.staffPost !== undefined) {
+      updateData.staffPost = typeof body.staffPost === 'string' && body.staffPost.trim()
+        ? body.staffPost.trim()
+        : null;
     }
     if (body.staffDepartment !== undefined) {
       updateData.staffDepartment = typeof body.staffDepartment === 'string' && body.staffDepartment.trim()
@@ -74,6 +94,7 @@ export async function PATCH(
         name: true,
         email: true,
         staffRole: true,
+        staffPost: true,
         staffPermissions: true,
         staffDepartment: true,
         isSuspended: true,
@@ -82,6 +103,7 @@ export async function PATCH(
     });
 
     invalidateAuthUserCache(id);
+    invalidateServerStaffMetaCache(id);
 
     await logAudit({
       action: 'UPDATE',
@@ -111,7 +133,7 @@ export async function DELETE(
   if (authResult instanceof NextResponse) return authResult;
 
   try {
-    const canManage = await requireStaffManager(authResult.id);
+    const canManage = await requireStaffManager(authResult.id, 'delete');
     if (!canManage) {
       return NextResponse.json({ error: 'You do not have permission to delete staff accounts.' }, { status: 403 });
     }
@@ -130,15 +152,10 @@ export async function DELETE(
     }
 
     if (!target.staffRole || target.staffRole === 'SUPER_ADMIN') {
-      const superAdminCount = await prisma.user.count({
-        where: {
-          role: 'ADMIN',
-          OR: [{ staffRole: 'SUPER_ADMIN' }, { staffRole: null }],
-        },
-      });
-      if (superAdminCount <= 1) {
-        return NextResponse.json({ error: 'Cannot delete the last Main T&P Head account.' }, { status: 400 });
-      }
+      return NextResponse.json(
+        { error: 'The Main Administrator account is protected and cannot be deleted from Staff Management.' },
+        { status: 403 }
+      );
     }
 
     await prisma.$transaction(async (tx) => {
@@ -149,6 +166,7 @@ export async function DELETE(
     });
 
     invalidateAuthUserCache(id);
+    invalidateServerStaffMetaCache(id);
 
     await logAudit({
       action: 'DELETE',

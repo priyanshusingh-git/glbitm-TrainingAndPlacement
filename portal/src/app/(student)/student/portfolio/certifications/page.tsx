@@ -216,13 +216,13 @@ export default function CertificationsPage() {
   };
 
   return (
-    <div className="space-y-8 pb-12 animate-fade-up">
+    <div className="space-y-4 pb-8">
       <PageHeader
         title="Certifications"
-        description="Display your verified skills and credentials."
+        className="mb-4"
         action={
-          <Button onClick={openAddDialog} className="flex items-center gap-2 shadow-sm font-semibold cursor-pointer">
-            <Plus className="h-4 w-4" /> Add Certification
+          <Button size="sm" onClick={openAddDialog} className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer">
+            <Plus className="h-3.5 w-3.5" /> Add Certification
           </Button>
         }
       />
@@ -397,7 +397,7 @@ export default function CertificationsPage() {
             >
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1 pr-6">
+                  <div className="space-y-1 pr-2 min-w-0">
                     <CardTitle className="text-lg font-bold font-display leading-tight line-clamp-2 text-foreground">
                       {cert.title}
                     </CardTitle>
@@ -439,7 +439,7 @@ export default function CertificationsPage() {
                   </div>
                 )}
               </CardContent>
-              <CardFooter className="border-t border-border/50 bg-muted/20 px-4 py-3 flex items-center justify-between gap-2">
+              <CardFooter className="border-t border-border/50 bg-muted/20 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 {cert.credentialUrl ? (
                   <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs font-semibold hover:border-amber-500/40" asChild>
                     <a href={cert.credentialUrl} target="_blank" rel="noreferrer">

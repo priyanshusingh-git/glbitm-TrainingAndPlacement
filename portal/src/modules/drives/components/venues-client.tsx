@@ -5,6 +5,7 @@ import { api } from "@/lib/api"
 import { useRealtime } from "@/contexts/ably-context"
 import { useToast } from "@/hooks/use-toast"
 import { PageHeader } from "@/components/layout/page-header"
+import { DataTableToolbar } from "@/components/layout/dashboard/data-table-toolbar"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -282,12 +283,11 @@ export function VenuesClient() {
   return (
     <div className="space-y-4 pb-8">
       <PageHeader
-        title="Placement Venues & Labs"
-        description="Manage computer labs, interview/GD rooms, auditoriums, and seminar halls used in drive scheduling and auto-allocation."
+        title="Venues"
         className="mb-4"
         action={
-          <Button size="sm" onClick={() => openCreateDialog("LAB")} className="h-9 cursor-pointer">
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Venue / Lab
+          <Button size="sm" onClick={() => openCreateDialog("LAB")} className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer">
+            <Plus className="h-3.5 w-3.5" /> Add Venue
           </Button>
         }
       />
@@ -337,71 +337,34 @@ export function VenuesClient() {
         </div>
       </div>
 
+      <DataTableToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search room, lab, block..."
+        inlineFacets={[
+          {
+            id: "type",
+            title: "Type",
+            options: [
+              { label: `All Types (${venues.length})`, value: "all" },
+              ...VENUE_TYPES.map((t) => ({
+                label: `${t.label} (${venues.filter((v) => v.type === t.id).length})`,
+                value: t.id,
+              })),
+            ],
+            value: typeFilter,
+            onChange: setTypeFilter,
+          },
+        ]}
+        onClear={() => {
+          setSearchQuery("")
+          setTypeFilter("all")
+        }}
+      />
+
       {/* Directory Table */}
       <Card className="overflow-hidden py-0 gap-0">
-        <CardHeader className="border-b border-border/60 bg-muted/10 py-3 px-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setTypeFilter("all")}
-                className={cn(
-                  "px-2.5 py-1 rounded-sm text-xs font-semibold border transition-colors cursor-pointer",
-                  typeFilter === "all"
-                    ? "bg-brown-800 text-white border-brown-800"
-                    : "bg-card text-muted-foreground border-border hover:text-foreground"
-                )}
-              >
-                All ({venues.length})
-              </button>
-              {VENUE_TYPES.map((t) => {
-                const cnt = venues.filter((v) => v.type === t.id).length
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTypeFilter(t.id)}
-                    className={cn(
-                      "px-2.5 py-1 rounded-sm text-xs font-semibold border transition-colors cursor-pointer",
-                      typeFilter === t.id
-                        ? "bg-brown-800 text-white border-brown-800"
-                        : "bg-card text-muted-foreground border-border hover:text-foreground"
-                    )}
-                  >
-                    {t.label} ({cnt})
-                  </button>
-                )
-              })}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search room, lab, block..."
-                  className="pl-9 h-9 w-[220px] text-xs bg-card"
-                />
-              </div>
-              {(searchQuery || typeFilter !== "all") && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setSearchQuery("")
-                    setTypeFilter("all")
-                  }}
-                  className="h-9 px-2.5 text-xs"
-                >
-                  <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reset
-                </Button>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-x-auto">
           {loading ? (
             <div className="p-6">
               <LoadingTable rows={5} cols={5} />

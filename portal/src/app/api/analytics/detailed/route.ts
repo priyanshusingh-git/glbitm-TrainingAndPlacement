@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorizeStaffPermission } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 
 export async function GET(req: NextRequest) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffPermission(req, 'view_analytics');
  if (authResult instanceof NextResponse) return authResult;
 
  try {

@@ -799,7 +799,7 @@ export function DriveOperationsDrawer({
       {/* 🚀 MODAL: BULK STAGE ADVANCEMENT                                         */}
       {/* ════════════════════════════════════════════════════════════════════════ */}
       <Dialog open={isBulkMoveOpen} onOpenChange={setIsBulkMoveOpen}>
-        <DialogContent className="sm:max-w-[500px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-[500px] max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <PrestigeDialogHeader
             icon={<Sparkles className="h-5 w-5" />}
             title={`Advance ${selectedIds.length} Selected Candidates`}
@@ -884,7 +884,7 @@ export function DriveOperationsDrawer({
       {/* 📥 MODAL: SHORTLIST IMPORTER (PASTE ROLL NUMBERS / CSV)                  */}
       {/* ════════════════════════════════════════════════════════════════════════ */}
       <Dialog open={isImportShortlistOpen} onOpenChange={setIsImportShortlistOpen}>
-        <DialogContent className="sm:max-w-[540px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-[540px] max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <PrestigeDialogHeader
             icon={<FileSpreadsheet className="h-5 w-5" />}
             title="Import Shortlist from Test / Recruiter"

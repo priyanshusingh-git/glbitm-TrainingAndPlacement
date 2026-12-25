@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authorize } from '@/lib/auth-middleware'
+import { authorizeStaffAction, authorizeStaffPermission } from '@/lib/auth-middleware'
 import prisma from '@/lib/db'
 import bcrypt from 'bcryptjs'
 import { generateStrongPassword } from '@/lib/password'
-import { sendWelcomeEmail } from '@/services/email.service'
+import { sendRecruiterWelcomeEmail } from '@/services/email.service'
 import { logAudit } from '@/services/audit.service'
 import { logger } from '@/lib/logger'
 
 export async function GET(req: NextRequest) {
-  const authResult = await authorize(req, ['ADMIN'])
+  const authResult = await authorizeStaffPermission(req, 'manage_recruiters')
   if (authResult instanceof NextResponse) return authResult
 
   try {
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const authResult = await authorize(req, ['ADMIN'])
+  const authResult = await authorizeStaffAction(req, 'manage_recruiters', 'create')
   if (authResult instanceof NextResponse) return authResult
 
   try {
@@ -54,11 +54,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'A user with this email already exists' }, { status: 400 })
     }
 
+    let companyName: string | undefined
     if (companyId) {
       const company = await prisma.company.findUnique({ where: { id: companyId } })
       if (!company) {
         return NextResponse.json({ error: 'Company not found' }, { status: 404 })
       }
+      companyName = company.name
       await prisma.company.update({ where: { id: companyId }, data: { email } })
     }
 
@@ -89,7 +91,12 @@ export async function POST(req: NextRequest) {
       userAgent,
     })
 
-    const emailSent = await sendWelcomeEmail(email, name, password)
+    const emailSent = await sendRecruiterWelcomeEmail({
+      email,
+      name,
+      password,
+      companyName,
+    })
 
     return NextResponse.json({
       ...recruiter,

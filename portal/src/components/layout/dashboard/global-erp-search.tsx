@@ -23,6 +23,9 @@ import {
   CommandSeparator,
 } from "@/components/ui/command"
 import { api } from "@/lib/api"
+import { useAuth } from "@/contexts/auth-context"
+import { getRequiredPermissionForAdminPath, hasStaffPermission } from "@/lib/staff-permissions"
+import { startNavigationProgress } from "@/components/layout/navigation-progress"
 
 interface GlobalErpSearchProps {
   role: "student" | "admin" | "trainer" | "recruiter"
@@ -90,6 +93,7 @@ const QUICK_LINKS: Record<
 
 export function GlobalErpSearch({ role }: GlobalErpSearchProps) {
   const router = useRouter()
+  const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const [loading, setLoading] = useState(false)
@@ -150,10 +154,30 @@ export function GlobalErpSearch({ role }: GlobalErpSearchProps) {
   const navigate = (href: string) => {
     setOpen(false)
     setQuery("")
+    startNavigationProgress()
     router.push(href)
   }
 
-  const quickLinks = QUICK_LINKS[role] || []
+  const canStudents = role !== "admin" || hasStaffPermission(user, "manage_students")
+  const canGroups = role !== "admin" || hasStaffPermission(user, "manage_training")
+  const canDrives = role !== "admin" || hasStaffPermission(user, "manage_drives")
+  const canCompanies = role !== "admin" || hasStaffPermission(user, "manage_companies")
+
+  const quickLinks = (QUICK_LINKS[role] || []).filter((item) => {
+    if (role !== "admin") return true
+    const reqPerm = getRequiredPermissionForAdminPath(item.href)
+    return !reqPerm || hasStaffPermission(user, reqPerm)
+  })
+  const searchScopes = [
+    canStudents && role === "admin" ? "students" : null,
+    canGroups && (role === "admin" || role === "trainer") ? "cohorts" : null,
+    canDrives ? "drives" : null,
+    canCompanies && role === "admin" ? "companies" : null,
+  ].filter(Boolean)
+  const searchPlaceholder =
+    searchScopes.length > 0
+      ? `Search ${searchScopes.join(", ")}...`
+      : "Search quick links..."
   const hasSearchQuery = query.trim().length >= 2
 
   return (
@@ -179,10 +203,10 @@ export function GlobalErpSearch({ role }: GlobalErpSearchProps) {
           if (!next) setQuery("")
         }}
         title="Global ERP Search"
-        description="Jump to any student, training cohort, placement drive, or company."
+        description="Jump to permitted records and modules."
       >
         <CommandInput
-          placeholder="Search students, cohorts, drives, or companies..."
+          placeholder={searchPlaceholder}
           value={query}
           onValueChange={setQuery}
         />
@@ -201,7 +225,7 @@ export function GlobalErpSearch({ role }: GlobalErpSearchProps) {
               <CommandEmpty>No matching ERP records found.</CommandEmpty>
             )}
 
-          {!loading && results.students.length > 0 && (
+          {!loading && results.students.length > 0 && canStudents && (
             <CommandGroup heading="Students">
               {results.students.map((s) => (
                 <CommandItem
@@ -222,7 +246,7 @@ export function GlobalErpSearch({ role }: GlobalErpSearchProps) {
             </CommandGroup>
           )}
 
-          {!loading && results.groups.length > 0 && (
+          {!loading && results.groups.length > 0 && canGroups && (
             <CommandGroup heading="Training Cohorts">
               {results.groups.map((g) => (
                 <CommandItem
@@ -245,7 +269,7 @@ export function GlobalErpSearch({ role }: GlobalErpSearchProps) {
             </CommandGroup>
           )}
 
-          {!loading && results.drives.length > 0 && (
+          {!loading && results.drives.length > 0 && canDrives && (
             <CommandGroup heading="Placement Drives">
               {results.drives.map((d) => (
                 <CommandItem
@@ -276,13 +300,13 @@ export function GlobalErpSearch({ role }: GlobalErpSearchProps) {
             </CommandGroup>
           )}
 
-          {!loading && results.companies.length > 0 && (
+          {!loading && results.companies.length > 0 && canCompanies && (
             <CommandGroup heading="Companies">
               {results.companies.map((c) => (
                 <CommandItem
                   key={c.id}
                   value={`company-${c.id}-${c.name}`}
-                  onSelect={() => navigate("/admin/companies")}
+                  onSelect={() => navigate(`/admin/companies/${c.id}`)}
                   className="cursor-pointer"
                 >
                   <Building2 className="h-4 w-4 text-brown-800 dark:text-amber-400" />

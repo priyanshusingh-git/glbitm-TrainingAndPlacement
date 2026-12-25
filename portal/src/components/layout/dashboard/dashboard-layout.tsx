@@ -1,12 +1,13 @@
 "use client"
 
-import React, { useState, createContext, useContext, useEffect } from "react"
+import React, { useState, createContext, useContext, useEffect, useCallback, useRef, useSyncExternalStore } from "react"
 import { usePathname } from "next/navigation"
 import { Sidebar } from "@/components/layout/dashboard/sidebar"
 import { Header } from "@/components/layout/dashboard/header"
 import { DashboardBottomNav } from "@/components/layout/dashboard/bottom-nav"
 import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/layout/page-header"
+import type { ServerAuthUser } from "@/lib/server-auth"
 import { LoadingGrid, LoadingTable, LoadingProfile, HeroBannerSkeleton, AnalyticsSkeleton } from "@/components/ui/loading-states"
 
 interface SidebarContextType {
@@ -78,31 +79,45 @@ interface DashboardLayoutProps {
   }
   headerAction?: React.ReactNode
   defaultCollapsed?: boolean
+  initialUser?: ServerAuthUser | null
 }
 
-export function DashboardLayout({ children, role, user, headerAction, defaultCollapsed = false }: DashboardLayoutProps) {
+export function DashboardLayout({ children, role, user, headerAction, defaultCollapsed = false, initialUser = null }: DashboardLayoutProps) {
   const pathname = usePathname()
   const [collapsed, setCollapsedState] = useState(defaultCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [expandOnHover, setExpandOnHoverState] = useState(false)
   const [navigatingPath, setNavigatingPath] = useState<string | null>(null)
+  const expandListenersRef = useRef(new Set<() => void>())
 
-  // Clear instant navigating state as soon as pathname updates
-  useEffect(() => {
-    setNavigatingPath(null)
-  }, [pathname])
-
-  // Initialize from localStorage on mount
-  useEffect(() => {
-    const savedExpand = localStorage.getItem("sidebar-expand-on-hover")
-    if (savedExpand !== null) {
-      setExpandOnHoverState(savedExpand === "true")
-    }
-  }, [])
+  const expandOnHover = useSyncExternalStore(
+    useCallback((onStoreChange: () => void) => {
+      expandListenersRef.current.add(onStoreChange)
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === "sidebar-expand-on-hover") onStoreChange()
+      }
+      window.addEventListener("storage", onStorage)
+      return () => {
+        expandListenersRef.current.delete(onStoreChange)
+        window.removeEventListener("storage", onStorage)
+      }
+    }, []),
+    () => {
+      try {
+        return localStorage.getItem("sidebar-expand-on-hover") === "true"
+      } catch {
+        return false
+      }
+    },
+    () => false
+  )
 
   const setExpandOnHover = (value: boolean) => {
-    setExpandOnHoverState(value)
-    localStorage.setItem("sidebar-expand-on-hover", String(value))
+    try {
+      localStorage.setItem("sidebar-expand-on-hover", String(value))
+    } catch {
+      // Ignore storage errors
+    }
+    expandListenersRef.current.forEach((listener) => listener())
   }
 
   const setCollapsed = (value: boolean) => {
@@ -143,17 +158,17 @@ export function DashboardLayout({ children, role, user, headerAction, defaultCol
         setNavigatingPath,
       }}
     >
-      <div className="dashboard-canvas min-h-screen">
-        <Sidebar role={role} />
+      <div className="dashboard-canvas min-h-dvh">
+        <Sidebar role={role} initialUser={initialUser} />
         <div
           className={cn(
             "transition-[margin-left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
-            collapsed ? "md:ml-[72px]" : "md:ml-60",
+            collapsed ? "lg:ml-[72px]" : "lg:ml-60",
             "ml-0"
           )}
         >
           <Header role={role} user={user} headerAction={headerAction} />
-          <main className="page-shell pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-5 text-sm leading-normal md:pb-6 md:pt-6">
+          <main className="page-shell pb-[calc(4.75rem+env(safe-area-inset-bottom))] pt-3.5 text-sm leading-normal sm:pt-4 lg:pb-5 lg:pt-4">
             {children}
           </main>
         </div>

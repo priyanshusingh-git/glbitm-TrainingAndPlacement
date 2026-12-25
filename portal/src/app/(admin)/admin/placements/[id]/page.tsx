@@ -864,24 +864,19 @@ export default function AdminDrivePipelinePage() {
       </Card>
 
       {/* ── MAIN WEBPAGE TABS ── */}
-      <Tabs defaultValue="candidates" className="w-full space-y-6">
-        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto h-auto border border-border/70 bg-card p-1 rounded-md gap-1 shadow-xs">
-          <TabsTrigger
-            value="candidates"
-            className="h-auto min-h-10 rounded-sm px-2.5 sm:px-4 py-2 text-xs font-bold data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
-          >
-            <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span className="truncate">Candidates ({filteredApplications.length})</span>
-          </TabsTrigger>
-
-          <TabsTrigger
-            value="jd"
-            className="h-auto min-h-10 rounded-sm px-2.5 sm:px-4 py-2 text-xs font-bold data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
-          >
-            <FileText className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span className="truncate">Job Description</span>
-          </TabsTrigger>
-        </TabsList>
+      <Tabs defaultValue="candidates" className="w-full space-y-4">
+        <div className="border-b border-border/60 pb-2.5">
+          <TabsList className="w-full sm:w-auto">
+            <TabsTrigger value="candidates">
+              <Users />
+              <span>Candidates ({filteredApplications.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="jd">
+              <FileText />
+              <span>Job Description</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* ════════════════════════════════════════════════════════════════════ */}
         {/* 📋 TAB 1: FULL WEBPAGE CANDIDATE PIPELINE DATA TABLE                 */}
@@ -1158,7 +1153,7 @@ export default function AdminDrivePipelinePage() {
                 <CardContent className="pt-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground/90">
                   {drive.jobDescription || (
                     <p className="text-xs text-muted-foreground italic">
-                      No detailed job description uploaded yet. Click "Edit Drive Specs &amp; JD" above to add detailed responsibilities, key skills, and expectations.
+                      No detailed job description uploaded yet. Click &ldquo;Edit Drive Specs &amp; JD&rdquo; above to add detailed responsibilities, key skills, and expectations.
                     </p>
                   )}
                 </CardContent>
@@ -1550,7 +1545,7 @@ export default function AdminDrivePipelinePage() {
 
       {/* ── BULK MOVE DIALOG ── */}
       <Dialog open={isBulkMoveOpen} onOpenChange={setIsBulkMoveOpen}>
-        <DialogContent className="sm:max-w-[500px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-[500px] max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <PrestigeDialogHeader
             icon={<Sparkles className="h-5 w-5" />}
             title="Bulk Advance Candidates"
@@ -1641,7 +1636,7 @@ export default function AdminDrivePipelinePage() {
           }
         }}
       >
-        <DialogContent className="sm:max-w-[560px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-[560px] max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <PrestigeDialogHeader
             icon={<Upload className="h-5 w-5" />}
             title="Import Shortlist from Excel / CSV"

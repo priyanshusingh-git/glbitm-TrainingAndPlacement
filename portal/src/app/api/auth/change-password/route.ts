@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { authenticate } from "@/lib/auth-middleware"
 import { logAuthEvent } from "@/lib/auth-audit"
 import { validateCsrfToken } from "@/lib/csrf"
@@ -6,6 +6,7 @@ import prisma from "@/lib/db"
 import bcrypt from "bcryptjs"
 import { logger } from "@/lib/logger"
 import { isPwnedPassword } from "@/lib/pwned"
+import { sendPasswordChangedEmail } from "@/services/email.service"
 import { attachRequestContextHeaders, getIpAddress, getUserAgent } from "@/lib/request-context"
 import { createProblemResponse, handleApiError } from "@/lib/problem-details"
 import { getCookieTtlSeconds, ROLE_COOKIE_NAME, signRoleCookie, verifyRoleCookie } from "@/lib/role-cookie"
@@ -21,6 +22,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json().catch(() => null)
+    const currentPassword = body?.currentPassword
     const newPassword = body?.newPassword
     const confirmPassword = body?.confirmPassword
     const csrfToken = body?.csrfToken ?? req.headers.get("x-csrf-token")
@@ -43,6 +45,15 @@ export async function POST(req: NextRequest) {
       })
     }
 
+    if (typeof confirmPassword !== "string" || confirmPassword !== newPassword) {
+      return createProblemResponse(req, {
+        status: 400,
+        code: "PASSWORD_MISMATCH",
+        title: "Invalid request",
+        detail: "Passwords do not match.",
+      })
+    }
+
     const passwordError = validateStrongPassword(newPassword)
     if (passwordError) {
       return createProblemResponse(req, {
@@ -53,12 +64,48 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    if (confirmPassword !== undefined && (typeof confirmPassword !== "string" || confirmPassword !== newPassword)) {
+    const existingUser = await prisma.user.findUnique({
+      where: { id: authResult.id },
+      select: { name: true, password: true, mustChangePassword: true },
+    })
+
+    if (!existingUser) {
+      return createProblemResponse(req, {
+        status: 404,
+        code: "USER_NOT_FOUND",
+        title: "Account not found",
+        detail: "Unable to find your account.",
+      })
+    }
+
+    // Require current password verification for voluntary changes (skip during forced first-login setup or accounts without a password yet)
+    if (!existingUser.mustChangePassword && existingUser.password) {
+      if (!currentPassword || typeof currentPassword !== "string") {
+        return createProblemResponse(req, {
+          status: 400,
+          code: "CURRENT_PASSWORD_REQUIRED",
+          title: "Current password required",
+          detail: "Please enter your current password to continue.",
+        })
+      }
+
+      const matchesCurrent = await bcrypt.compare(currentPassword, existingUser.password)
+      if (!matchesCurrent) {
+        return createProblemResponse(req, {
+          status: 403,
+          code: "INVALID_CURRENT_PASSWORD",
+          title: "Incorrect current password",
+          detail: "The current password you entered is incorrect.",
+        })
+      }
+    }
+
+    if (existingUser.password && (await bcrypt.compare(newPassword, existingUser.password))) {
       return createProblemResponse(req, {
         status: 400,
-        code: "PASSWORD_MISMATCH",
-        title: "Invalid request",
-        detail: "Passwords do not match.",
+        code: "PASSWORD_REUSED",
+        title: "Choose a different password",
+        detail: "New password cannot be the same as your current password.",
       })
     }
 
@@ -98,6 +145,18 @@ export async function POST(req: NextRequest) {
       select: { sessionVersion: true },
     })
 
+    // Preserve rememberMe preference from the existing role cookie so session & role cookie lifetimes match
+    let rememberMe = false
+    const currentRoleCookie = req.cookies.get(ROLE_COOKIE_NAME)?.value
+    if (currentRoleCookie) {
+      try {
+        const currentRole = await verifyRoleCookie(currentRoleCookie)
+        rememberMe = Boolean(currentRole.rememberMe)
+      } catch {
+        rememberMe = false
+      }
+    }
+
     // Issue a fresh session cookie so the user stays logged in
     const cookieData = await createSessionCookies({
       uid: authResult.id,
@@ -105,34 +164,32 @@ export async function POST(req: NextRequest) {
       role: authResult.role as "ADMIN" | "STUDENT" | "TRAINER" | "RECRUITER",
       mustChangePassword: false,
       sessionVersion: updatedUser.sessionVersion,
-      rememberMe: false,
+      rememberMe,
     })
 
     const response = NextResponse.json({ message: "Password changed successfully" })
 
     // Apply fresh session
-    applySessionCookies(response, { ...cookieData, rememberMe: false })
+    applySessionCookies(response, { ...cookieData, rememberMe })
 
-    // Also refresh role cookie
-    const currentRoleCookie = req.cookies.get(ROLE_COOKIE_NAME)?.value
+    // Also refresh role cookie with matching rememberMe lifetime
     if (currentRoleCookie) {
       try {
-        const currentRole = await verifyRoleCookie(currentRoleCookie)
         const refreshedRoleCookie = await signRoleCookie(
           {
             uid: authResult.id,
             role: authResult.role as "ADMIN" | "STUDENT" | "TRAINER" | "RECRUITER",
             mustChangePassword: false,
-            rememberMe: currentRole.rememberMe,
+            rememberMe,
           },
-          currentRole.rememberMe
+          rememberMe
         )
         response.cookies.set(ROLE_COOKIE_NAME, refreshedRoleCookie, {
           httpOnly: true,
           secure: process.env.NODE_ENV === "production",
           sameSite: "strict",
           path: "/",
-          ...(currentRole.rememberMe ? { maxAge: getCookieTtlSeconds(true) } : {}),
+          ...(rememberMe ? { maxAge: getCookieTtlSeconds(true) } : {}),
         })
       } catch {
         // If the role cookie cannot be refreshed, the next login will rebuild it.
@@ -157,6 +214,10 @@ export async function POST(req: NextRequest) {
         metadata: { reason: "password_change" },
       }),
     ])
+
+    after(async () => {
+      await sendPasswordChangedEmail(authResult.email, existingUser.name || "User").catch(() => {})
+    })
 
     return attachRequestContextHeaders(req, response)
   } catch (error) {

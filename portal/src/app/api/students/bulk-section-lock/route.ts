@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorizeStaffAction } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { broadcastMessage } from '@/lib/realtime';
 
@@ -16,7 +16,7 @@ const sectionLabelMap: Record<string, string> = {
 };
 
 export async function POST(req: NextRequest) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffAction(req, 'manage_students', 'update');
   if (authResult instanceof NextResponse) return authResult;
 
   try {

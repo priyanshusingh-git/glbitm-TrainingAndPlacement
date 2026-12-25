@@ -256,13 +256,13 @@ export default function ProjectsPage() {
   };
 
   return (
-    <div className="space-y-8 pb-12 animate-fade-up">
+    <div className="space-y-4 pb-8">
       <PageHeader
-        title="My Projects"
-        description="Showcase your academic and personal software engineering projects."
+        title="Projects"
+        className="mb-4"
         action={
-          <Button onClick={openAddDialog} className="flex items-center gap-2 shadow-sm font-semibold cursor-pointer">
-            <Plus className="h-4 w-4" /> Add Project
+          <Button size="sm" onClick={openAddDialog} className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer">
+            <Plus className="h-3.5 w-3.5" /> Add Project
           </Button>
         }
       />
@@ -383,7 +383,7 @@ export default function ProjectsPage() {
               <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
                 Project Status
               </Label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {STATUS_OPTIONS.map((opt) => {
                   const Icon = opt.icon;
                   const isSelected = status === opt.value;
@@ -465,8 +465,8 @@ export default function ProjectsPage() {
                 </div>
               )}
               <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-3 pr-6">
-                  <div>
+                <div className="flex items-start justify-between gap-3 pr-6 min-w-0">
+                  <div className="min-w-0">
                     <CardTitle className="text-lg font-bold font-display leading-tight line-clamp-2 text-foreground" title={project.title}>
                       {project.title}
                     </CardTitle>
@@ -492,7 +492,7 @@ export default function ProjectsPage() {
                   </div>
                 )}
               </CardContent>
-              <CardFooter className="border-t border-border/50 bg-muted/20 px-4 py-3 flex items-center justify-between gap-2">
+              <CardFooter className="border-t border-border/50 bg-muted/20 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex gap-1.5">
                   {project.githubLink && (
                     <Button variant="outline" size="icon" className="h-8 w-8 shrink-0 hover:border-brown-800/40" asChild>

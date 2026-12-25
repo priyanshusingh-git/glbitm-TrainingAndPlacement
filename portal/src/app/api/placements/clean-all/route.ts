@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorizeStaffPermission } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { logAudit } from '@/services/audit.service';
 
 // POST /api/placements/clean-all
 export async function POST(req: NextRequest) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffPermission(req, 'system_settings');
   if (authResult instanceof NextResponse) return authResult;
 
   try {

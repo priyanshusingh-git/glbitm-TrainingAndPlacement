@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/db';
-import { authorize } from '@/lib/auth-middleware';
+import { authorizeStaffAction } from '@/lib/auth-middleware';
 import { logger } from '@/lib/logger';
 import { logAudit } from '@/services/audit.service';
 import { broadcastMessage } from '@/lib/realtime';
@@ -34,7 +34,7 @@ interface PreviousStudentSnapshot {
  * Returns recent student promotion and rollback audit entries.
  */
 export async function GET(req: NextRequest) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffAction(req, 'manage_students', 'update');
   if (authResult instanceof NextResponse) return authResult;
 
   try {
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest) {
  *  - "rollback": Transactional restoration of a previous promotion/graduation batch
  */
 export async function POST(req: NextRequest) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffAction(req, 'manage_students', 'update');
   if (authResult instanceof NextResponse) return authResult;
 
   try {

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { authorize } from '@/lib/auth-middleware';
+import { authorizeStaffPermission } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { generateStrongPassword } from '@/lib/password';
-import { sendWelcomeEmail } from '@/services/email.service';
+import { sendRecruiterWelcomeEmail } from '@/services/email.service';
 import { logAudit } from '@/services/audit.service';
 import { broadcastMessage } from '@/lib/realtime';
 
@@ -15,7 +15,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffPermission(req, 'manage_companies');
   if (authResult instanceof NextResponse) return authResult;
 
   try {
@@ -58,7 +58,13 @@ export async function POST(
         });
         userId = user.id;
         credentials = { email, password };
-        await sendWelcomeEmail(email, name, password).catch(() => {});
+        await sendRecruiterWelcomeEmail({
+          email,
+          name,
+          password,
+          companyName: company.name,
+          designation: designation || undefined,
+        }).catch(() => {});
       }
     }
 
@@ -100,7 +106,7 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffPermission(req, 'manage_companies');
   if (authResult instanceof NextResponse) return authResult;
 
   try {

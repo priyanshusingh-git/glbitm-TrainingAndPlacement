@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { adminErpModules } from "@/data/dashboard"
+import { getRequiredPermissionForAdminPath, hasStaffPermission } from "@/lib/staff-permissions"
 import type { AdminDashboardData } from "@/services/dashboard.service"
 
 const erpIconMap: Record<string, any> = {
@@ -31,7 +32,20 @@ const erpIconMap: Record<string, any> = {
   ShieldCheck,
 }
 
-export function AdminErpModules({ erpMetrics }: { erpMetrics?: AdminDashboardData["erpMetrics"] }) {
+export function AdminErpModules({
+  erpMetrics,
+  user,
+}: {
+  erpMetrics?: AdminDashboardData["erpMetrics"]
+  user?: { role?: string; staffRole?: string | null; staffPermissions?: string[] } | null
+}) {
+  const visibleModules = adminErpModules.filter((mod) => {
+    const reqPerm = getRequiredPermissionForAdminPath(mod.href)
+    return !reqPerm || !user || hasStaffPermission(user, reqPerm)
+  })
+
+  if (visibleModules.length === 0) return null
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -42,8 +56,8 @@ export function AdminErpModules({ erpMetrics }: { erpMetrics?: AdminDashboardDat
           Direct workspace access across T&amp;P &amp; CDC
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {adminErpModules.map((mod) => {
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        {visibleModules.map((mod) => {
           const IconComponent = erpIconMap[mod.iconName] || Users
           const metricVal = erpMetrics?.[mod.metricKey as keyof NonNullable<AdminDashboardData["erpMetrics"]>] ?? 0
 
@@ -112,11 +126,11 @@ export function UpcomingDrivesPipeline({ drives }: { drives?: AdminDashboardData
                 className="group flex items-center justify-between gap-3 rounded-md border border-border/50 bg-muted/15 p-3 transition-all hover:border-brown-800/30 hover:bg-card-hover"
               >
                 <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span className="truncate text-sm font-bold text-foreground group-hover:text-brown-800 dark:group-hover:text-amber-400">
                       {drive.companyName}
                     </span>
-                    <Badge variant="outline" className="h-4 rounded-sm px-1.5 text-[9px] font-bold uppercase tracking-wider">
+                    <Badge variant="outline" className="h-4 shrink-0 rounded-sm px-1.5 text-[9px] font-bold uppercase tracking-wider">
                       {drive.status}
                     </Badge>
                   </div>

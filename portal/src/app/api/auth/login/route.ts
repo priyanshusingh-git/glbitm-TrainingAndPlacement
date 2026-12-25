@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest, NextResponse, after } from "next/server"
 import { z } from "zod"
 import prisma from "@/lib/db"
 import bcrypt from "bcryptjs"
@@ -157,14 +157,19 @@ export async function POST(req: NextRequest) {
       select: {
         id: true,
         email: true,
+        name: true,
         password: true, // we need the hash!
         role: true,
         isSuspended: true,
         suspendedReason: true,
         mustChangePassword: true,
         sessionVersion: true,
+        staffRole: true,
+        staffPost: true,
+        staffPermissions: true,
+        staffDepartment: true,
         studentProfile: {
-          select: { name: true, photoUrl: true },
+          select: { name: true, photoUrl: true, isCoordinator: true, coordinatorRole: true },
         },
       },
     });
@@ -229,8 +234,14 @@ export async function POST(req: NextRequest) {
         email: user.email,
         role: user.role,
         mustChangePassword: user.mustChangePassword,
-        name: user.studentProfile?.name,
+        name: user.studentProfile?.name || user.name || undefined,
         photoUrl: user.studentProfile?.photoUrl,
+        isCoordinator: user.studentProfile?.isCoordinator ?? false,
+        coordinatorRole: user.studentProfile?.coordinatorRole ?? null,
+        staffRole: user.staffRole ?? "SUPER_ADMIN",
+        staffPost: user.staffPost ?? null,
+        staffPermissions: user.staffPermissions ?? [],
+        staffDepartment: user.staffDepartment ?? null,
       },
       redirectUrl: user.mustChangePassword ? "/change-password" : getDashboardPath(user.role),
     });
@@ -240,10 +251,12 @@ export async function POST(req: NextRequest) {
       rememberMe,
     });
 
-    await Promise.all([
-      logAuthEvent({ action: "LOGIN_SUCCESS", ip, userId: user.id, email, userAgent, fingerprint, metadata: { role: user.role } }),
-      logAuthEvent({ action: "SESSION_CREATED", ip, userId: user.id, email, userAgent, fingerprint, metadata: { role: user.role, rememberMe, expiresInSeconds: cookieData.maxAge } }),
-    ]);
+    after(async () => {
+      await Promise.allSettled([
+        logAuthEvent({ action: "LOGIN_SUCCESS", ip, userId: user.id, email, userAgent, fingerprint, metadata: { role: user.role } }),
+        logAuthEvent({ action: "SESSION_CREATED", ip, userId: user.id, email, userAgent, fingerprint, metadata: { role: user.role, rememberMe, expiresInSeconds: cookieData.maxAge } }),
+      ]);
+    });
 
     return attachRequestContextHeaders(req, response);
   } catch (error) {

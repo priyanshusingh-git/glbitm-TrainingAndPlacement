@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
-import { GLBajajReloadLoader } from "@/components/ui/glbajaj-reload-loader";
+import { Loader2 } from "lucide-react";
 
 interface RouteGuardProps {
   children: React.ReactNode;
@@ -52,7 +52,11 @@ export function RouteGuard({ children, allowedRoles, initialUser = null }: Route
   }, [effectiveLoading, effectiveAuthenticated, effectiveUser, router, pathname, allowedRoles]);
 
   if (effectiveLoading) {
-    return <GLBajajReloadLoader />;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading" />
+      </div>
+    );
   }
 
   if (!effectiveAuthenticated || !effectiveUser || !allowedRoles.includes(effectiveUser.role) || (effectiveUser.mustChangePassword && pathname !== "/change-password")) {

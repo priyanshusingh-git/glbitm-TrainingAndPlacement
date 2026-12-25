@@ -449,7 +449,7 @@ export function EditStudentDialog({
           <form onSubmit={handleEditSubmit} className="flex-1 flex flex-col min-h-0">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0">
               <div className="px-6 pt-3 pb-0 border-b border-border/40 bg-muted/10">
-                <TabsList className="grid grid-cols-3 sm:grid-cols-6 h-auto p-1 bg-muted/50 rounded-md">
+                <TabsList className="flex w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden h-auto p-1 bg-muted/50 rounded-md gap-1 sm:grid sm:grid-cols-6">
                   <TabsTrigger value="identity" className="text-xs font-bold py-1.5 gap-1.5">
                     <User className="h-3 w-3" /> Identity
                   </TabsTrigger>

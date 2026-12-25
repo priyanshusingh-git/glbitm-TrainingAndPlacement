@@ -25,44 +25,37 @@ export default function UpdatesPage() {
       : notifications
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-4 pb-8">
       <PageHeader
         title="Updates"
-        description="Placement, training, and account activity in one focused feed."
+        className="mb-4"
         action={unreadNotifications.length > 0 ? (
-          <Button variant="outline" size="sm" className="gap-2" onClick={() => void markAllAsRead()}>
-            <CheckCheck className="h-4 w-4" />
+          <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs font-medium cursor-pointer" onClick={() => void markAllAsRead()}>
+            <CheckCheck className="h-3.5 w-3.5" />
             Mark all read
           </Button>
         ) : undefined}
       />
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <TabsList className="w-full sm:w-auto h-auto min-h-0 justify-start rounded-md border border-border/70 bg-card p-1 flex overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden gap-1 shadow-xs scroll-smooth">
-            <TabsTrigger value="all" className="group h-auto rounded-sm px-3.5 py-2 text-xs font-semibold flex items-center gap-2">
-              <Inbox className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-2.5">
+          <TabsList className="w-full sm:w-auto h-auto min-h-0 justify-start p-0.5 flex overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden gap-1">
+            <TabsTrigger value="all" className="px-3 text-xs font-semibold flex items-center gap-1.5">
               <span>All</span>
-              <span className="ml-1 rounded-full bg-muted/80 px-2 py-0.5 text-[10px] font-bold font-mono group-data-[state=active]:bg-amber-500/20 group-data-[state=active]:text-amber-200 group-data-[state=active]:border group-data-[state=active]:border-amber-500/30">
-                {notifications.length}
-              </span>
+              <span className="text-[10px] font-mono opacity-75">({notifications.length})</span>
             </TabsTrigger>
-            <TabsTrigger value="unread" className="group h-auto rounded-sm px-3.5 py-2 text-xs font-semibold flex items-center gap-2">
-              <CheckCheck className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
+            <TabsTrigger value="unread" className="px-3 text-xs font-semibold flex items-center gap-1.5">
               <span>Unread</span>
               {unreadNotifications.length > 0 && (
-                <span className="ml-1 rounded-full bg-amber-500/20 text-amber-600 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold font-mono group-data-[state=active]:bg-amber-500/20 group-data-[state=active]:text-amber-200">
-                  {unreadNotifications.length}
-                </span>
+                <span className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-400">({unreadNotifications.length})</span>
               )}
             </TabsTrigger>
-            <TabsTrigger value="read" className="group h-auto rounded-sm px-3.5 py-2 text-xs font-semibold flex items-center gap-2">
-              <CheckCheck className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
+            <TabsTrigger value="read" className="px-3 text-xs font-semibold">
               <span>Read</span>
             </TabsTrigger>
           </TabsList>
-          <p className="text-xs font-medium text-muted-foreground">
-            {unreadNotifications.length > 0 ? `${unreadNotifications.length} update${unreadNotifications.length === 1 ? "" : "s"} need your attention` : "You are all caught up"}
+          <p className="text-xs text-muted-foreground">
+            {unreadNotifications.length > 0 ? `${unreadNotifications.length} unread` : "All caught up"}
           </p>
         </div>
 
@@ -93,11 +86,11 @@ export default function UpdatesPage() {
                     >
                       <NotificationContent notification={notification} />
                       {!notification.isRead && (
-                        <div className="absolute bottom-4 right-5">
+                        <div className="flex justify-end px-4 pb-3 sm:px-5 sm:pb-4 -mt-1">
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 px-2 text-xs font-semibold text-brown-800 hover:bg-brown-800/5"
+                            className="h-8 px-2.5 text-xs font-semibold text-brown-800 hover:bg-brown-800/5"
                             onClick={() => void markAsRead(notification.id)}
                           >
                             Mark read

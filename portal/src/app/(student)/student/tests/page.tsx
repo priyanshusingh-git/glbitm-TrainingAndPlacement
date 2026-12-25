@@ -70,18 +70,15 @@ export default function StudentTestsPage() {
  };
 
  return (
- <div className="space-y-6 animate-in fade-in duration-500">
-      <PageHeader
-        title="Tests & Results"
-        description="View your performance and upcoming assessments."
-      />
+ <div className="space-y-4 pb-8">
+      <PageHeader title="Tests & Results" className="mb-4" />
 
  {loading ? (
  <LoadingGrid items={6} />
  ) : (
- <div className="grid gap-6 lg:grid-cols-3">
+ <div className="grid gap-4 lg:grid-cols-3">
  {/* UPCOMING & ONGOING TESTS */}
- <div className="lg:col-span-1 space-y-6">
+ <div className="lg:col-span-1 space-y-4">
  <Card className="border-brown-800/20 bg-brown-800/5 shadow-sm">
  <CardHeader className="pb-3 border-b border-brown-800/10">
  <CardTitle className="text-lg flex items-center gap-2">
@@ -116,16 +113,16 @@ export default function StudentTestsPage() {
  <h4 className="font-bold text-base group-hover:text-brown-800 transition-colors">{test.title}</h4>
 
  <div className="text-xs text-muted-foreground space-y-2 mt-3 p-3 bg-muted/30 rounded-lg">
- <div className="flex items-center justify-between">
- <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" /> Date</span>
- <span className="font-medium text-foreground">{format(new Date(test.date),"PPP")}</span>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <span className="flex items-center gap-1.5 shrink-0"><Calendar className="h-3.5 w-3.5" /> Date</span>
+ <span className="font-medium text-foreground text-right">{format(new Date(test.date),"PPP")}</span>
  </div>
- <div className="flex items-center justify-between">
- <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" /> Time</span>
+ <div className="flex flex-wrap items-center justify-between gap-2">
+ <span className="flex items-center gap-1.5 shrink-0"><Clock className="h-3.5 w-3.5" /> Time</span>
  <span className="font-medium text-foreground">{format(new Date(test.date),"p")}</span>
  </div>
- <div className="flex items-center justify-between border-t border-dashed border-muted-foreground/20 pt-2">
- <span className="flex items-center gap-1.5 text-brown-800"><PlayCircle className="h-3.5 w-3.5" /> Duration</span>
+ <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-muted-foreground/20 pt-2">
+ <span className="flex items-center gap-1.5 shrink-0 text-brown-800"><PlayCircle className="h-3.5 w-3.5" /> Duration</span>
  <span className="font-bold text-foreground">{test.duration} mins</span>
  </div>
  </div>
@@ -188,11 +185,11 @@ export default function StudentTestsPage() {
  const isPassed = result.marksObtained >= passingScore;
 
  return (
- <div key={result.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border p-5 rounded-md hover:shadow-md hover:border-brown-800/20 transition-all bg-card/50 backdrop-blur-sm">
- <div className="space-y-1">
- <div className="flex items-center gap-2">
- <h4 className="font-bold text-lg">{result.test?.title ||"Unknown Test"}</h4>
- <Badge variant="outline" className="text-[10px]">{result.test?.type}</Badge>
+ <div key={result.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border p-4 sm:p-5 rounded-md hover:shadow-md hover:border-brown-800/20 transition-all bg-card/50 backdrop-blur-sm">
+ <div className="space-y-1 min-w-0">
+ <div className="flex flex-wrap items-center gap-2">
+ <h4 className="font-bold text-base sm:text-lg break-words">{result.test?.title ||"Unknown Test"}</h4>
+ <Badge variant="outline" className="text-[10px] shrink-0">{result.test?.type}</Badge>
  </div>
  <p className="text-sm text-muted-foreground flex items-center gap-2">
  <Calendar className="h-3 w-3" />
@@ -200,11 +197,11 @@ export default function StudentTestsPage() {
  </p>
  {result.remarks && (
  <div className="mt-2 p-2 bg-muted rounded text-xs text-muted-foreground italic border-l-2 border-brown-800/30">
-"{result.remarks}"
+&ldquo;{result.remarks}&rdquo;
  </div>
  )}
  </div>
- <div className="flex items-center gap-6">
+ <div className="flex flex-wrap items-center justify-between sm:justify-end gap-4 shrink-0">
  <div className="text-right">
  <p className="text-xs text-muted-foreground uppercase font-bold tracking-tighter">Your Score</p>
  <p className="font-black text-2xl text-brown-800">

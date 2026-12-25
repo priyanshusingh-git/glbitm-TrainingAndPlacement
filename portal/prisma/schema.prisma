@@ -24,6 +24,7 @@ model User {
   magicToken         String?             @unique
   magicTokenExpires  DateTime?
   staffRole          String?             @default("SUPER_ADMIN")
+  staffPost          String?
   staffPermissions   String[]            @default([])
   staffDepartment    String?
   auditLogs          AuditLog[]

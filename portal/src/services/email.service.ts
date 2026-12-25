@@ -314,34 +314,217 @@ function statStrip(stats: { val: string; label: string }[]) {
    </table>`
 }
 
-// ─── Welcome Email ─────────────────────────────────────────────
-export const sendWelcomeEmail = async (email: string, name: string, password: string, magicToken?: string) => {
-  // Use Magic Link if provided, otherwise fallback to auto-fill login
-  const loginUrl = magicToken 
+// ─── Student Welcome Email ────────────────────────────────────
+export const sendWelcomeEmail = async (
+  email: string,
+  name: string,
+  password: string,
+  magicToken?: string,
+  roleLabel = 'Student'
+) => {
+  const firstName = (name || 'Student').trim().split(' ')[0];
+  const isMagicLink = Boolean(magicToken);
+  const loginUrl = magicToken
     ? `${getSiteUrl()}/api/auth/magic?token=${magicToken}`
-    : `${getSiteUrl()}/login?e=${encodeURIComponent(email)}&p=${encodeURIComponent(password)}`;
+    : `${getSiteUrl()}/login?e=${encodeURIComponent(email)}${password ? `&p=${encodeURIComponent(password)}` : ''}`;
 
- const content = `
- ${emailH2(`Welcome, ${name.split(' ')[0]}!`)}
- ${emailP(`Your GL Bajaj T&P Portal account has been created. Click the button below to create your password and access placement drives, training programmes, and your full academic profile.`)}
+  const credRows = [
+    { label: 'Email', value: email },
+    { label: 'Role', value: roleLabel },
+    ...(!isMagicLink && password ? [{ label: 'Temp Password', value: password }] : []),
+  ];
 
-  ${credBox([
-  { label: 'Email', value: email },
-  { label: 'Your Role', value: 'Student / Portal User' },
-  ])}
+  const introText = isMagicLink
+    ? `Your GL Bajaj T&amp;P Portal account has been created. Click the button below to create your password and access placement drives, training programmes, and your profile.`
+    : `Your GL Bajaj T&amp;P Portal account has been created. Use the temporary credentials below to sign in and complete your password setup.`;
 
- ${alertBox('This password setup link expires in 48 hours and can only be used once. Do not share this email with anyone.', 'warning')}
+  const noticeText = isMagicLink
+    ? 'This password setup link expires in 48 hours and can only be used once. Do not share this email with anyone.'
+    : 'You will be prompted to set a new password immediately on your first sign-in. Do not share these credentials with anyone.';
 
- ${btnPrimary('Create Your Password →', loginUrl)}
+  const ctaLabel = isMagicLink ? 'Create Your Password →' : 'Sign In & Set Password →';
 
- ${emailSmall(`If you did not expect this email or believe your account was created in error, contact the T&P office immediately at <a href="tel:+919999908292" style="color:#C07A10;">+91 99999 08292</a> or <a href="mailto:tnp@glbitm.org" style="color:#C07A10;">tnp@glbitm.org</a>.`)}
- `;
+  const content = `
+  ${emailH2(`Welcome, ${firstName}!`)}
+  ${emailP(introText)}
 
- return sendMailWithRetry({
- to: email,
- subject: 'Your GL Bajaj T&P Portal Account is Ready',
- html: brandShell(content, `Welcome ${name}! Your GL Bajaj T&P Portal account is ready.`)
- });
+  ${credBox(credRows)}
+
+  ${alertBox(noticeText, 'warning')}
+
+  ${btnPrimary(ctaLabel, loginUrl)}
+
+  ${emailSmall(`If you did not expect this email or believe your account was created in error, contact the T&amp;P office immediately at <a href="tel:+919999908292" style="color:#C07A10;">+91 99999 08292</a> or <a href="mailto:tnp@glbitm.org" style="color:#C07A10;">tnp@glbitm.org</a>.`)}
+  `;
+
+  return sendMailWithRetry({
+    to: email,
+    subject: 'Your GL Bajaj T&P Portal Account is Ready',
+    html: brandShell(content, `Welcome ${name}! Your GL Bajaj T&P Portal account is ready.`),
+  });
+};
+
+// ─── Staff / Admin Portal Welcome Email ───────────────────────
+export const sendStaffWelcomeEmail = async (params: {
+  email: string;
+  name: string;
+  password: string;
+  roleLabel: string;
+  staffPost?: string | null;
+  department?: string | null;
+}) => {
+  const firstName = (params.name || 'Team Member').trim().split(' ')[0];
+  const loginUrl = `${getSiteUrl()}/login?e=${encodeURIComponent(params.email)}`;
+
+  const credRows = [
+    { label: 'Login Email', value: params.email },
+    { label: 'Temp Password', value: params.password },
+    { label: 'Access Role', value: params.roleLabel },
+    ...(params.staffPost ? [{ label: 'Designation / Post', value: params.staffPost }] : []),
+    ...(params.department ? [{ label: 'Department / Unit', value: params.department }] : []),
+  ];
+
+  const content = `
+  ${emailH2(`Welcome to the T&amp;P Team, ${firstName}!`)}
+  ${emailP(`An administrator has created your staff account on the GL Bajaj Training &amp; Placement Portal. You can sign in to the Admin workspace using the credentials below to access the modules assigned to your role.`)}
+
+  ${credBox(credRows)}
+
+  ${alertBox('For security, you will be required to change this temporary password on your first sign-in. Please keep your login credentials confidential.', 'warning')}
+
+  ${btnPrimary('Open Admin Portal →', loginUrl)}
+
+  ${emailSmall(`Need additional module permissions or assistance? Contact the Main T&amp;P Administrator at <a href="mailto:tnp@glbitm.org" style="color:#C07A10;">tnp@glbitm.org</a>.`)}
+  `;
+
+  return sendMailWithRetry({
+    to: params.email,
+    subject: 'Your GL Bajaj T&P Staff Account Credentials',
+    html: brandShell(content, `Welcome ${params.name}! Your T&P staff account is ready.`),
+  });
+};
+
+// ─── Trainer Welcome Email ────────────────────────────────────
+export const sendTrainerWelcomeEmail = async (params: {
+  email: string;
+  name: string;
+  password: string;
+  trainerType?: string | null;
+}) => {
+  const firstName = (params.name || 'Trainer').trim().split(' ')[0];
+  const loginUrl = `${getSiteUrl()}/login?e=${encodeURIComponent(params.email)}`;
+
+  const credRows = [
+    { label: 'Login Email', value: params.email },
+    { label: 'Temp Password', value: params.password },
+    { label: 'Portal Role', value: 'Trainer' },
+    ...(params.trainerType ? [{ label: 'Training Track', value: params.trainerType }] : []),
+  ];
+
+  const content = `
+  ${emailH2(`Welcome, ${firstName}!`)}
+  ${emailP(`Your trainer account on the GL Bajaj CDC / T&amp;P Portal is ready. Sign in below to view your assigned student cohorts, check your session timetable, and mark live attendance.`)}
+
+  ${credBox(credRows)}
+
+  ${alertBox('For security, you will be asked to set your own password on your first sign-in. Do not share these credentials with anyone.', 'warning')}
+
+  ${btnPrimary('Open Trainer Portal →', loginUrl)}
+
+  ${emailSmall(`For scheduling or cohort updates, please reach out to the CDC / T&amp;P office at <a href="mailto:tnp@glbitm.org" style="color:#C07A10;">tnp@glbitm.org</a>.`)}
+  `;
+
+  return sendMailWithRetry({
+    to: params.email,
+    subject: 'Your GL Bajaj T&P Trainer Portal Account',
+    html: brandShell(content, `Welcome ${params.name}! Your Trainer Portal account is ready.`),
+  });
+};
+
+// ─── Corporate Recruiter / HR Welcome Email ───────────────────
+export const sendRecruiterWelcomeEmail = async (params: {
+  email: string;
+  name: string;
+  password: string;
+  companyName?: string | null;
+  designation?: string | null;
+}) => {
+  const firstName = (params.name || 'Partner').trim().split(' ')[0];
+  const loginUrl = `${getSiteUrl()}/login?e=${encodeURIComponent(params.email)}`;
+  const companySuffix = params.companyName ? ` for <strong>${params.companyName}</strong>` : '';
+
+  const credRows = [
+    { label: 'Portal Email', value: params.email },
+    { label: 'Temp Password', value: params.password },
+    { label: 'Account Type', value: 'Corporate Recruiter' },
+    ...(params.companyName ? [{ label: 'Organization', value: params.companyName }] : []),
+    ...(params.designation ? [{ label: 'Designation', value: params.designation }] : []),
+  ];
+
+  const content = `
+  ${emailH2(`Welcome, ${firstName}!`)}
+  ${emailP(`Thank you for partnering with GL Bajaj Institute of Technology &amp; Management. Your recruiter portal account${companySuffix} has been provisioned. Sign in to review your scheduled campus drives, shortlisted candidates, interview slots, and share feedback with our placement team.`)}
+
+  ${credBox(credRows)}
+
+  ${alertBox('For security, you will be asked to change this temporary password upon your first sign-in. Please keep these credentials confidential.', 'warning')}
+
+  ${btnPrimary('Access Recruiter Portal →', loginUrl)}
+
+  ${emailSmall(`Our Corporate Relations team is happy to assist you at <a href="mailto:tnp@glbitm.org" style="color:#C07A10;">tnp@glbitm.org</a> or <a href="tel:+919999908292" style="color:#C07A10;">+91 99999 08292</a>.`)}
+  `;
+
+  return sendMailWithRetry({
+    to: params.email,
+    subject: params.companyName
+      ? `GL Bajaj T&P Recruiter Portal Access — ${params.companyName}`
+      : 'GL Bajaj T&P Recruiter Portal Access',
+    html: brandShell(content, `Your recruiter portal account for GL Bajaj T&P is ready.`),
+  });
+};
+
+// ─── Placement Coordinator Welcome / Promotion Email ──────────
+export const sendCoordinatorWelcomeEmail = async (params: {
+  email: string;
+  name: string;
+  password?: string | null;
+  coordinatorRole?: string | null;
+  driveCount?: number;
+}) => {
+  const firstName = (params.name || 'Coordinator').trim().split(' ')[0];
+  const isNewAccount = Boolean(params.password);
+  const loginUrl = `${getSiteUrl()}/login?e=${encodeURIComponent(params.email)}`;
+  const roleTitle = params.coordinatorRole || 'Drive Coordinator';
+
+  const credRows = [
+    { label: 'Login Email', value: params.email },
+    { label: 'Coordinator Role', value: roleTitle },
+    ...(isNewAccount && params.password ? [{ label: 'Temp Password', value: params.password }] : []),
+    ...(params.driveCount && params.driveCount > 0 ? [{ label: 'Assigned Drives', value: String(params.driveCount) }] : []),
+  ];
+
+  const intro = isNewAccount
+    ? `You have been designated as a <strong>${roleTitle}</strong> at GL Bajaj T&amp;P Cell. Sign in with the temporary credentials below to unlock your <strong>Coordinator Desk</strong> and assist with drive operations, candidate pipelines, and panel rosters.`
+    : `Congratulations! You have been appointed as a <strong>${roleTitle}</strong> at GL Bajaj T&amp;P Cell. The <strong>Coordinator Desk</strong> is now unlocked in your existing student portal.`;
+
+  const content = `
+  ${emailH2(`Welcome Aboard, ${firstName}!`)}
+  ${emailP(intro)}
+
+  ${credBox(credRows)}
+
+  ${isNewAccount ? alertBox('You will be asked to set a new password immediately on your first sign-in. Do not share these credentials with anyone.', 'warning') : alertBox('Please handle all student and recruiter drive information responsibly in accordance with T&amp;P Cell guidelines.', 'info')}
+
+  ${btnPrimary(isNewAccount ? 'Sign In to Coordinator Desk →' : 'Open Coordinator Desk →', isNewAccount ? loginUrl : `${getSiteUrl()}/student/coordinator`)}
+
+  ${emailSmall(`For drive coordination queries, reach out to the T&amp;P office at <a href="mailto:tnp@glbitm.org" style="color:#C07A10;">tnp@glbitm.org</a>.`)}
+  `;
+
+  return sendMailWithRetry({
+    to: params.email,
+    subject: `Appointed as ${roleTitle} — GL Bajaj T&P Cell`,
+    html: brandShell(content, `You have been appointed as ${roleTitle} at GL Bajaj T&P Cell.`),
+  });
 };
 
 // ─── Admin Password Reset Email (Magic Link) ────────────

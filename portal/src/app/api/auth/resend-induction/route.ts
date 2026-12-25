@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
 
     const user = await prisma.user.findUnique({
       where: { email: parsed.data.email },
-      select: { id: true, email: true, name: true, mustChangePassword: true },
+      select: { id: true, email: true, name: true, role: true, mustChangePassword: true },
     })
 
     if (!user || !user.mustChangePassword) {
@@ -64,7 +64,14 @@ export async function POST(req: NextRequest) {
       data: { magicToken, magicTokenExpires },
     })
 
-    await sendWelcomeEmail(user.email, user.name || "Student", "", magicToken)
+    const roleLabelMap: Record<string, string> = {
+      ADMIN: "Staff / Admin",
+      TRAINER: "Trainer",
+      RECRUITER: "Corporate Recruiter",
+      STUDENT: "Student",
+    }
+    const roleLabel = roleLabelMap[user.role] || "Portal User"
+    await sendWelcomeEmail(user.email, user.name || roleLabel, "", magicToken, roleLabel)
     await logAuthEvent({
       action: "LOGIN_FAILED",
       ip,

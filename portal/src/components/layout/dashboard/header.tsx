@@ -2,7 +2,7 @@
 
 import React, { useState } from"react"
 import Image from"next/image"
-import { Bell, BellRing, CheckCheck, Search, Home, ChevronLeft, Loader2 } from"lucide-react"
+import { Bell, BellRing, CheckCheck, Home, ChevronLeft, Loader2, KeyRound } from "lucide-react"
 import { usePathname } from"next/navigation"
 import {
  Breadcrumb,
@@ -27,11 +27,10 @@ import {
 import {
  Dialog,
  DialogContent,
- DialogDescription,
  DialogFooter,
- DialogHeader,
- DialogTitle,
-} from"@/components/ui/dialog"
+ PrestigeDialogHeader,
+} from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
 import { api } from"@/lib/api"
 import { getAuthErrorMessage } from"@/lib/auth-ui-messages"
 import { Avatar, AvatarFallback, AvatarImage } from"@/components/ui/avatar"
@@ -66,18 +65,26 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  const pathname = usePathname()
 
  const [passwordData, setPasswordData] = useState({
- newPassword:"",
- confirmPassword:""
+   currentPassword: "",
+   newPassword: "",
+   confirmPassword: "",
  });
  const [breachStatus, setBreachStatus] = useState<PasswordBreachStatus>("idle");
+
+ const resetPasswordDialog = () => {
+   setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
+   setBreachStatus("idle");
+ };
 
  const isNewPasswordValid = validateStrongPassword(passwordData.newPassword) === null;
  const isBreachCleared = breachStatus === "safe" || breachStatus === "unavailable";
  const canConfirmPassword = isNewPasswordValid && isBreachCleared;
  const isPasswordFormValid =
+   passwordData.currentPassword.length > 0 &&
    canConfirmPassword &&
    passwordData.confirmPassword.length > 0 &&
-   passwordData.newPassword === passwordData.confirmPassword;
+   passwordData.newPassword === passwordData.confirmPassword &&
+   passwordData.newPassword !== passwordData.currentPassword;
 
   const generateBreadcrumbs = () => {
     const rawPaths = pathname.split('/').filter(Boolean)
@@ -143,140 +150,159 @@ export function Header({ role, user, headerAction }: HeaderProps) {
   }
 
  const breadcrumbs = generateBreadcrumbs()
+ const rawPathSegments = pathname.split("/").filter(Boolean)
+ const showHeaderBreadcrumbs = rawPathSegments.length >= 3 || pathname.includes("/portfolio/")
  const recentNotifications = notifications.slice(0, 6)
  const notificationHistoryHref = role === "student" ? "/student/updates" : role === "admin" ? "/admin/updates" : null
 
  const handleChangePassword = async (e: React.FormEvent) => {
- e.preventDefault();
- if (loading) return;
+   e.preventDefault();
+   if (loading) return;
 
- const passwordError = validateStrongPassword(passwordData.newPassword);
- if (passwordError) {
- toast({
- variant:"destructive",
- title:"Weak Password",
- description: passwordError,
- })
- return;
- }
+   if (!passwordData.currentPassword) {
+     toast({
+       variant: "destructive",
+       title: "Current Password Required",
+       description: "Please enter your current password.",
+     });
+     return;
+   }
 
- if (!isBreachCleared) {
- toast({
- variant:"destructive",
- title: breachStatus === "breached" ? "Breached Password" : "Password Check Pending",
- description:
- breachStatus === "breached"
- ? "This password has appeared in a known data breach. Please choose a different one."
- : "Please wait for the password breach check to complete.",
- })
- return;
- }
+   const passwordError = validateStrongPassword(passwordData.newPassword);
+   if (passwordError) {
+     toast({
+       variant: "destructive",
+       title: "Weak Password",
+       description: passwordError,
+     });
+     return;
+   }
 
- if (passwordData.newPassword !== passwordData.confirmPassword) {
- toast({
- variant:"destructive",
- title:"Error",
- description:"New passwords do not match",
- })
- return;
- }
+   if (passwordData.newPassword === passwordData.currentPassword) {
+     toast({
+       variant: "destructive",
+       title: "Choose a Different Password",
+       description: "New password cannot be the same as your current password.",
+     });
+     return;
+   }
 
- try {
- setLoading(true);
- await api.post("/auth/change-password", {
- // currentPassword: passwordData.currentPassword, // Not required anymore
- newPassword: passwordData.newPassword,
- confirmPassword: passwordData.confirmPassword
- });
- toast({
- title:"Success",
- description:"Password updated successfully",
- })
- setChangePasswordOpen(false);
- setPasswordData({ newPassword:"", confirmPassword:"" });
- } catch (error: any) {
- toast({
- variant:"destructive",
- title:"Password update failed",
- description: getAuthErrorMessage(error, { flow:"change-password" }),
- })
- } finally {
- setLoading(false);
- }
+   if (!isBreachCleared) {
+     toast({
+       variant: "destructive",
+       title: breachStatus === "breached" ? "Breached Password" : "Password Check Pending",
+       description:
+         breachStatus === "breached"
+           ? "This password has appeared in a known data breach. Please choose a different one."
+           : "Please wait for the password breach check to complete.",
+     });
+     return;
+   }
+
+   if (passwordData.newPassword !== passwordData.confirmPassword) {
+     toast({
+       variant: "destructive",
+       title: "Error",
+       description: "New passwords do not match",
+     });
+     return;
+   }
+
+   try {
+     setLoading(true);
+     await api.post("/auth/change-password", {
+       currentPassword: passwordData.currentPassword,
+       newPassword: passwordData.newPassword,
+       confirmPassword: passwordData.confirmPassword,
+     });
+     toast({
+       title: "Success",
+       description: "Password updated successfully",
+     });
+     setChangePasswordOpen(false);
+     resetPasswordDialog();
+   } catch (error: any) {
+     toast({
+       variant: "destructive",
+       title: "Password update failed",
+       description: getAuthErrorMessage(error, { flow: "change-password" }),
+     });
+   } finally {
+     setLoading(false);
+   }
  };
 
  return (
  <header className="sticky top-0 z-30 border-b border-border/40 bg-background/80 backdrop-blur-xl">
- <div className="page-shell flex h-16 items-center justify-between gap-3">
+ <div className="page-shell flex h-14 items-center justify-between gap-3">
  <div className="flex flex-1 items-center gap-2 md:gap-4">
  <Link
    href={`/${role}`}
    aria-label="GL Bajaj Dashboard Home"
-   className="md:hidden -ml-1 flex min-h-11 shrink-0 items-center pr-1"
+   className="lg:hidden -ml-1 flex min-h-10 shrink-0 items-center pr-1"
  >
-   <div className="relative h-12 w-14">
+   <div className="relative h-10 w-12">
      <Image
        src="/glbitm-logo.png"
        alt="GL Bajaj logo"
        fill
-       sizes="56px"
+       sizes="48px"
        className="object-contain"
        priority
      />
    </div>
  </Link>
 
- {breadcrumbs.length > 1 && (
- <div className="hidden shrink-0 items-center gap-1 md:flex">
- <Button
- variant="ghost"
- size="icon"
- className="h-9 w-9"
- onClick={() => window.history.back()}
- title="Go Back"
- >
- <ChevronLeft className="h-5 w-5" />
- <span className="sr-only">Back</span>
- </Button>
- </div>
+ {showHeaderBreadcrumbs && (
+   <>
+     <div className="hidden shrink-0 items-center gap-1 lg:flex">
+       <Button
+         variant="ghost"
+         size="icon"
+         className="h-8 w-8"
+         onClick={() => window.history.back()}
+         title="Go Back"
+       >
+         <ChevronLeft className="h-4 w-4" />
+         <span className="sr-only">Back</span>
+       </Button>
+     </div>
+
+     <div className="ml-1 block min-w-0 flex-1 lg:ml-1">
+       <Breadcrumb>
+         <BreadcrumbList className="flex-nowrap whitespace-nowrap overflow-hidden text-ellipsis text-xs">
+           <BreadcrumbItem className="hidden sm:inline-flex shrink-0">
+             <BreadcrumbLink asChild>
+               <Link href={`/${role}`} className="flex items-center gap-1.5 font-medium text-muted-foreground hover:text-foreground">
+                 <Home className="h-3.5 w-3.5" />
+                 <span className="hidden md:inline">Dashboard</span>
+               </Link>
+             </BreadcrumbLink>
+           </BreadcrumbItem>
+           {breadcrumbs.map((crumb, idx) => {
+             if (idx === 0 && (crumb.label.toLowerCase() === role)) return null
+             const isVisible = crumb.isLast || idx >= breadcrumbs.length - 2
+             if (!isVisible) return null
+             return (
+               <React.Fragment key={crumb.href}>
+                 <BreadcrumbSeparator className={idx === 0 || (idx === 1 && breadcrumbs.length > 2) ? "hidden sm:block shrink-0" : "shrink-0"} />
+                 <BreadcrumbItem className={!crumb.isLast ? "hidden sm:inline-flex shrink-0" : "inline-flex min-w-0"}>
+                   {crumb.isLast ? (
+                     <BreadcrumbPage className="block max-w-[150px] truncate font-medium sm:max-w-[220px]">{crumb.label}</BreadcrumbPage>
+                   ) : (
+                     <BreadcrumbLink asChild>
+                       <Link href={crumb.href} className="block max-w-[100px] truncate text-muted-foreground hover:text-foreground sm:max-w-none">{crumb.label}</Link>
+                     </BreadcrumbLink>
+                   )}
+                 </BreadcrumbItem>
+               </React.Fragment>
+             )
+           })}
+         </BreadcrumbList>
+       </Breadcrumb>
+     </div>
+   </>
  )}
-
- <div className="xs:block ml-1 min-w-0 flex-1 md:ml-2">
- <Breadcrumb>
- <BreadcrumbList className="flex-nowrap whitespace-nowrap overflow-hidden text-ellipsis">
- <BreadcrumbItem className="hidden sm:inline-flex shrink-0">
- <BreadcrumbLink asChild>
- <Link href={`/${role}`} className="flex items-center gap-1.5 font-medium text-muted-foreground hover:text-foreground">
- <Home className="h-3.5 w-3.5" />
- <span className="hidden md:inline">Dashboard</span>
- </Link>
- </BreadcrumbLink>
- </BreadcrumbItem>
- {breadcrumbs.map((crumb, idx) => {
- if (idx === 0 && (crumb.label.toLowerCase() === role)) return null
-
- const isVisible = crumb.isLast || idx >= breadcrumbs.length - 2;
-
- if (!isVisible) return null;
-
- return (
- <React.Fragment key={crumb.href}>
- <BreadcrumbSeparator className={idx === 0 || (idx === 1 && breadcrumbs.length > 2) ?"hidden sm:block shrink-0" :"shrink-0"} />
- <BreadcrumbItem className={!crumb.isLast ?"hidden sm:inline-flex shrink-0" :"inline-flex min-w-0"}>
- {crumb.isLast ? (
- <BreadcrumbPage className="block max-w-[150px] truncate font-medium sm:max-w-[220px]">{crumb.label}</BreadcrumbPage>
- ) : (
- <BreadcrumbLink asChild>
- <Link href={crumb.href} className="block max-w-[100px] truncate text-muted-foreground hover:text-foreground sm:max-w-none">{crumb.label}</Link>
- </BreadcrumbLink>
- )}
- </BreadcrumbItem>
- </React.Fragment>
- )
- })}
- </BreadcrumbList>
- </Breadcrumb>
- </div>
 
  </div>
 
@@ -409,47 +435,96 @@ export function Header({ role, user, headerAction }: HeaderProps) {
  </div>
  </div>
 
- <Dialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen}>
- <DialogContent className="max-h-[85vh] overflow-y-auto rounded-md border-border/70">
- <DialogHeader>
- <DialogTitle>Change Password</DialogTitle>
- <DialogDescription>
- Enter a new password to update your credentials.
- </DialogDescription>
- </DialogHeader>
- <form onSubmit={handleChangePassword} className="space-y-4">
- <div className="space-y-2">
- <label className="text-sm font-medium">New Password</label>
- <PasswordInput
- value={passwordData.newPassword}
- onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
- required
- minLength={8}
- showStrength={true}
- showBreachCheck={true}
- onBreachStatusChange={setBreachStatus}
- placeholder="Enter new password"
- />
- </div>
- <div className="space-y-2">
- <label className="text-sm font-medium">Confirm New Password</label>
- <PasswordInput
- value={passwordData.confirmPassword}
- onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
- required
- minLength={8}
- disabled={!canConfirmPassword || loading}
- placeholder="Confirm new password"
- />
- </div>
- <DialogFooter>
- <Button type="button" variant="outline" onClick={() => setChangePasswordOpen(false)}>Cancel</Button>
- <Button type="submit" disabled={loading || !isPasswordFormValid}>
- {loading ?"Updating..." :"Update Password"}
- </Button>
- </DialogFooter>
- </form>
- </DialogContent>
+ <Dialog
+   open={changePasswordOpen}
+   onOpenChange={(open) => {
+     setChangePasswordOpen(open);
+     if (!open) resetPasswordDialog();
+   }}
+ >
+   <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
+     <PrestigeDialogHeader
+       icon={<KeyRound className="h-5 w-5" />}
+       title="Change Password"
+       description="Verify your current password and set a new strong credential."
+     />
+     <form onSubmit={handleChangePassword} className="flex flex-col">
+       <div className="p-6 space-y-4">
+         <div className="space-y-1.5">
+           <Label htmlFor="header-current-password" className="text-xs font-bold uppercase tracking-wider text-foreground">
+             Current Password <span className="text-destructive">*</span>
+           </Label>
+           <PasswordInput
+             id="header-current-password"
+             value={passwordData.currentPassword}
+             onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+             required
+             autoComplete="current-password"
+             placeholder="Enter current password"
+           />
+         </div>
+         <div className="space-y-1.5">
+           <Label htmlFor="header-new-password" className="text-xs font-bold uppercase tracking-wider text-foreground">
+             New Password <span className="text-destructive">*</span>
+           </Label>
+           <PasswordInput
+             id="header-new-password"
+             value={passwordData.newPassword}
+             onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+             required
+             minLength={8}
+             autoComplete="new-password"
+             showStrength={true}
+             showBreachCheck={true}
+             onBreachStatusChange={setBreachStatus}
+             placeholder="Enter new password"
+           />
+         </div>
+         <div className="space-y-1.5">
+           <Label htmlFor="header-confirm-password" className="text-xs font-bold uppercase tracking-wider text-foreground">
+             Confirm New Password <span className="text-destructive">*</span>
+           </Label>
+           <PasswordInput
+             id="header-confirm-password"
+             value={passwordData.confirmPassword}
+             onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
+             required
+             minLength={8}
+             autoComplete="new-password"
+             disabled={!canConfirmPassword || loading}
+             placeholder="Confirm new password"
+           />
+         </div>
+       </div>
+       <DialogFooter className="border-t border-border/60 bg-muted/20 px-6 py-3.5 flex items-center justify-end gap-2">
+         <Button
+           type="button"
+           variant="outline"
+           size="sm"
+           onClick={() => setChangePasswordOpen(false)}
+           disabled={loading}
+           className="h-8 text-xs cursor-pointer"
+         >
+           Cancel
+         </Button>
+         <Button
+           type="submit"
+           size="sm"
+           disabled={loading || !isPasswordFormValid}
+           className="h-8 min-w-[130px] text-xs font-semibold cursor-pointer"
+         >
+           {loading ? (
+             <span className="flex items-center gap-1.5">
+               <Loader2 className="h-3.5 w-3.5 animate-spin" />
+               Updating...
+             </span>
+           ) : (
+             "Update Password"
+           )}
+         </Button>
+       </DialogFooter>
+     </form>
+   </DialogContent>
  </Dialog>
  </header>
  )

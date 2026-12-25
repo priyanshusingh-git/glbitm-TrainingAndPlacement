@@ -116,24 +116,24 @@ export default function SettingsPage() {
   }
 
  return (
- <div className="space-y-6">
+ <div className="space-y-4 pb-8">
  <PageHeader
- title="Settings"
- description="Manage system configurations, notifications, and communications."
+   title="Settings"
+   className="mb-4"
  />
 
- <Tabs defaultValue="general" className="w-full">
- <div className="w-full overflow-x-auto pb-1 scrollbar-hide">
- <TabsList className="w-max md:w-auto">
- <TabsTrigger value="general">General</TabsTrigger>
- <TabsTrigger value="communications">Communications</TabsTrigger>
- <TabsTrigger value="academic">Academic Batch</TabsTrigger>
- <TabsTrigger value="data">Backup & Restore</TabsTrigger>
- <TabsTrigger value="security">Security</TabsTrigger>
- </TabsList>
- </div>
+ <Tabs defaultValue="general" className="w-full space-y-4">
+   <div className="w-full overflow-x-auto border-b border-border/60 pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+     <TabsList className="w-max h-auto min-h-0 p-0.5 gap-1 md:w-auto">
+       <TabsTrigger value="general" className="px-3 text-xs font-semibold">General</TabsTrigger>
+       <TabsTrigger value="communications" className="px-3 text-xs font-semibold">Communications</TabsTrigger>
+       <TabsTrigger value="academic" className="px-3 text-xs font-semibold">Academic Batch</TabsTrigger>
+       <TabsTrigger value="data" className="px-3 text-xs font-semibold">Backup &amp; Restore</TabsTrigger>
+       <TabsTrigger value="security" className="px-3 text-xs font-semibold">Security</TabsTrigger>
+     </TabsList>
+   </div>
 
- <TabsContent value="general" className="space-y-6 mt-6">
+   <TabsContent value="general" className="space-y-4 mt-0">
  <Card>
  <CardHeader>
  <CardTitle className="flex items-center gap-2">
@@ -201,7 +201,7 @@ export default function SettingsPage() {
  </Card>
  </TabsContent>
 
- <TabsContent value="communications" className="space-y-6 mt-6">
+ <TabsContent value="communications" className="space-y-4 mt-0">
  <Card>
  <CardHeader>
  <CardTitle className="flex items-center gap-2">
@@ -290,7 +290,7 @@ export default function SettingsPage() {
  </Card>
  </TabsContent>
 
- <TabsContent value="academic" className="space-y-6 mt-6">
+ <TabsContent value="academic" className="space-y-4 mt-0">
  <Card>
  <CardHeader>
  <CardTitle>Academic Cycle</CardTitle>
@@ -325,7 +325,7 @@ export default function SettingsPage() {
  </Card>
  </TabsContent>
 
- <TabsContent value="data" className="space-y-6 mt-6">
+ <TabsContent value="data" className="space-y-4 mt-0">
  <Card>
  <CardHeader>
  <CardTitle className="flex items-center gap-2">
@@ -336,7 +336,7 @@ export default function SettingsPage() {
  </CardDescription>
  </CardHeader>
  <CardContent className="space-y-6">
- <div className="flex items-center justify-between p-4 border rounded-md bg-muted/30">
+ <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border rounded-md bg-muted/30">
  <div className="space-y-1">
  <p className="font-medium">Export System Data</p>
  <p className="text-sm text-muted-foreground text-pretty">Download a full backup of students, companies, and training data.</p>
@@ -351,8 +351,8 @@ export default function SettingsPage() {
 
  <div className="space-y-4">
  <p className="font-medium">Restore from Backup</p>
- <div className="flex items-center gap-4">
- <Input type="file" className="max-w-xs" accept=".json" />
+ <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+ <Input type="file" className="w-full sm:max-w-xs" accept=".json" />
  <Button variant="secondary" disabled>
  <Upload className="mr-2 h-4 w-4" /> Upload & Restore
  </Button>
@@ -365,7 +365,7 @@ export default function SettingsPage() {
  </Card>
  </TabsContent>
 
- <TabsContent value="security" className="space-y-6 mt-6">
+ <TabsContent value="security" className="space-y-4 mt-0">
  <Card>
  <CardHeader>
  <CardTitle>Access Control</CardTitle>

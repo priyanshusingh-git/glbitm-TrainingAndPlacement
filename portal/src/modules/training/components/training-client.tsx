@@ -65,6 +65,13 @@ import { api } from "@/lib/api"
 import { useRealtime } from "@/contexts/ably-context"
 import { useToast } from "@/components/ui/use-toast"
 import { PageHeader } from "@/components/layout/page-header"
+import { DataTableToolbar } from "@/components/layout/dashboard/data-table-toolbar"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { LoadingGrid } from "@/components/ui/loading-states"
 import {
   AlertDialog,
@@ -621,31 +628,41 @@ export default function AdminTrainingPage() {
     <div className="space-y-4 pb-8">
       <PageHeader
         title="Training Groups"
-        className="mb-6"
+        className="mb-4"
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setManageIdentitiesOpen(true)}
-              className="h-8 gap-1.5 text-xs cursor-pointer"
-            >
-              <Tags className="h-3.5 w-3.5" />
-              Identities
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setCreateSessionOpen(true)}
-              className="h-8 gap-1.5 text-xs cursor-pointer"
-            >
-              <Calendar className="h-3.5 w-3.5" />
-              Schedule Session
-            </Button>
+          <div className="flex items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 px-2.5 text-xs font-medium border-border/80 bg-card cursor-pointer"
+                >
+                  Actions
+                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  onClick={() => setManageIdentitiesOpen(true)}
+                  className="cursor-pointer gap-2 text-xs font-medium"
+                >
+                  <Tags className="h-3.5 w-3.5 text-muted-foreground" />
+                  Manage Identities
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => setCreateSessionOpen(true)}
+                  className="cursor-pointer gap-2 text-xs font-medium"
+                >
+                  <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
+                  Schedule Session
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               size="sm"
               onClick={() => setCreateGroupOpen(true)}
-              className="h-8 gap-1.5 text-xs cursor-pointer"
+              className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               New Cohort
@@ -662,8 +679,8 @@ export default function AdminTrainingPage() {
       />
 
       <Tabs value={activeTab} onValueChange={onTabChange} className="space-y-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-3">
-          <TabsList className="grid w-full grid-cols-4 h-9 p-0.5 sm:inline-flex sm:w-auto">
+        <div className="border-b border-border/60 pb-2.5">
+          <TabsList className="w-full sm:w-auto h-auto min-h-0 justify-start flex overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-0.5 gap-1">
             <TabsTrigger value="groups" className="px-3 sm:px-4 text-xs font-semibold">
               Cohorts ({groups.length})
             </TabsTrigger>
@@ -677,115 +694,6 @@ export default function AdminTrainingPage() {
               Staffing
             </TabsTrigger>
           </TabsList>
-
-          {activeTab === "groups" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[180px] flex-1 sm:w-56 sm:flex-none">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search cohort, branch, trainer..."
-                  className="h-8 pl-8 text-xs"
-                />
-              </div>
-
-              <Select value={selectedYear || "ALL_YEARS"} onValueChange={onYearChange}>
-                <SelectTrigger className="h-8 w-[115px] text-xs font-semibold">
-                  <SelectValue placeholder="Batch" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL_YEARS">All Batches</SelectItem>
-                  {availableYearOptions.map((year) => (
-                    <SelectItem key={year} value={year}>
-                      Batch {year}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select
-                value={selectedBranch}
-                onValueChange={(val) => {
-                  setSelectedBranch(val)
-                  localStorage.setItem("training_selectedBranch", val)
-                }}
-              >
-                <SelectTrigger className="h-8 w-[125px] text-xs font-semibold">
-                  <Filter className="mr-1 h-3 w-3" />
-                  <SelectValue placeholder="Branch" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Branches</SelectItem>
-                  {TRAINING_BRANCHES.map((branch) => (
-                    <SelectItem key={branch} value={branch}>
-                      {branch}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={staffingFilter} onValueChange={setStaffingFilter}>
-                <SelectTrigger className="h-8 w-[130px] text-xs font-semibold">
-                  <SelectValue placeholder="Staffing" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="unstaffed">Needs Trainers</SelectItem>
-                  <SelectItem value="staffed">Staffed</SelectItem>
-                  <SelectItem value="empty">No Students</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {(selectedYear !== "ALL_YEARS" ||
-                selectedBranch !== "ALL" ||
-                staffingFilter !== "all" ||
-                searchQuery.trim() !== "") && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    onYearChange("ALL_YEARS")
-                    setSelectedBranch("ALL")
-                    localStorage.setItem("training_selectedBranch", "ALL")
-                    setStaffingFilter("all")
-                    setSearchQuery("")
-                  }}
-                  className="h-8 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  Reset
-                </Button>
-              )}
-
-              <div className="flex rounded-sm border border-border/60 bg-muted/30 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("table")}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-semibold transition-all cursor-pointer",
-                    viewMode === "table"
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <TableProperties className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("grid")}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-semibold transition-all cursor-pointer",
-                    viewMode === "grid"
-                      ? "bg-card text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* OVERVIEW / STAFFING & READINESS TAB */}
@@ -813,7 +721,100 @@ export default function AdminTrainingPage() {
         </TabsContent>
 
         {/* COHORTS / GROUPS TAB */}
-        <TabsContent value="groups" className="space-y-4">
+        <TabsContent value="groups" className="space-y-3">
+          <DataTableToolbar
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Search cohort, branch, trainer..."
+            filterTitle="Cohort Filters"
+            filterDescription="Filter training cohorts by branch and staffing status."
+            inlineFacets={[
+              {
+                id: "batch",
+                title: "Batch",
+                allValue: "ALL_YEARS",
+                options: [
+                  { label: "All Batches", value: "ALL_YEARS" },
+                  ...availableYearOptions.map((year) => ({
+                    label: `Batch ${year}`,
+                    value: year,
+                  })),
+                ],
+                value: selectedYear || "ALL_YEARS",
+                onChange: onYearChange,
+              },
+            ]}
+            facets={[
+              {
+                id: "branch",
+                title: "Branch",
+                allValue: "ALL",
+                options: [
+                  { label: "All Branches", value: "ALL" },
+                  ...TRAINING_BRANCHES.map((branch) => ({
+                    label: branch,
+                    value: branch,
+                  })),
+                ],
+                value: selectedBranch,
+                onChange: (val) => {
+                  setSelectedBranch(val)
+                  localStorage.setItem("training_selectedBranch", val)
+                },
+              },
+              {
+                id: "staffing",
+                title: "Staffing Status",
+                options: [
+                  { label: "All Status", value: "all" },
+                  { label: "Needs Trainers", value: "unstaffed" },
+                  { label: "Staffed", value: "staffed" },
+                  { label: "No Students", value: "empty" },
+                ],
+                value: staffingFilter,
+                onChange: setStaffingFilter,
+              },
+            ]}
+            onClear={() => {
+              onYearChange("ALL_YEARS")
+              setSelectedBranch("ALL")
+              localStorage.setItem("training_selectedBranch", "ALL")
+              setStaffingFilter("all")
+              setSearchQuery("")
+            }}
+            rightActions={
+              <div className="flex h-8 items-center rounded-md border border-border/80 bg-muted/30 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("table")}
+                  className={cn(
+                    "flex h-6.5 w-6.5 items-center justify-center rounded-sm transition-colors cursor-pointer",
+                    viewMode === "table"
+                      ? "bg-background text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  title="Table View"
+                  aria-label="Table View"
+                >
+                  <TableProperties className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("grid")}
+                  className={cn(
+                    "flex h-6.5 w-6.5 items-center justify-center rounded-sm transition-colors cursor-pointer",
+                    viewMode === "grid"
+                      ? "bg-background text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  title="Card Grid View"
+                  aria-label="Card Grid View"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            }
+          />
 
           {loading ? (
             <LoadingGrid items={6} />
@@ -1094,7 +1095,7 @@ export default function AdminTrainingPage() {
 
       {/* 1. Create Group Dialog */}
       <Dialog open={createGroupOpen} onOpenChange={setCreateGroupOpen}>
-        <DialogContent className="sm:max-w-lg md:max-w-[540px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-lg md:max-w-[540px] max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:bg-amber-400/10 dark:text-amber-400 border border-brown-800/20 dark:border-amber-400/20 shrink-0">
@@ -1268,7 +1269,7 @@ export default function AdminTrainingPage() {
 
       {/* 2. Assign Trainer Dialog */}
       <Dialog open={assignTrainerOpen} onOpenChange={setAssignTrainerOpen}>
-        <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:bg-amber-400/10 dark:text-amber-400 border border-brown-800/20 dark:border-amber-400/20 shrink-0">
@@ -1340,7 +1341,7 @@ export default function AdminTrainingPage() {
 
       {/* 3. Edit Group Dialog */}
       <Dialog open={editGroupOpen} onOpenChange={setEditGroupOpen}>
-        <DialogContent className="sm:max-w-lg p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-amber-500/10 text-amber-600 border border-amber-500/20 shrink-0">
@@ -1431,7 +1432,7 @@ export default function AdminTrainingPage() {
 
       {/* 4. Schedule Session / Regular Timetable Dialog */}
       <Dialog open={createSessionOpen} onOpenChange={setCreateSessionOpen}>
-        <DialogContent className="sm:max-w-lg md:max-w-[560px] p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-lg md:max-w-[560px] max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:bg-amber-400/10 dark:text-amber-400 border border-brown-800/20 dark:border-amber-400/20 shrink-0">
@@ -1549,7 +1550,7 @@ export default function AdminTrainingPage() {
                   </div>
                 )}
               </div>
-              <div className="grid grid-cols-6 gap-1.5">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                 {TRAINING_WEEKDAYS.map((day) => {
                   const active = sessionRepeatDays.includes(day.id)
                   return (
@@ -1575,7 +1576,7 @@ export default function AdminTrainingPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold uppercase tracking-wider text-foreground">
                   Trainer
@@ -1653,7 +1654,7 @@ export default function AdminTrainingPage() {
 
       {/* 4b. Enroll Students Dialog */}
       <Dialog open={assignStudentOpen} onOpenChange={setAssignStudentOpen}>
-        <DialogContent className="sm:max-w-lg p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:bg-amber-400/10 dark:text-amber-400 border border-brown-800/20 dark:border-amber-400/20 shrink-0">
@@ -1706,7 +1707,7 @@ export default function AdminTrainingPage() {
 
       {/* 5. Manage Identities Dialog */}
       <Dialog open={manageIdentitiesOpen} onOpenChange={setManageIdentitiesOpen}>
-        <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:bg-amber-400/10 dark:text-amber-400 border border-brown-800/20 dark:border-amber-400/20 shrink-0">

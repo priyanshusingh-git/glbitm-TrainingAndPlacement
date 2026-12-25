@@ -8,6 +8,7 @@ import { AlertCircle, CheckCircle2, Loader2, LockKeyhole, Mail, MoveRight, Shiel
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/auth-context"
 import { api, getCsrfState } from "@/lib/api"
+import { startNavigationProgress } from "@/components/layout/navigation-progress"
 import { consumeSessionExpiredFlag, getAuthErrorMessage } from "@/lib/auth-ui-messages"
 import { generateDeviceFingerprint } from "@/lib/fingerprint"
 import { Button } from "@/components/ui/button"
@@ -179,13 +180,12 @@ function LoginContent() {
   // ── Redirects ─────────────────────────────────────
   useEffect(() => {
     if (!isAuthenticated || isLoading || !user) return
-    if (user.mustChangePassword) {
-      window.location.href = "/change-password"
-      return
-    }
-    const targetUrl = getSafeRedirectPath(searchParams.get("redirect"), user.role)
-    window.location.href = targetUrl
-  }, [getSafeRedirectPath, isAuthenticated, isLoading, searchParams, user])
+    const targetUrl = user.mustChangePassword
+      ? "/change-password"
+      : getSafeRedirectPath(searchParams.get("redirect"), user.role)
+    startNavigationProgress()
+    router.replace(targetUrl)
+  }, [getSafeRedirectPath, isAuthenticated, isLoading, router, searchParams, user])
 
   // ── Security bootstrap ────────────────────────────
   useEffect(() => {
@@ -252,9 +252,10 @@ function LoginContent() {
         hcaptchaToken: captchaToken || undefined,
       }, { skipRedirect: true })
       login(response.user)
-      setSuccess("Login successful! Redirecting to your dashboard…")
+      setSuccess("Login successful! Opening your dashboard…")
       const targetUrl = response.redirectUrl || getSafeRedirectPath(searchParams.get("redirect"), response.user.role)
-      window.location.href = targetUrl
+      startNavigationProgress()
+      router.replace(targetUrl)
     } catch (err: any) {
       const nextCaptchaRequired = Boolean(err.captchaRequired || err.code === "CAPTCHA_REQUIRED")
       if (nextCaptchaRequired) {

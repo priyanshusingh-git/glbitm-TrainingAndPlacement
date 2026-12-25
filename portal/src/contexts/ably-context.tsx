@@ -56,12 +56,15 @@ export function AblyRealtimeProvider({ children }: { children: React.ReactNode }
     if (!isAuthenticated) {
       // If user logs out, close existing connection gracefully
       if (_ablyClientInstance && _ablyClientInstance.connection.state === "connected") {
-        _ablyClientInstance.close();
+        const instance = _ablyClientInstance;
         _ablyClientInstance = null;
         _ablyLoadingPromise = null;
-        setClient(null);
-        setIsConnected(false);
         initialized.current = false;
+        instance.close();
+        queueMicrotask(() => {
+          setClient(null);
+          setIsConnected(false);
+        });
       }
       return;
     }

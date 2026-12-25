@@ -255,7 +255,7 @@ export function SessionWizard({ isOpen, onClose, onSuccess, groups }: SessionWiz
  {formData.sessionType ==="group" && (
  <div className="space-y-4 pt-4 border-t border-dashed animate-in zoom-in-95 duration-300">
  <Label className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Course Module</Label>
- <div className="grid grid-cols-4 gap-3">
+ <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
  {MODULES.map(m => (
  <Button
  key={m}
@@ -274,7 +274,7 @@ export function SessionWizard({ isOpen, onClose, onSuccess, groups }: SessionWiz
  <Info className="h-6 w-6 text-brown-800 shrink-0 mt-0.5" />
  <div className="space-y-1">
  <p className="font-bold text-sm text-brown-800">Strategic Initialization</p>
- <p className="text-xs font-medium text-muted-foreground leading-relaxed">Selecting 'Group Series' will enable multi-day scheduling in Phase 3. Single events are best for ad-hoc guest lectures or unique workshops.</p>
+ <p className="text-xs font-medium text-muted-foreground leading-relaxed">Selecting &apos;Group Series&apos; will enable multi-day scheduling in Phase 3. Single events are best for ad-hoc guest lectures or unique workshops.</p>
  </div>
  </div>
  </div>
@@ -345,7 +345,7 @@ export function SessionWizard({ isOpen, onClose, onSuccess, groups }: SessionWiz
 
  {step === 3 && (
  <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
- <div className="grid grid-cols-3 gap-6">
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
  <div className="space-y-3">
  <Label className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-2 font-mono">
  <Calendar className="h-4 w-4 text-brown-800" /> Start Date
@@ -447,7 +447,7 @@ export function SessionWizard({ isOpen, onClose, onSuccess, groups }: SessionWiz
  trainerOverrides: { ...prev.trainerOverrides, [id]: val }
  }))}
  >
- <SelectTrigger className="w-[200px] h-10 font-bold text-xs border-2">
+ <SelectTrigger className="w-full sm:w-[200px] h-10 font-bold text-xs border-2">
  <SelectValue />
  </SelectTrigger>
  <SelectContent>

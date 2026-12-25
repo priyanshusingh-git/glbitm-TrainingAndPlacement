@@ -180,7 +180,7 @@ export function RecruiterSlotsFeedbackPanel({ mode, onCreateDriveFromSlot }: Rec
                   <Input type="date" value={proposedDate} onChange={(e) => setProposedDate(e.target.value)} required className="h-9 text-xs" />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-[11px] font-bold uppercase tracking-wider">Drive Mode</Label>
                   <Select value={driveMode} onValueChange={setDriveMode}>
@@ -280,7 +280,7 @@ export function RecruiterSlotsFeedbackPanel({ mode, onCreateDriveFromSlot }: Rec
         <CardContent className="p-4 space-y-4">
           {mode === "recruiter" && (
             <form onSubmit={handleCreateFeedback} className="space-y-3 border-b border-border/50 pb-4">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[
                   { label: "Technical", val: techScore, set: setTechScore },
                   { label: "Communication", val: commScore, set: setCommScore },

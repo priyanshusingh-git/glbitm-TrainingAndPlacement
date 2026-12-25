@@ -56,7 +56,9 @@ import { api } from"@/lib/api";
 import { cn } from"@/lib/utils";
 import { TrainingCalendar } from"@/modules/training/components/calendar";
 import { SessionWizard } from"@/app/(admin)/admin/sessions/session-wizard";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from"@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/layout/page-header";
+import { DataTableToolbar } from "@/components/layout/dashboard/data-table-toolbar";
 import { TRAINING_BRANCHES } from "@/data/training";
 
 const BRANCHES = TRAINING_BRANCHES;
@@ -152,224 +154,258 @@ export default function AdminSessionsPage() {
  });
 
  return (
- <div className="space-y-8 animate-in fade-in duration-500">
- {/* Header section */}
- <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-6 mt-2 gap-4">
- <div>
- <div className="flex items-center gap-3 mb-2">
- <Badge variant="outline" className="px-3 py-1 rounded-full border-brown-800/20 bg-brown-800/5 text-brown-800 text-xs font-semibold">
- <RefreshCw className="mr-2 h-3 w-3 animate-spin" /> Live Operations Hub
- </Badge>
- </div>
- <Heading variant="page-title">
-   Manage <span className="text-brown-800 italic">Sessions</span>
- </Heading>
- </div>
- <div className="flex items-center gap-3">
- <Button onClick={() => setCreateDialogOpen(true)} className="h-10 rounded-md px-6 font-semibold text-sm shadow-sm transition-all">
- <Plus className="mr-2 h-4 w-4" /> Create Session
- </Button>
- </div>
- </div>
+ <div className="space-y-4 pb-8">
+   <PageHeader
+     title="Sessions"
+     className="mb-4"
+     action={
+       <Button
+         size="sm"
+         onClick={() => setCreateDialogOpen(true)}
+         className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer"
+       >
+         <Plus className="h-3.5 w-3.5" /> Create Session
+       </Button>
+     }
+   />
 
- {/* Main Content Area */}
- <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
- {/* Search & Tabs */}
- <div className="lg:col-span-12 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
- <div className="flex p-1 bg-muted border border-border rounded-md w-fit">
- <Button
- variant={activeTab === 'list' ? 'default' : 'ghost'}
- onClick={() => setActiveTab('list')}
- className="rounded-md px-6 font-bold text-sm h-8"
- > Dashboard View </Button>
- <Button
- variant={activeTab === 'calendar' ? 'default' : 'ghost'}
- onClick={() => setActiveTab('calendar')}
- className="rounded-md px-6 font-bold text-sm h-8"
- > Calendar view </Button>
- </div>
+   {/* Compact 4-Card KPI Strip */}
+   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+     <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+       <div>
+         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Sessions</p>
+         <p className="text-xl font-bold font-display tabular-nums mt-0.5">{sessions.length}</p>
+       </div>
+       <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:text-amber-400">
+         <CalendarIcon className="h-4 w-4" />
+       </div>
+     </div>
+     <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+       <div>
+         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Filtered</p>
+         <p className="text-xl font-bold font-display tabular-nums mt-0.5">{filteredSessions.length}</p>
+       </div>
+       <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-amber-500/10 text-amber-700 dark:text-amber-400">
+         <Clock className="h-4 w-4" />
+       </div>
+     </div>
+     <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+       <div>
+         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Batch Cohorts</p>
+         <p className="text-xl font-bold font-display tabular-nums mt-0.5">
+           {groups.filter((g) => g.year === selectedYear).length}
+         </p>
+       </div>
+       <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:text-amber-400">
+         <Users className="h-4 w-4" />
+       </div>
+     </div>
+     <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+       <div>
+         <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Today</p>
+         <p className="text-xl font-bold font-display tabular-nums mt-0.5">
+           {sessions.filter((s) => {
+             const d = new Date(s.date)
+             const now = new Date()
+             return d.toDateString() === now.toDateString()
+           }).length}
+         </p>
+       </div>
+       <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-success/10 text-success">
+         <CheckCircle className="h-4 w-4" />
+       </div>
+     </div>
+   </div>
 
- <div className="flex items-center gap-3 flex-1 max-w-2xl">
- <Select value={selectedBranch} onValueChange={(val) => {
- setSelectedBranch(val);
- localStorage.setItem('training_selectedBranch', val);
- }}>
- <SelectTrigger className="h-10 w-[160px] rounded-md border-border bg-background font-bold text-sm font-medium focus:ring-amber-500/20">
- <Filter className="mr-2 h-3.5 w-3.5" />
- <SelectValue placeholder="Branch" />
- </SelectTrigger>
- <SelectContent className="rounded-md border-border">
- <SelectItem value="ALL" className="font-bold text-sm">All Branches</SelectItem>
- {BRANCHES.map(branch => (
- <SelectItem key={branch} value={branch} className="font-bold text-sm">{branch}</SelectItem>
- ))}
- </SelectContent>
- </Select>
+   {/* View Tabs */}
+   <div className="border-b border-border/60 pb-2.5">
+     <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+       <TabsList className="h-auto min-h-0 p-0.5 gap-1">
+         <TabsTrigger value="list" className="px-3 text-xs font-semibold">
+           Cohort Schedule
+         </TabsTrigger>
+         <TabsTrigger value="calendar" className="px-3 text-xs font-semibold">
+           Calendar View
+         </TabsTrigger>
+       </TabsList>
+     </Tabs>
+   </div>
 
- <div className="relative flex-1">
- <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
- <Input
- placeholder="SEARCH BY TITLE OR COHORT..."
- className="pl-11 h-10 rounded-md bg-card border-border font-bold text-sm font-medium focus-visible:ring-amber-500/20"
- value={searchQuery}
- onChange={(e) => setSearchQuery(e.target.value)}
- />
- </div>
- </div>
- </div>
-  <div className="lg:col-span-12">
-    <Tabs value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(v)} className="w-full">
-      <TabsList className="grid w-full grid-cols-3 bg-muted p-1.5 mb-6 sm:mb-10 h-auto rounded-md border border-border/20 sm:inline-flex sm:w-auto">
-        {[2025, 2026, 2027].map((year) => (
-          <TabsTrigger key={year} value={year.toString()} className="px-3 sm:px-8 rounded-md data-[state=active]:bg-brown-800/10 data-[state=active]:text-brown-800 font-semibold text-xs sm:text-sm transition-all">
-            Batch of {year}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
-  </div>
+   {/* Unified Toolbar */}
+   <DataTableToolbar
+     searchQuery={searchQuery}
+     onSearchChange={setSearchQuery}
+     searchPlaceholder="Search session title or cohort..."
+     filterTitle="Session Filters"
+     filterDescription="Filter scheduled sessions by graduation batch and branch."
+     inlineFacets={[
+       {
+         id: "batch",
+         title: "Batch",
+         allValue: getYearOptions()[0],
+         options: getYearOptions().map((year) => ({
+           label: `Batch ${year}`,
+           value: year,
+         })),
+         value: selectedYear.toString(),
+         onChange: onYearChange,
+       },
+     ]}
+     facets={[
+       {
+         id: "branch",
+         title: "Branch",
+         allValue: "ALL",
+         options: [
+           { label: "All Branches", value: "ALL" },
+           ...BRANCHES.map((branch) => ({ label: branch, value: branch })),
+         ],
+         value: selectedBranch,
+         onChange: (val) => {
+           setSelectedBranch(val);
+           localStorage.setItem("training_selectedBranch", val);
+         },
+       },
+     ]}
+     onClear={() => {
+       setSearchQuery("");
+       setSelectedBranch("ALL");
+       localStorage.setItem("training_selectedBranch", "ALL");
+       onYearChange(getYearOptions()[0]);
+     }}
+   />
 
-  {activeTab === 'list' ? (
-    <div className="lg:col-span-12 space-y-12">
-      {loading ? (
-        <LoadingGrid items={6} />
-      ) : groups.filter(g => g.year === selectedYear).length === 0 ? (
-        <EnhancedEmpty
-          icon={Users}
-          title="No Active Cohorts"
-          description={`Create training groups for the Batch of ${selectedYear} to start scheduling sessions.`}
-          action={{ label: "Schedule Session", onClick: () => setCreateDialogOpen(true) }}
-          variant="illustrated"
-        />
-      ) : (
-        groupMasters.map((master) => {
-          const masterGroups = groups.filter(g =>
-            g.name === master.name &&
-            g.year === selectedYear &&
-            (selectedBranch === "ALL" || g.branch === selectedBranch || g.branch === "ALL")
-          );
+   {activeTab === 'list' ? (
+     <div className="space-y-6">
+       {loading ? (
+         <LoadingGrid items={6} />
+       ) : groups.filter(g => g.year === selectedYear).length === 0 ? (
+         <EnhancedEmpty
+           icon={Users}
+           title="No Active Cohorts"
+           description={`Create training groups for the Batch of ${selectedYear} to start scheduling sessions.`}
+           action={{ label: "Schedule Session", onClick: () => setCreateDialogOpen(true) }}
+           variant="illustrated"
+         />
+       ) : (
+         groupMasters.map((master) => {
+           const masterGroups = groups.filter(g =>
+             g.name === master.name &&
+             g.year === selectedYear &&
+             (selectedBranch === "ALL" || g.branch === selectedBranch || g.branch === "ALL")
+           );
 
-          if (masterGroups.length === 0) return null;
+           if (masterGroups.length === 0) return null;
 
-          return (
-            <div key={master.id} className="space-y-6 pb-8 border-b border-border last:border-0">
-              <div className="flex items-center gap-4 px-2 group/header">
-                <div className="flex items-center gap-3">
-                  <div className="h-8 w-8 rounded-md bg-brown-800/10 flex items-center justify-center border border-brown-800/20">
-                    <Users className="h-4 w-4 text-brown-800" />
-                  </div>
-                  <Heading variant="section-title">{master.name}</Heading>
-                </div>
- <div className="h-px flex-1 bg-gradient-to-r from-border/60 to-transparent" />
- <Badge variant="outline" className="rounded-full px-4 py-1 border-brown-800/20 bg-brown-800/5 text-brown-800 text-sm font-semibold">
- {masterGroups.length} {masterGroups.length === 1 ? 'Cohort' : 'Cohorts'}
- </Badge>
- </div>
+           return (
+             <div key={master.id} className="space-y-3 pb-4 border-b border-border/60 last:border-0">
+               <div className="flex items-center gap-3">
+                 <div className="h-7 w-7 rounded-sm bg-brown-800/10 flex items-center justify-center border border-brown-800/20">
+                   <Users className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" />
+                 </div>
+                 <h3 className="text-sm font-bold text-foreground">{master.name}</h3>
+                 <div className="h-px flex-1 bg-border/60" />
+                 <Badge variant="outline" className="text-[10px] font-semibold">
+                   {masterGroups.length} {masterGroups.length === 1 ? 'Cohort' : 'Cohorts'}
+                 </Badge>
+               </div>
 
- <div className="flex gap-6 overflow-x-auto pb-4 snap-x">
- {masterGroups.map((group) => {
- const currentModule = cardModules[group.id] ||"Technical";
+               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                 {masterGroups.map((group) => {
+                   const currentModule = cardModules[group.id] || "Technical";
+                   const today = new Date();
+                   today.setHours(0, 0, 0, 0);
 
- // Find session for TODAY and this module in this group
- const today = new Date();
- today.setHours(0, 0, 0, 0);
+                   const todaySession = sessions.find(s => {
+                     const sDate = new Date(s.date);
+                     sDate.setHours(0, 0, 0, 0);
+                     return sDate.getTime() === today.getTime() &&
+                       s.type === currentModule &&
+                       s.sessionGroups?.some((sg: any) => sg.id === group.id);
+                   });
 
- const todaySession = sessions.find(s => {
- const sDate = new Date(s.date);
- sDate.setHours(0, 0, 0, 0);
- const moduleMatch = currentModule ==="Technical" ? s.type ==="Technical" :
- currentModule ==="Aptitude" ? s.type ==="Aptitude" :
- s.type === currentModule;
- return sDate.getTime() === today.getTime() &&
- moduleMatch &&
- s.sessionGroups?.some((sg: any) => sg.id === group.id);
- });
+                   return (
+                     <Card key={group.id} className="flex flex-col overflow-hidden py-3.5 gap-3 bg-card border-border/70 hover:border-primary/40 transition-colors rounded-md shadow-xs">
+                       <CardHeader className="px-3.5 py-0 space-y-2.5">
+                         <div className="flex items-center justify-between gap-2">
+                           <h4 className="text-sm font-bold tracking-tight text-foreground truncate">
+                             {group.branch} <span className="text-muted-foreground font-medium">· {master.name}</span>
+                           </h4>
+                           <Badge variant="outline" className="text-[9px] font-bold uppercase shrink-0 border-success/30 bg-success/10 text-success">
+                             Active
+                           </Badge>
+                         </div>
 
- return (
- <Card key={group.id} className="group relative flex flex-col shrink-0 w-[300px] md:w-[320px] overflow-hidden bg-card border-border hover:border-brown-800/40 transition-all duration-300 rounded-md snap-start shadow-sm">
- <CardHeader className="pb-4 pt-6">
- <div className="flex flex-col gap-4">
- <div className="flex items-center justify-between">
- <h4 className="text-xl font-bold tracking-tight text-brown-800">
- {group.branch} <span className="text-muted-foreground/40 font-medium">| {master.name}</span>
- </h4>
- <Badge variant="outline" className="text-[9px] font-bold uppercase tracking-tighter border-brown-800/20 bg-brown-800/5 text-brown-800">
- ACTIVE COHORT
- </Badge>
- </div>
+                         <div className="flex bg-muted/50 p-0.5 rounded-sm border border-border/50">
+                           {['Technical', 'Aptitude', 'Verbal'].map(mod => (
+                             <button
+                               key={mod}
+                               type="button"
+                               onClick={() => setCardModules(prev => ({ ...prev, [group.id]: mod }))}
+                               className={cn(
+                                 "flex-1 h-6 text-[10px] font-semibold rounded-sm transition-all cursor-pointer",
+                                 currentModule === mod
+                                   ? "bg-background text-foreground shadow-xs"
+                                   : "text-muted-foreground hover:text-foreground"
+                               )}
+                             >
+                               {mod}
+                             </button>
+                           ))}
+                         </div>
+                       </CardHeader>
 
- <div className="flex bg-muted/50 p-1 rounded-md border border-border/40">
- {['Technical', 'Aptitude', 'Verbal'].map(mod => (
- <Button
- key={mod}
- variant="ghost"
- size="sm"
- onClick={() => setCardModules(prev => ({ ...prev, [group.id]: mod }))}
- className={cn(
-"flex-1 h-7 text-[10px] font-bold rounded-sm transition-all",
- currentModule === mod ?"bg-background text-brown-800 shadow-sm" :"text-muted-foreground hover:bg-muted/80"
- )}
- >
- {mod}
- </Button>
- ))}
- </div>
- </div>
- </CardHeader>
+                       <CardContent className="flex-1 px-3.5 py-0">
+                         <div className="p-3 rounded-sm bg-muted/30 border border-border/50 min-h-[84px] flex flex-col justify-center">
+                           {todaySession ? (
+                             <div className="space-y-1.5">
+                               <span className="text-[10px] font-bold text-success uppercase tracking-wider">Live Today</span>
+                               <h5 className="text-xs font-semibold leading-snug line-clamp-2 text-foreground">{todaySession.title}</h5>
+                               <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                                 <span className="flex items-center gap-1 font-medium">
+                                   <Clock className="h-3 w-3" /> {todaySession.duration}m
+                                 </span>
+                                 <span className="truncate max-w-[110px]">{todaySession.trainer?.name}</span>
+                               </div>
+                             </div>
+                           ) : (
+                             <div className="text-center space-y-1 py-2">
+                               <CalendarIcon className="h-4 w-4 mx-auto text-muted-foreground/40" />
+                               <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">No Session Today</p>
+                             </div>
+                           )}
+                         </div>
+                       </CardContent>
 
- <CardContent className="flex-1 space-y-4">
- <div className="p-4 rounded-md bg-muted/30 border border-border/50 min-h-[120px] flex flex-col justify-center">
- {todaySession ? (
- <div className="space-y-3">
- <div className="flex items-center gap-2">
- <span className="text-[10px] font-bold text-emerald-500 uppercase">Live Today</span>
- </div>
- <h5 className="text-sm font-bold leading-tight line-clamp-2">{todaySession.title}</h5>
- <div className="flex items-center justify-between mt-2">
- <div className="flex items-center gap-1.5">
- <Clock className="h-3 w-3 text-brown-800" />
- <span className="text-[11px] font-bold">{todaySession.duration}m</span>
- </div>
- <span className="text-[11px] font-bold text-muted-foreground truncate max-w-[100px]">{todaySession.trainer.name}</span>
- </div>
- </div>
- ) : (
- <div className="text-center space-y-2 py-4">
- <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center mx-auto opacity-40">
- <CalendarIcon className="h-4 w-4" />
- </div>
- <p className="text-[11px] font-bold text-muted-foreground/40 uppercase">No Session Today</p>
- </div>
- )}
- </div>
- </CardContent>
-
- <div className="p-4 pt-0">
- <Button
- onClick={() => {
- setSelectedGroupForWeekly(group);
- setWeeklyDialogOpen(true);
- }}
- className="w-full h-9 rounded-md bg-brown-800 hover:bg-brown-800/90 text-brown-800-foreground shadow-sm transition-all font-bold text-[11px] uppercase tracking-wider"
- >
- Manage Weekly Schedule
- </Button>
- </div>
- </Card>
- );
- })}
- </div>
- </div>
- );
- })
- )}
- </div>
- ) : (
- <div className="lg:col-span-12 rounded-md overflow-hidden border border-border bg-card p-2 shadow-md">
- <TrainingCalendar sessions={sessions} />
- </div>
- )}
- </div>
+                       <div className="px-3.5 pt-0">
+                         <Button
+                           variant="outline"
+                           size="sm"
+                           onClick={() => {
+                             setSelectedGroupForWeekly(group);
+                             setWeeklyDialogOpen(true);
+                           }}
+                           className="w-full h-8 text-xs font-semibold cursor-pointer"
+                         >
+                           Weekly Schedule
+                         </Button>
+                       </div>
+                     </Card>
+                   );
+                 })}
+               </div>
+             </div>
+           );
+         })
+       )}
+     </div>
+   ) : (
+     <Card className="overflow-hidden py-0 gap-0">
+       <CardContent className="p-2">
+         <TrainingCalendar sessions={sessions} />
+       </CardContent>
+     </Card>
+   )}
 
  {/* Weekly Schedule Dialog */}
  <Dialog open={weeklyDialogOpen} onOpenChange={setWeeklyDialogOpen}>

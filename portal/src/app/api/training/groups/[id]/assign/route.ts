@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorizeStaffPermission } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { broadcastMessage } from '@/lib/realtime';
@@ -22,7 +22,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffPermission(req, 'manage_training');
   if (authResult instanceof NextResponse) return authResult;
 
   try {
@@ -80,7 +80,7 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffPermission(req, 'manage_training');
   if (authResult instanceof NextResponse) return authResult;
 
   try {

@@ -66,36 +66,36 @@ interface BroadcastHistoryItem {
  : notifications
 
  return (
- <div className="space-y-5">
+ <div className="space-y-4 pb-8">
  <PageHeader
    title="Updates & Messaging"
-   description="Send targeted in-app and email announcements or review your notification inbox."
+   className="mb-4"
    action={<BroadcastComposerDialog onSent={fetchBroadcastHistory} />}
  />
 
- <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab} className="w-full">
- <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
- <TabsList className="grid w-full grid-cols-4 sm:inline-flex sm:w-auto">
+ <Tabs defaultValue="all" value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
+ <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-2.5">
+ <TabsList className="w-full sm:w-auto">
  <TabsTrigger value="all">
- All
- <Badge variant="secondary" className="ml-2">{notifications.length}</Badge>
+ <span>All</span>
+ <span className="text-[10px] font-mono opacity-75">({notifications.length})</span>
  </TabsTrigger>
  <TabsTrigger value="unread">
- Unread
+ <span>Unread</span>
  {unreadNotifications.length > 0 && (
- <Badge variant="destructive" className="ml-2">{unreadNotifications.length}</Badge>
+ <span className="text-[10px] font-mono font-bold text-amber-700 dark:text-amber-400">({unreadNotifications.length})</span>
  )}
  </TabsTrigger>
  <TabsTrigger value="read">Read</TabsTrigger>
  <TabsTrigger value="broadcasts">
-   <Megaphone className="mr-1.5 h-3.5 w-3.5" /> Sent
+   <Megaphone /> Sent
  </TabsTrigger>
  </TabsList>
 
  {unreadNotifications.length > 0 && (
- <Button variant="outline" size="sm" onClick={() => unreadNotifications.forEach(n => markAsRead(n.id))}>
- <CheckCheck className="mr-2 h-4 w-4" />
- Mark all as read
+ <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs font-medium cursor-pointer" onClick={() => unreadNotifications.forEach(n => markAsRead(n.id))}>
+ <CheckCheck className="h-3.5 w-3.5" />
+ Mark all read
  </Button>
  )}
  </div>

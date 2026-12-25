@@ -5,6 +5,7 @@ import { api } from "@/lib/api"
 import { useRealtime } from "@/contexts/ably-context"
 import { useToast } from "@/hooks/use-toast"
 import { PageHeader } from "@/components/layout/page-header"
+import { DataTableToolbar } from "@/components/layout/dashboard/data-table-toolbar"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -140,12 +141,11 @@ export function CoordinatorsClient() {
   return (
     <div className="space-y-4 pb-8">
       <PageHeader
-        title="Placement Coordinators"
-        description="Designate student coordinators and assign them to manage drives, panel rosters, and candidate communications."
+        title="Coordinators"
         className="mb-4"
         action={
-          <Button size="sm" onClick={() => setDialogOpen(true)} className="h-9 cursor-pointer">
-            <UserPlus className="mr-1.5 h-3.5 w-3.5" /> Assign Coordinator
+          <Button size="sm" onClick={() => setDialogOpen(true)} className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer">
+            <UserPlus className="h-3.5 w-3.5" /> Assign Coordinator
           </Button>
         }
       />
@@ -193,36 +193,16 @@ export function CoordinatorsClient() {
         </div>
       </div>
 
+      <DataTableToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search name, roll no, branch..."
+        onClear={() => setSearchQuery("")}
+      />
+
       {/* Directory Card */}
       <Card className="overflow-hidden py-0 gap-0">
-        <CardHeader className="border-b border-border/60 bg-muted/10 py-3 px-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base font-bold">Coordinator Directory</CardTitle>
-              <CardDescription className="text-xs">
-                Students listed here automatically unlock the Coordinator Desk in their portal.
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search name, roll no, branch..."
-                  className="pl-9 h-9 w-[230px] text-xs bg-card"
-                />
-              </div>
-              {searchQuery && (
-                <Button variant="ghost" size="sm" onClick={() => setSearchQuery("")} className="h-9 px-2.5 text-xs">
-                  <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reset
-                </Button>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-0">
+        <CardContent className="p-0 overflow-x-auto">
           {loading ? (
             <div className="p-6">
               <LoadingTable rows={5} cols={5} />

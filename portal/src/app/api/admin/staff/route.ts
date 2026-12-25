@@ -3,18 +3,20 @@ import bcrypt from 'bcryptjs';
 import { authorize } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { generateStrongPassword } from '@/lib/password';
-import { sendWelcomeEmail } from '@/services/email.service';
+import { sendStaffWelcomeEmail } from '@/services/email.service';
 import { logAudit } from '@/services/audit.service';
 import { logger } from '@/lib/logger';
 import { broadcastMessage } from '@/lib/realtime';
-import { getStaffRoleMeta, hasStaffPermission } from '@/lib/staff-permissions';
+import { getStaffRoleMeta, hasStaffActionPermission, hasStaffPermission } from '@/lib/staff-permissions';
 
-async function requireStaffManager(userId: string) {
+async function requireStaffManager(userId: string, action?: 'create' | 'update' | 'delete') {
   const actor = await prisma.user.findUnique({
     where: { id: userId },
     select: { role: true, staffRole: true, staffPermissions: true },
   });
-  return hasStaffPermission(actor, 'manage_staff');
+  return action
+    ? hasStaffActionPermission(actor, 'manage_staff', action)
+    : hasStaffPermission(actor, 'manage_staff');
 }
 
 /**
@@ -25,18 +27,25 @@ export async function GET(req: NextRequest) {
   if (authResult instanceof NextResponse) return authResult;
 
   try {
-    const canManage = await requireStaffManager(authResult.id);
+    const canManage = await requireStaffManager(authResult.id, 'create');
     if (!canManage) {
       return NextResponse.json({ error: 'You do not have permission to manage staff accounts.' }, { status: 403 });
     }
 
     const staff = await prisma.user.findMany({
-      where: { role: 'ADMIN' },
+      where: {
+        role: 'ADMIN',
+        AND: [
+          { staffRole: { not: null } },
+          { staffRole: { not: 'SUPER_ADMIN' } },
+        ],
+      },
       select: {
         id: true,
         name: true,
         email: true,
         staffRole: true,
+        staffPost: true,
         staffPermissions: true,
         staffDepartment: true,
         isSuspended: true,
@@ -60,7 +69,7 @@ export async function POST(req: NextRequest) {
   if (authResult instanceof NextResponse) return authResult;
 
   try {
-    const canManage = await requireStaffManager(authResult.id);
+    const canManage = await requireStaffManager(authResult.id, 'create');
     if (!canManage) {
       return NextResponse.json({ error: 'You do not have permission to create staff accounts.' }, { status: 403 });
     }
@@ -69,10 +78,25 @@ export async function POST(req: NextRequest) {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const staffRole = typeof body.staffRole === 'string' ? body.staffRole : 'PLACEMENT_OFFICER';
+    if (staffRole === 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'Main Administrator accounts are protected and cannot be created from Staff Management.' },
+        { status: 403 }
+      );
+    }
+    const staffPost = typeof body.staffPost === 'string' && body.staffPost.trim()
+      ? body.staffPost.trim()
+      : null;
     const staffDepartment = typeof body.staffDepartment === 'string' && body.staffDepartment.trim()
       ? body.staffDepartment.trim()
       : null;
     const roleMeta = getStaffRoleMeta(staffRole);
+    if (roleMeta.id === 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'Main Administrator accounts are protected and cannot be created from Staff Management.' },
+        { status: 403 }
+      );
+    }
     const staffPermissions: string[] = Array.isArray(body.staffPermissions) && body.staffPermissions.length > 0
       ? body.staffPermissions
       : roleMeta.defaultPermissions;
@@ -98,6 +122,7 @@ export async function POST(req: NextRequest) {
         role: 'ADMIN',
         mustChangePassword: true,
         staffRole: roleMeta.id,
+        staffPost,
         staffPermissions,
         staffDepartment,
       },
@@ -106,6 +131,7 @@ export async function POST(req: NextRequest) {
         name: true,
         email: true,
         staffRole: true,
+        staffPost: true,
         staffPermissions: true,
         staffDepartment: true,
         isSuspended: true,
@@ -118,10 +144,17 @@ export async function POST(req: NextRequest) {
       entityType: 'USER',
       entityId: created.id,
       performedById: authResult.id,
-      details: { kind: 'CREATE_STAFF', name, email, staffRole: roleMeta.id, staffDepartment },
+      details: { kind: 'CREATE_STAFF', name, email, staffRole: roleMeta.id, staffPost, staffDepartment },
     });
 
-    const emailSent = await sendWelcomeEmail(email, name, password);
+    const emailSent = await sendStaffWelcomeEmail({
+      email,
+      name,
+      password,
+      roleLabel: roleMeta.label,
+      staffPost,
+      department: staffDepartment,
+    });
     await broadcastMessage({ channel: 'admin_updates', event: 'staff_updated', payload: { id: created.id } }).catch(() => {});
 
     return NextResponse.json({

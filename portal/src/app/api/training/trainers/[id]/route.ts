@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authorize, invalidateAuthUserCache } from '@/lib/auth-middleware';
+import { authenticate, authorizeStaffAction, invalidateAuthUserCache } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { logAudit } from '@/services/audit.service';
@@ -40,7 +40,7 @@ export async function PUT(
  req: NextRequest,
  { params }: { params: Promise<{ id: string }> }
 ) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffAction(req, 'manage_trainers', 'update');
  if (authResult instanceof NextResponse) return authResult;
 
  try {
@@ -112,7 +112,7 @@ export async function DELETE(
  req: NextRequest,
  { params }: { params: Promise<{ id: string }> }
 ) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffAction(req, 'manage_trainers', 'delete');
  if (authResult instanceof NextResponse) return authResult;
 
  try {

@@ -385,14 +385,14 @@ export default function PlacementsPage() {
       </div>
 
       {/* Search Bar & Interactive Filter Chips */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             placeholder="Search company, role, or location..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-10 text-xs sm:text-sm bg-card border-border/70"
+            className="pl-8 h-8 text-xs bg-card border-border/80"
           />
         </div>
 
@@ -411,7 +411,7 @@ export default function PlacementsPage() {
                 type="button"
                 onClick={() => setDriveChipFilter(chip.id)}
                 className={cn(
-                  "rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                  "h-7 rounded-sm border px-2.5 text-xs font-semibold transition-colors cursor-pointer",
                   driveChipFilter === chip.id
                     ? "border-brown-800 bg-brown-800 text-cream"
                     : "border-border/70 bg-card text-muted-foreground hover:bg-muted/40 hover:text-foreground"
@@ -424,30 +424,19 @@ export default function PlacementsPage() {
         )}
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
-        <TabsList className="grid w-full grid-cols-2 h-auto rounded-md border border-border/70 bg-card p-1 gap-1 shadow-xs sm:inline-flex sm:w-auto">
-          <TabsTrigger
-            value="all"
-            className="group h-auto min-h-10 rounded-sm px-2.5 py-2 sm:px-4 text-xs font-semibold text-muted-foreground data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
-          >
-            <Briefcase className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span className="truncate">Active Drives</span>
-            <span className="shrink-0 rounded-full bg-muted/80 px-1.5 py-0.5 text-[10px] font-bold font-mono group-data-[state=active]:bg-amber-500/20 group-data-[state=active]:text-amber-200">
-              {activeDrives.length}
-            </span>
-          </TabsTrigger>
-
-          <TabsTrigger
-            value="applied"
-            className="group h-auto min-h-10 rounded-sm px-2.5 py-2 sm:px-4 text-xs font-semibold text-muted-foreground data-[state=active]:bg-brown-800 data-[state=active]:text-cream flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer"
-          >
-            <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span className="truncate">My Applications</span>
-            <span className="shrink-0 rounded-full bg-muted/80 px-1.5 py-0.5 text-[10px] font-bold font-mono group-data-[state=active]:bg-amber-500/20 group-data-[state=active]:text-amber-200">
-              {appliedDrives.length}
-            </span>
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
+        <div className="border-b border-border/60 pb-2.5">
+          <TabsList className="w-full sm:w-auto">
+            <TabsTrigger value="all">
+              <span>Active Drives</span>
+              <span className="text-[10px] font-mono opacity-75">({activeDrives.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="applied">
+              <span>My Applications</span>
+              <span className="text-[10px] font-mono opacity-75">({appliedDrives.length})</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* ════════════════════════════════════════════════════════════════════ */}
         {/* 💼 TAB 1: ALL ACTIVE DRIVES                                          */}
@@ -581,7 +570,7 @@ export default function PlacementsPage() {
                       </CardContent>
                     </div>
 
-                    <CardFooter className="border-t border-border/40 pt-3 flex items-center justify-between gap-2 text-xs">
+                    <CardFooter className="border-t border-border/40 pt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <Button
                         size="sm"
                         variant="outline"

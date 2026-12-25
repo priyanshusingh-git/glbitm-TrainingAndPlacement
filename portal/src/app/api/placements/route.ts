@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorize, authorizeStaffAction } from '@/lib/auth-middleware';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/db';
 import { getPlacementDrives, createPlacementDrive } from '@/services/placement.service';
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
  * POST /api/placements - Create a new placement drive
  */
 export async function POST(req: NextRequest) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffAction(req, 'manage_drives', 'create');
  if (authResult instanceof NextResponse) return authResult;
 
  try {

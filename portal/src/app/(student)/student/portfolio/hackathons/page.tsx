@@ -259,20 +259,20 @@ export default function HackathonsPage() {
   };
 
   return (
-    <div className="space-y-8 pb-12 animate-fade-up">
+    <div className="space-y-4 pb-8">
       <PageHeader
         title="Hackathons"
-        description="Document your participation and achievements in hackathons."
+        className="mb-4"
         action={
-          <Button onClick={openAddDialog} className="flex items-center gap-2 shadow-sm font-semibold cursor-pointer">
-            <Plus className="h-4 w-4" /> Log Hackathon
+          <Button size="sm" onClick={openAddDialog} className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer">
+            <Plus className="h-3.5 w-3.5" /> Log Hackathon
           </Button>
         }
       />
 
       {/* ─── ADD / EDIT HACKATHON DIALOG ──────────────────────────────────── */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
+        <DialogContent className="sm:max-w-[620px] max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-amber-500/10 text-amber-700 border border-amber-500/20">

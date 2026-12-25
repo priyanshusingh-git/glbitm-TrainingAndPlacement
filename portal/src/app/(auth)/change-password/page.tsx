@@ -1,8 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
-import NextImage from "next/image";
-import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, MoveRight } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
@@ -20,16 +18,18 @@ import { cn } from "@/lib/utils";
 
 function Feedback({ message, success = false }: { message: string; success?: boolean }) {
   return (
-    <div className={cn(
-      "flex items-start gap-3 rounded-md border p-4 text-[14px] leading-snug animate-fade-in shadow-sm",
-      success 
-        ? "border-emerald-100 bg-emerald-50/50 text-emerald-800 shadow-emerald-500/5" 
-        : "border-red-100 bg-red-50/50 text-red-800 shadow-red-500/5"
-    )}>
+    <div
+      className={cn(
+        "flex items-start gap-3 rounded-md border p-4 text-[14px] leading-snug animate-fade-in shadow-sm",
+        success
+          ? "border-success/30 bg-success/10 text-success"
+          : "border-destructive/30 bg-destructive/10 text-destructive"
+      )}
+    >
       {success ? (
-        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
       ) : (
-        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
       )}
       <div className="flex-1 font-medium">{message}</div>
     </div>
@@ -38,10 +38,15 @@ function Feedback({ message, success = false }: { message: string; success?: boo
 
 function FieldError({ message }: { message?: string | null }) {
   if (!message) return null;
-  return <p className="mt-1 text-[12px] font-medium text-red-500 animate-in fade-in slide-in-from-top-1 duration-200">{message}</p>;
+  return (
+    <p className="mt-1 text-[12px] font-medium text-destructive animate-in fade-in slide-in-from-top-1 duration-200">
+      {message}
+    </p>
+  );
 }
 
 export default function ChangePasswordPage() {
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [breachStatus, setBreachStatus] = useState<PasswordBreachStatus>("idle");
@@ -51,20 +56,44 @@ export default function ChangePasswordPage() {
   const { user, logout, updateUser } = useAuth();
   const router = useRouter();
   const confirmRef = useRef<HTMLInputElement>(null);
+  const redirectTimerRef = useRef<number | null>(null);
+
+  const requiresCurrentPassword = Boolean(user && !user.mustChangePassword);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   // Field-level validation
-  const [touched, setTouched] = useState({ new: false, confirm: false });
-  const [fieldErrors, setFieldErrors] = useState<{ new?: string; confirm?: string }>({});
+  const [touched, setTouched] = useState({ current: false, new: false, confirm: false });
+  const [fieldErrors, setFieldErrors] = useState<{ current?: string; new?: string; confirm?: string }>({});
 
   const isNewPasswordValid = validateStrongPassword(newPassword) === null;
   const isBreachCleared = breachStatus === "safe" || breachStatus === "unavailable";
   const canConfirmPassword = isNewPasswordValid && isBreachCleared;
-  const isFormValid = canConfirmPassword && confirmPassword.length > 0 && newPassword === confirmPassword;
+  const isFormValid =
+    (!requiresCurrentPassword || currentPassword.length > 0) &&
+    canConfirmPassword &&
+    confirmPassword.length > 0 &&
+    newPassword === confirmPassword &&
+    (!requiresCurrentPassword || newPassword !== currentPassword);
+
+  const validateCurrentPw = (value: string) => {
+    if (requiresCurrentPassword && !value) return "Current password is required.";
+    return undefined;
+  };
 
   const validateNewPw = (value: string) => {
     if (!value) return "New password is required.";
     const strongErr = validateStrongPassword(value);
     if (strongErr) return strongErr;
+    if (requiresCurrentPassword && currentPassword && value === currentPassword) {
+      return "New password cannot be the same as your current password.";
+    }
     return undefined;
   };
 
@@ -92,12 +121,12 @@ export default function ChangePasswordPage() {
     e.preventDefault();
     if (loading || success) return;
 
-    // Client-side validation
+    const currentErr = validateCurrentPw(currentPassword);
     const newErr = validateNewPw(newPassword);
     const confirmErr = validateConfirmPw(newPassword, confirmPassword);
-    setTouched({ new: true, confirm: true });
-    setFieldErrors({ new: newErr, confirm: confirmErr });
-    if (newErr) return;
+    setTouched({ current: true, new: true, confirm: true });
+    setFieldErrors({ current: currentErr, new: newErr, confirm: confirmErr });
+    if (currentErr || newErr) return;
 
     if (!isBreachCleared) {
       setFieldErrors((p) => ({
@@ -117,11 +146,15 @@ export default function ChangePasswordPage() {
     setSuccess(null);
 
     try {
-      await api.post("/auth/change-password", { newPassword, confirmPassword });
+      await api.post("/auth/change-password", {
+        ...(requiresCurrentPassword ? { currentPassword } : {}),
+        newPassword,
+        confirmPassword,
+      });
       updateUser({ mustChangePassword: false });
       setSuccess("Password changed successfully. Redirecting…");
 
-      window.setTimeout(() => {
+      redirectTimerRef.current = window.setTimeout(() => {
         if (user?.role === "STUDENT") router.push("/student");
         else if (user?.role === "ADMIN") router.push("/admin");
         else if (user?.role === "TRAINER") router.push("/trainer");
@@ -149,22 +182,51 @@ export default function ChangePasswordPage() {
               Change your <span className="text-amber-700 italic">password</span>
             </Heading>
             <p className="text-[15px] font-medium text-muted-foreground/80 leading-relaxed">
-              Set a new strong password to continue into the platform.
+              {requiresCurrentPassword
+                ? "Verify your current password and choose a new strong credential."
+                : "Set a new strong password to continue into the platform."}
             </p>
           </div>
 
           {/* Feedback/Notifications */}
-          <div className={cn("overflow-hidden transition-all duration-300", (error || success) ? "mb-6 opacity-100" : "h-0 mb-0 opacity-0")}>
+          <div className={cn("overflow-hidden transition-all duration-300", error || success ? "mb-6 opacity-100" : "h-0 mb-0 opacity-0")}>
             {error && <Feedback message={error} />}
             {success && <Feedback message={success} success />}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6 animate-fade-up stagger-2" noValidate>
+          <form onSubmit={handleSubmit} className="space-y-5 animate-fade-up stagger-2" noValidate>
+            {requiresCurrentPassword && (
+              <div className="space-y-1.5">
+                <Label htmlFor="current" className="auth-label text-[13px] font-semibold text-brown-800/80">
+                  CURRENT PASSWORD
+                </Label>
+                <PasswordInput
+                  id="current"
+                  value={currentPassword}
+                  autoComplete="current-password"
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    if (touched.current) setFieldErrors((p) => ({ ...p, current: validateCurrentPw(e.target.value) }));
+                  }}
+                  onBlur={() => {
+                    setTouched((p) => ({ ...p, current: true }));
+                    setFieldErrors((p) => ({ ...p, current: validateCurrentPw(currentPassword) }));
+                  }}
+                  className={cn("auth-input", touched.current && fieldErrors.current && "input-error")}
+                  aria-invalid={touched.current && !!fieldErrors.current}
+                />
+                <FieldError message={touched.current ? fieldErrors.current : null} />
+              </div>
+            )}
+
             <div className="space-y-1.5">
-              <Label htmlFor="new" className="auth-label text-[13px] font-semibold text-brown-800/80">NEW PASSWORD</Label>
+              <Label htmlFor="new" className="auth-label text-[13px] font-semibold text-brown-800/80">
+                NEW PASSWORD
+              </Label>
               <PasswordInput
                 id="new"
                 value={newPassword}
+                autoComplete="new-password"
                 onChange={(e) => {
                   setNewPassword(e.target.value);
                   if (touched.new) setFieldErrors((p) => ({ ...p, new: validateNewPw(e.target.value) }));
@@ -188,11 +250,14 @@ export default function ChangePasswordPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="confirm" className="auth-label text-[13px] font-semibold text-brown-800/80">CONFIRM PASSWORD</Label>
+              <Label htmlFor="confirm" className="auth-label text-[13px] font-semibold text-brown-800/80">
+                CONFIRM PASSWORD
+              </Label>
               <PasswordInput
                 id="confirm"
                 ref={confirmRef}
                 value={confirmPassword}
+                autoComplete="new-password"
                 onChange={(e) => {
                   setConfirmPassword(e.target.value);
                   if (touched.confirm) setFieldErrors((p) => ({ ...p, confirm: validateConfirmPw(newPassword, e.target.value) }));
@@ -205,36 +270,42 @@ export default function ChangePasswordPage() {
               <FieldError message={touched.confirm ? fieldErrors.confirm : null} />
             </div>
 
-            <div className="space-y-1.5 pt-4">
+            <div className="space-y-1.5 pt-3">
               <Button
                 type="submit"
                 size="lg"
                 className={cn(
-                  "group relative w-full h-[54px] rounded-md overflow-hidden font-bold transition-all duration-400 active:scale-[0.98] animate-fade-in",
+                  "group relative w-full h-[54px] rounded-md overflow-hidden font-bold transition-all duration-300 active:scale-[0.98]",
                   success
-                    ? "bg-emerald-600 text-white shadow-lg shadow-emerald-500/20"
+                    ? "bg-success text-success-foreground shadow-lg"
                     : isFormValid
-                      ? "bg-brown-800 text-white hover:bg-brown-900 shadow-xl shadow-amber-900/10 hover:shadow-amber-900/20 hover:-translate-y-0.5"
+                      ? "bg-brown-800 text-white hover:bg-brown-900 shadow-xl shadow-amber-900/10 hover:-translate-y-0.5 cursor-pointer"
                       : "bg-brown-50 text-brown-300 border border-brown-100 cursor-not-allowed shadow-none"
                 )}
                 disabled={loading || !!success || !isFormValid}
               >
                 {success ? (
-                  <div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5" /><span>Updated</span></div>
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5" />
+                    <span>Updated</span>
+                  </div>
                 ) : loading ? (
-                  <div className="flex items-center gap-2"><Loader2 className="h-5 w-5 animate-spin" /><span>Updating…</span></div>
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                    <span>Updating…</span>
+                  </div>
                 ) : (
                   <>
-                    <span>Complete Setup & Sign In</span>
+                    <span>{requiresCurrentPassword ? "Update Password" : "Complete Setup & Sign In"}</span>
                     <MoveRight className="h-4.5 w-4.5 transition-transform duration-300 group-hover:translate-x-1" />
                   </>
                 )}
               </Button>
 
-              <Button 
-                variant="ghost" 
-                type="button" 
-                className="w-full h-[50px] rounded-md border border-transparent text-brown-500 hover:bg-brown-100/40 hover:text-brown-900 transition-all font-bold active:scale-[0.98] animate-fade-in" 
+              <Button
+                variant="ghost"
+                type="button"
+                className="w-full h-[48px] rounded-md border border-transparent text-brown-500 hover:bg-brown-100/40 hover:text-brown-900 transition-all font-bold active:scale-[0.98] cursor-pointer"
                 onClick={logout}
               >
                 Cancel and sign out

@@ -134,7 +134,7 @@ export default function TestPage() {
  const answeredCount = Object.keys(answers).length
 
  return (
- <div className="min-h-screen bg-muted/30 flex flex-col">
+ <div className="min-h-dvh bg-muted/30 flex flex-col">
  {/* Header */}
  <header className="bg-background border-b h-16 sticky top-0 z-50 px-3 sm:px-6 flex items-center justify-between gap-2 shadow-sm">
  <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
@@ -160,8 +160,8 @@ export default function TestPage() {
  </div>
  </header>
 
- {/* Mobile Question Strip (< 768px) */}
- <div className="md:hidden border-b bg-background px-3 py-2.5 space-y-2">
+ {/* Mobile/Tablet Question Strip (< 1024px) */}
+ <div className="lg:hidden border-b bg-background px-3 py-2.5 space-y-2">
  <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground">
  <span className="uppercase tracking-wider">Progress</span>
  <span className="text-brown-800">{answeredCount}/{questions.length} answered</span>
@@ -186,7 +186,7 @@ export default function TestPage() {
 
  <main className="flex-1 flex overflow-hidden">
  {/* Side Navigation */}
- <aside className="w-80 bg-background border-r flex flex-col hidden md:flex">
+ <aside className="w-72 xl:w-80 bg-background border-r flex-col hidden lg:flex">
  <div className="p-6 border-b">
  <div className="flex items-center justify-between mb-2">
  <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Progress</span>

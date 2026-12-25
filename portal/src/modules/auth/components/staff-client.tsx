@@ -6,6 +6,7 @@ import { useRealtime } from "@/contexts/ably-context"
 import { useAuth } from "@/contexts/auth-context"
 import { useToast } from "@/hooks/use-toast"
 import { PageHeader } from "@/components/layout/page-header"
+import { DataTableToolbar } from "@/components/layout/dashboard/data-table-toolbar"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -15,10 +16,13 @@ import { Checkbox } from "@/components/ui/checkbox"
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { ALL_STAFF_POSTS, CUSTOM_STAFF_POST_VALUE, STAFF_POST_GROUPS } from "@/data/staff-posts"
 import {
   Table,
   TableBody,
@@ -57,10 +61,13 @@ import { LoadingTable } from "@/components/ui/loading-states"
 import {
   ALL_STAFF_PERMISSIONS,
   STAFF_ROLES,
-  StaffPermission,
   StaffRoleId,
+  countDeleteBlockedModules,
+  countEnabledModules,
   getStaffRoleMeta,
+  hasStaffActionPermission,
 } from "@/lib/staff-permissions"
+import { PermissionMatrix } from "@/modules/auth/components/permission-matrix"
 import {
   UserCog,
   UserPlus,
@@ -83,6 +90,71 @@ import { cn } from "@/lib/utils"
 import { ALL_BRANCH_CODES } from "@/data/programs"
 
 const BRANCH_OPTIONS = ALL_BRANCH_CODES
+const ASSIGNABLE_STAFF_ROLES = STAFF_ROLES.filter((r) => r.id !== "SUPER_ADMIN")
+
+function StaffPostSelect({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (next: string) => void
+}) {
+  const isKnownPreset = value !== "" && ALL_STAFF_POSTS.includes(value)
+  const [customMode, setCustomMode] = useState(value !== "" && !isKnownPreset)
+  const selectValue = customMode ? CUSTOM_STAFF_POST_VALUE : isKnownPreset ? value : ""
+
+  return (
+    <div className="space-y-2">
+      <Select
+        value={selectValue}
+        onValueChange={(val) => {
+          if (val === CUSTOM_STAFF_POST_VALUE) {
+            setCustomMode(true)
+            if (isKnownPreset) onChange("")
+          } else {
+            setCustomMode(false)
+            onChange(val)
+          }
+        }}
+      >
+        <SelectTrigger className="h-9 bg-card text-xs">
+          <SelectValue placeholder="Select post / designation (e.g. Lab Incharge)" />
+        </SelectTrigger>
+        <SelectContent className="max-h-72">
+          {STAFF_POST_GROUPS.map((group) => (
+            <SelectGroup key={group.category}>
+              <SelectLabel className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                {group.category}
+              </SelectLabel>
+              {group.posts.map((post) => (
+                <SelectItem key={post} value={post} className="text-xs">
+                  {post}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ))}
+          <SelectGroup>
+            <SelectLabel className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Custom
+            </SelectLabel>
+            <SelectItem value={CUSTOM_STAFF_POST_VALUE} className="text-xs font-semibold">
+              Other (Enter custom post)
+            </SelectItem>
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+
+      {customMode && (
+        <Input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Type exact post / designation (e.g. Seminar Hall Incharge)"
+          className="h-9 text-xs"
+        />
+      )}
+    </div>
+  )
+}
 
 export function StaffClient() {
   const { toast } = useToast()
@@ -101,8 +173,9 @@ export function StaffClient() {
   const [createName, setCreateName] = useState("")
   const [createEmail, setCreateEmail] = useState("")
   const [createRole, setCreateRole] = useState<StaffRoleId>("PLACEMENT_OFFICER")
+  const [createPost, setCreatePost] = useState("")
   const [createDepartment, setCreateDepartment] = useState("")
-  const [createPermissions, setCreatePermissions] = useState<StaffPermission[]>(
+  const [createPermissions, setCreatePermissions] = useState<string[]>(
     getStaffRoleMeta("PLACEMENT_OFFICER").defaultPermissions
   )
   const [submitting, setSubmitting] = useState(false)
@@ -114,8 +187,9 @@ export function StaffClient() {
   // Edit Dialog
   const [editingStaff, setEditingStaff] = useState<any | null>(null)
   const [editRole, setEditRole] = useState<StaffRoleId>("PLACEMENT_OFFICER")
+  const [editPost, setEditPost] = useState("")
   const [editDepartment, setEditDepartment] = useState("")
-  const [editPermissions, setEditPermissions] = useState<StaffPermission[]>([])
+  const [editPermissions, setEditPermissions] = useState<string[]>([])
 
   // Delete Dialog
   const [deleteTarget, setDeleteTarget] = useState<any | null>(null)
@@ -125,7 +199,11 @@ export function StaffClient() {
     try {
       if (!silent) setLoading(true)
       const data = await api.get("/admin/staff", { fresh: silent })
-      setStaff(Array.isArray(data) ? data : [])
+      setStaff(
+        Array.isArray(data)
+          ? data.filter((m) => m.staffRole && m.staffRole !== "SUPER_ADMIN")
+          : []
+      )
       setAccessDenied(false)
     } catch (error: any) {
       if (error?.status === 403) {
@@ -168,13 +246,9 @@ export function StaffClient() {
     setEditPermissions(getStaffRoleMeta(roleId).defaultPermissions)
   }
 
-  const togglePermission = (
-    list: StaffPermission[],
-    setList: React.Dispatch<React.SetStateAction<StaffPermission[]>>,
-    perm: StaffPermission
-  ) => {
-    setList((prev) => (prev.includes(perm) ? prev.filter((p) => p !== perm) : [...prev, perm]))
-  }
+  const canCreateStaff = hasStaffActionPermission(currentUser, "manage_staff", "create")
+  const canUpdateStaff = hasStaffActionPermission(currentUser, "manage_staff", "update")
+  const canDeleteStaff = hasStaffActionPermission(currentUser, "manage_staff", "delete")
 
   const handleCreateStaff = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -185,13 +259,15 @@ export function StaffClient() {
         name: createName.trim(),
         email: createEmail.trim(),
         staffRole: createRole,
-        staffDepartment: createRole === "DEPT_COORDINATOR" ? createDepartment : null,
+        staffPost: createPost.trim() || null,
+        staffDepartment: createDepartment.trim() || null,
         staffPermissions: createPermissions,
       })
       toast({ title: "Staff Account Created", description: `${createName} has been added to Placement Staff.` })
       setCreateOpen(false)
       setCreateName("")
       setCreateEmail("")
+      setCreatePost("")
       setCreateDepartment("")
       if (res.credentials) {
         setNewCredentials(res.credentials)
@@ -213,6 +289,7 @@ export function StaffClient() {
     const roleId = (member.staffRole || "SUPER_ADMIN") as StaffRoleId
     setEditingStaff(member)
     setEditRole(roleId)
+    setEditPost(member.staffPost || "")
     setEditDepartment(member.staffDepartment || "")
     const perms = Array.isArray(member.staffPermissions) && member.staffPermissions.length > 0
       ? member.staffPermissions
@@ -227,7 +304,8 @@ export function StaffClient() {
     try {
       await api.patch(`/admin/staff/${editingStaff.id}`, {
         staffRole: editRole,
-        staffDepartment: editRole === "DEPT_COORDINATOR" ? editDepartment : null,
+        staffPost: editPost.trim() || null,
+        staffDepartment: editDepartment.trim() || null,
         staffPermissions: editPermissions,
       })
       toast({ title: "Permissions Updated", description: `${editingStaff.name || editingStaff.email} updated.` })
@@ -281,6 +359,7 @@ export function StaffClient() {
         !q ||
         (m.name || "").toLowerCase().includes(q) ||
         (m.email || "").toLowerCase().includes(q) ||
+        (m.staffPost || "").toLowerCase().includes(q) ||
         (m.staffDepartment || "").toLowerCase().includes(q)
       return matchesRole && matchesSearch
     })
@@ -316,13 +395,14 @@ export function StaffClient() {
   return (
     <div className="space-y-4 pb-8">
       <PageHeader
-        title="Placement Staff & Access"
-        description="Create T&P Officers, CDC Staff, Department Coordinators, and Operations Executives with tailored permissions."
+        title="Staff"
         className="mb-4"
         action={
-          <Button size="sm" onClick={() => setCreateOpen(true)} className="h-9 cursor-pointer">
-            <UserPlus className="mr-1.5 h-3.5 w-3.5" /> Add Placement Staff
-          </Button>
+          canCreateStaff ? (
+            <Button size="sm" onClick={() => setCreateOpen(true)} className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer">
+              <UserPlus className="h-3.5 w-3.5" /> Add Staff
+            </Button>
+          ) : undefined
         }
       />
 
@@ -369,55 +449,33 @@ export function StaffClient() {
         </div>
       </div>
 
+      <DataTableToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search name, email, dept..."
+        inlineFacets={[
+          {
+            id: "role",
+            title: "Role",
+            options: [
+              { label: "All Roles", value: "all" },
+              ...ASSIGNABLE_STAFF_ROLES.map((r) => ({
+                label: r.shortLabel,
+                value: r.id,
+              })),
+            ],
+            value: roleFilter,
+            onChange: setRoleFilter,
+          },
+        ]}
+        onClear={() => {
+          setSearchQuery("")
+          setRoleFilter("all")
+        }}
+      />
+
       {/* Staff Directory Table */}
       <Card className="overflow-hidden py-0 gap-0">
-        <CardHeader className="border-b border-border/60 bg-muted/10 py-3 px-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base font-bold">T&amp;P Staff Directory</CardTitle>
-              <CardDescription className="text-xs">
-                Each staff member only sees the modules enabled for their role.
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search name, email, dept..."
-                  className="pl-9 h-9 w-[220px] text-xs bg-card"
-                />
-              </div>
-              <Select value={roleFilter} onValueChange={setRoleFilter}>
-                <SelectTrigger className="h-9 w-[180px] text-xs bg-card">
-                  <SelectValue placeholder="All Roles" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Roles</SelectItem>
-                  {STAFF_ROLES.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>{r.shortLabel}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {(searchQuery || roleFilter !== "all") && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setSearchQuery("")
-                    setRoleFilter("all")
-                  }}
-                  className="h-9 px-2.5 text-xs font-semibold text-muted-foreground"
-                >
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset
-                </Button>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-
         <CardContent className="p-0">
           {loading ? (
             <div className="p-6">
@@ -448,17 +506,23 @@ export function StaffClient() {
                     const isSuper = !member.staffRole || member.staffRole === "SUPER_ADMIN"
                     const permCount = isSuper
                       ? ALL_STAFF_PERMISSIONS.length
-                      : (member.staffPermissions?.length || 0)
+                      : countEnabledModules(member.staffPermissions)
+                    const noDeleteCount = isSuper ? 0 : countDeleteBlockedModules(member.staffPermissions)
 
                     return (
                       <TableRow key={member.id}>
                         <TableCell>
-                          <div className="font-semibold text-xs text-foreground flex items-center gap-2">
+                          <div className="font-semibold text-xs text-foreground flex flex-wrap items-center gap-1.5">
                             {member.name || "T&P Staff"}
                             {member.id === currentUser?.id && (
                               <Badge variant="outline" className="text-[9px] px-1.5 py-0">You</Badge>
                             )}
                           </div>
+                          {member.staffPost && (
+                            <div className="text-[11px] font-medium text-brown-800 dark:text-amber-400">
+                              {member.staffPost}
+                            </div>
+                          )}
                           <div className="text-[11px] text-muted-foreground font-mono">{member.email}</div>
                         </TableCell>
                         <TableCell>
@@ -475,7 +539,18 @@ export function StaffClient() {
                           )}
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
-                          {isSuper ? "Full System Access" : `${permCount} of ${ALL_STAFF_PERMISSIONS.length} modules`}
+                          {isSuper ? (
+                            "Full System Access"
+                          ) : (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span>{permCount} of {ALL_STAFF_PERMISSIONS.length} modules</span>
+                              {noDeleteCount > 0 && (
+                                <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-500/40 text-amber-700 dark:text-amber-400">
+                                  {noDeleteCount} no-delete
+                                </Badge>
+                              )}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="text-center">
                           {member.isSuspended ? (
@@ -490,42 +565,54 @@ export function StaffClient() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1.5">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openEditDialog(member)}
-                              className="h-8 px-2.5 text-xs font-semibold cursor-pointer"
-                            >
-                              <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Change Access
-                            </Button>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-[190px]">
-                                <DropdownMenuLabel>Access Control</DropdownMenuLabel>
-                                <DropdownMenuItem onClick={() => openEditDialog(member)}>
-                                  <Pencil className="mr-2 h-4 w-4" /> Edit Role &amp; Access
-                                </DropdownMenuItem>
-                                {member.id !== currentUser?.id && (
-                                  <>
-                                    <DropdownMenuItem onClick={() => handleToggleSuspend(member)}>
-                                      <Ban className="mr-2 h-4 w-4" />
-                                      {member.isSuspended ? "Reinstate Access" : "Suspend Access"}
+                            {canUpdateStaff && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openEditDialog(member)}
+                                className="h-8 px-2.5 text-xs font-semibold cursor-pointer"
+                              >
+                                <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Change Access
+                              </Button>
+                            )}
+                            {(canUpdateStaff || canDeleteStaff) && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-[190px]">
+                                  <DropdownMenuLabel>Access Control</DropdownMenuLabel>
+                                  {canUpdateStaff && (
+                                    <DropdownMenuItem onClick={() => openEditDialog(member)}>
+                                      <Pencil className="mr-2 h-4 w-4" /> Edit Role &amp; Access
                                     </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                      className="text-destructive focus:text-destructive focus:bg-destructive/10"
-                                      onClick={() => setDeleteTarget(member)}
-                                    >
-                                      <Trash2 className="mr-2 h-4 w-4" /> Delete Staff
-                                    </DropdownMenuItem>
-                                  </>
-                                )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                                  )}
+                                  {member.id !== currentUser?.id && (
+                                    <>
+                                      {canUpdateStaff && (
+                                        <DropdownMenuItem onClick={() => handleToggleSuspend(member)}>
+                                          <Ban className="mr-2 h-4 w-4" />
+                                          {member.isSuspended ? "Reinstate Access" : "Suspend Access"}
+                                        </DropdownMenuItem>
+                                      )}
+                                      {canDeleteStaff && (
+                                        <>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem
+                                            className="text-destructive focus:text-destructive focus:bg-destructive/10"
+                                            onClick={() => setDeleteTarget(member)}
+                                          >
+                                            <Trash2 className="mr-2 h-4 w-4" /> Delete Staff
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
+                                    </>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -579,11 +666,43 @@ export function StaffClient() {
                 </div>
               </div>
 
+              {/* Post / Designation & Department / Lab */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold uppercase tracking-wider">Post / Designation</Label>
+                  <StaffPostSelect value={createPost} onChange={setCreatePost} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold uppercase tracking-wider">
+                    Department / Lab / Unit
+                  </Label>
+                  {createRole === "DEPT_COORDINATOR" ? (
+                    <Select value={createDepartment} onValueChange={setCreateDepartment}>
+                      <SelectTrigger className="h-9 bg-card text-xs">
+                        <SelectValue placeholder="Select branch" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BRANCH_OPTIONS.map((b) => (
+                          <SelectItem key={b} value={b} className="text-xs">{b}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      value={createDepartment}
+                      onChange={(e) => setCreateDepartment(e.target.value)}
+                      placeholder="e.g. Lab Block B, CS Lab 3, T&P Cell"
+                      className="h-9 text-xs"
+                    />
+                  )}
+                </div>
+              </div>
+
               {/* Staff Role Presets */}
               <div className="space-y-2">
                 <Label className="text-xs font-bold uppercase tracking-wider">Staff Role &amp; Access Level</Label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {STAFF_ROLES.map((role) => {
+                  {ASSIGNABLE_STAFF_ROLES.map((role) => {
                     const selected = createRole === role.id
                     return (
                       <button
@@ -621,23 +740,8 @@ export function StaffClient() {
                 </div>
               )}
 
-              {/* Granular Permissions */}
-              <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase tracking-wider">
-                  Module Permissions ({createPermissions.length} enabled)
-                </Label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-border/70 bg-muted/10 p-3">
-                  {ALL_STAFF_PERMISSIONS.map((perm) => (
-                    <label key={perm.id} className="flex items-center gap-2 text-xs cursor-pointer py-1">
-                      <Checkbox
-                        checked={createPermissions.includes(perm.id)}
-                        onCheckedChange={() => togglePermission(createPermissions, setCreatePermissions, perm.id)}
-                      />
-                      <span>{perm.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+              {/* Granular CRUD Permission Matrix */}
+              <PermissionMatrix permissions={createPermissions} onChange={setCreatePermissions} />
             </div>
 
             <DialogFooter className="p-4 border-t border-border/60 bg-muted/10 shrink-0">
@@ -671,10 +775,40 @@ export function StaffClient() {
 
           <form onSubmit={handleUpdateStaff} className="flex-1 flex flex-col min-h-0">
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              {/* Post / Designation & Department / Lab */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold uppercase tracking-wider">Post / Designation</Label>
+                  <StaffPostSelect key={`post-${editingStaff?.id || "none"}`} value={editPost} onChange={setEditPost} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold uppercase tracking-wider">Department / Lab / Unit</Label>
+                  {editRole === "DEPT_COORDINATOR" ? (
+                    <Select value={editDepartment} onValueChange={setEditDepartment}>
+                      <SelectTrigger className="h-9 bg-card text-xs">
+                        <SelectValue placeholder="Select branch" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BRANCH_OPTIONS.map((b) => (
+                          <SelectItem key={b} value={b} className="text-xs">{b}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Input
+                      value={editDepartment}
+                      onChange={(e) => setEditDepartment(e.target.value)}
+                      placeholder="e.g. Lab Block B, CS Lab 3, T&P Cell"
+                      className="h-9 text-xs"
+                    />
+                  )}
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <Label className="text-xs font-bold uppercase tracking-wider">Staff Role</Label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {STAFF_ROLES.map((role) => {
+                  {ASSIGNABLE_STAFF_ROLES.map((role) => {
                     const selected = editRole === role.id
                     return (
                       <button
@@ -712,22 +846,7 @@ export function StaffClient() {
                 </div>
               )}
 
-              <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase tracking-wider">
-                  Module Permissions ({editPermissions.length} enabled)
-                </Label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-border/70 bg-muted/10 p-3">
-                  {ALL_STAFF_PERMISSIONS.map((perm) => (
-                    <label key={perm.id} className="flex items-center gap-2 text-xs cursor-pointer py-1">
-                      <Checkbox
-                        checked={editPermissions.includes(perm.id)}
-                        onCheckedChange={() => togglePermission(editPermissions, setEditPermissions, perm.id)}
-                      />
-                      <span>{perm.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+              <PermissionMatrix permissions={editPermissions} onChange={setEditPermissions} />
             </div>
 
             <DialogFooter className="p-4 border-t border-border/60 bg-muted/10 shrink-0">
@@ -742,7 +861,7 @@ export function StaffClient() {
 
       {/* Credentials Modal */}
       <Dialog open={credentialsOpen} onOpenChange={setCredentialsOpen}>
-        <DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden">
+        <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0">
           <DialogHeader className="p-6 pb-4 bg-muted/20 border-b border-border/60">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-success/10 text-success border border-success/20 shrink-0">

@@ -333,12 +333,12 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
 
 
  <Tabs defaultValue="overview" className="space-y-4">
- <div className="flex items-center justify-between border-b border-border/60 pb-2">
- <TabsList className="grid w-full grid-cols-2 h-9 p-0.5 sm:inline-flex sm:w-auto">
- <TabsTrigger value="overview" className="px-3 sm:px-4 text-xs font-semibold">Overview</TabsTrigger>
- <TabsTrigger value="students" className="px-3 sm:px-4 text-xs font-semibold">Students ({group._count.students})</TabsTrigger>
- <TabsTrigger value="sessions" className="px-3 sm:px-4 text-xs font-semibold">Sessions ({sessions.length})</TabsTrigger>
- <TabsTrigger value="trainers" className="px-3 sm:px-4 text-xs font-semibold">Trainers ({group.trainers.length})</TabsTrigger>
+ <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+ <TabsList className="w-full sm:w-auto">
+ <TabsTrigger value="overview">Overview</TabsTrigger>
+ <TabsTrigger value="students">Students ({group._count.students})</TabsTrigger>
+ <TabsTrigger value="sessions">Sessions ({sessions.length})</TabsTrigger>
+ <TabsTrigger value="trainers">Trainers ({group.trainers.length})</TabsTrigger>
  </TabsList>
  </div>
 
@@ -706,7 +706,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
 
  {/* Assign Students Modal */}
  <Dialog open={assignStudentOpen} onOpenChange={setAssignStudentOpen}>
- <DialogContent className="sm:max-w-[550px] rounded-md border-border bg-card/95 p-0 overflow-hidden">
+ <DialogContent className="sm:max-w-[550px] max-h-[90dvh] overflow-y-auto rounded-md border-border bg-card/95 p-0">
  <DialogHeader className="p-8 bg-muted/50 border-b border-border">
  <div className="p-3 w-fit rounded-md bg-brown-800/10 border border-brown-800/20 mb-4">
  <Users className="h-6 w-6 text-brown-800" />
@@ -927,7 +927,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  setTrainerSelectorSearch("");
  }
  }}>
- <DialogContent className="sm:max-w-[480px] rounded-md border-border bg-card/95 p-0 overflow-hidden shadow-2xl">
+ <DialogContent className="sm:max-w-[480px] max-h-[90dvh] overflow-y-auto rounded-md border-border bg-card/95 p-0 shadow-2xl">
  <DialogHeader className="p-8 bg-brown-800/5 border-b border-border">
  <div className="p-3 w-fit rounded-sm bg-brown-800/10 border border-brown-800/20 mb-4 transition-transform duration-500">
  <UserPlus className="h-7 w-7 text-brown-800" />
@@ -1063,7 +1063,7 @@ export default function GroupDetailPage({ params }: { params: Promise<{ id: stri
  <div className="flex gap-4 p-5 rounded-md bg-brown-800/5 border border-brown-800/10 items-start">
  <Settings2 className="h-5 w-5 text-brown-800 shrink-0 mt-0.5" />
  <p className="text-[10px] font-bold text-brown-800/80 uppercase tracking-widest leading-relaxed">
- The selected trainer will be granted administrative access to this cohort's performance metrics and session logs.
+ The selected trainer will be granted administrative access to this cohort&apos;s performance metrics and session logs.
  </p>
  </div>
  </div>

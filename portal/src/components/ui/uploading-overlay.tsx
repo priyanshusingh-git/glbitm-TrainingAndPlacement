@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { UploadCloud } from 'lucide-react';
 import { Heading } from '@/components/ui/heading';
@@ -9,12 +9,10 @@ interface UploadingOverlayProps {
   isUploading: boolean;
 }
 
-export function UploadingOverlay({ isUploading }: UploadingOverlayProps) {
-  const [mounted, setMounted] = useState(false);
+const emptySubscribe = () => () => {};
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+export function UploadingOverlay({ isUploading }: UploadingOverlayProps) {
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   if (!isUploading || !mounted) {
     return null;

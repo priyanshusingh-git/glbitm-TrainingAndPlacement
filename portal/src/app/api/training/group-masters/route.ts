@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authorize } from '@/lib/auth-middleware';
+import { authenticate, authorizeStaffPermission } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffPermission(req, 'manage_training');
  if (authResult instanceof NextResponse) return authResult;
 
  try {
@@ -67,7 +67,7 @@ export async function PUT(req: NextRequest) {
  }
 }
 export async function POST(req: NextRequest) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffPermission(req, 'manage_training');
  if (authResult instanceof NextResponse) return authResult;
 
  try {
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffPermission(req, 'manage_training');
  if (authResult instanceof NextResponse) return authResult;
 
  try {

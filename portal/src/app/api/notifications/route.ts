@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authorize } from '@/lib/auth-middleware';
+import { authenticate, authorizeStaffPermission } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { broadcastMessage } from '@/lib/realtime';
 
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffPermission(req, 'send_broadcasts');
   if (authResult instanceof NextResponse) return authResult;
 
   try {

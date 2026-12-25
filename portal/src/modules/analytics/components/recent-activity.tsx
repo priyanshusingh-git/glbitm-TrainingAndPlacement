@@ -33,29 +33,7 @@ const getBgColor = (type: string, iconStr: string) => {
 export function RecentActivity({ activities }: RecentActivityProps) {
  const [filter, setFilter] = useState("all");
 
- const displayActivities = activities && activities.length > 0 ? activities : [
- {
- id: 1,
- type:"placement",
- message:"Amit Kumar placed at CloudNine Tech",
- time: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
- icon:"UserPlus",
- },
- {
- id: 2,
- type:"test",
- message:"Technical Aptitude Test results published",
- time: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
- icon:"FileCheck",
- },
- {
- id: 3,
- type:"company",
- message:"TechCorp India registered for campus drive",
- time: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
- icon:"Building2",
- }
- ];
+ const displayActivities = activities && activities.length > 0 ? activities : [];
 
  const filteredActivities = displayActivities.filter(a => filter ==="all" || a.type === filter);
 

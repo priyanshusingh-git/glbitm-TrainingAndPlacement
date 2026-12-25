@@ -10,13 +10,10 @@ export default function StudentSettingsPage() {
  const { expandOnHover, setExpandOnHover } = useSidebar()
 
  return (
- <div className="flex flex-col gap-8 pb-12 animate-fade-up stagger-1">
- <PageHeader
- title="Settings"
- description="Manage your dashboard preferences."
- />
+ <div className="space-y-4 pb-8">
+ <PageHeader title="Settings" className="mb-4" />
 
- <div className="grid gap-6">
+ <div className="grid gap-4">
  <Card>
  <CardHeader>
  <CardTitle>Interface Settings</CardTitle>

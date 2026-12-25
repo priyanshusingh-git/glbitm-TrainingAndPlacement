@@ -96,7 +96,7 @@ export default function AttendancePage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 container mx-auto py-8 max-w-4xl animate-fade-up">
+      <div className="space-y-6 mx-auto py-4 sm:py-8 max-w-4xl animate-fade-up">
         <div className="flex flex-col gap-2 mb-4">
           <div className="h-8 w-48 animate-pulse rounded bg-muted" />
           <div className="h-4 w-72 animate-pulse rounded bg-muted/60" />
@@ -117,16 +117,16 @@ export default function AttendancePage() {
  const totalCount = students.length;
 
  return (
- <div className="space-y-6 container mx-auto py-8 max-w-4xl">
- <div className="flex items-center gap-4 mb-6">
- <Button variant="ghost" size="icon" onClick={() => router.back()}>
+ <div className="space-y-6 mx-auto py-4 sm:py-8 max-w-4xl">
+ <div className="flex flex-wrap items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
+ <Button variant="ghost" size="icon" className="shrink-0" onClick={() => router.back()}>
  <ArrowLeft className="h-4 w-4" />
  </Button>
- <div>
+ <div className="min-w-0 flex-1">
  <Heading variant="page-title">Mark Attendance</Heading>
  </div>
- <div className="ml-auto flex items-center gap-2">
- <Badge variant="outline" className="px-3 py-1 text-base">
+ <div className="flex shrink-0 items-center gap-2">
+ <Badge variant="outline" className="px-3 py-1 text-sm sm:text-base whitespace-nowrap">
  {presentCount} / {totalCount} Present
  </Badge>
  </div>
@@ -134,14 +134,14 @@ export default function AttendancePage() {
 
  <Card>
  <CardHeader>
- <div className="flex justify-between items-start">
- <div>
+ <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
+ <div className="min-w-0">
  <CardTitle>{session.title}</CardTitle>
  <CardDescription className="flex items-center gap-2 mt-1">
- <Users className="h-3 w-3" /> {primaryGroup ? `${primaryGroup.name} (${primaryGroup.branch} - ${primaryGroup.year})` :"No group assigned"}
+ <Users className="h-3 w-3 shrink-0" /> <span className="truncate">{primaryGroup ? `${primaryGroup.name} (${primaryGroup.branch} - ${primaryGroup.year})` :"No group assigned"}</span>
  </CardDescription>
  </div>
- <div className="flex gap-2">
+ <div className="flex flex-wrap gap-2 shrink-0">
  <Button size="sm" variant="outline" onClick={() => handleMarkAll('Present')} disabled={!canSubmitAttendance}>Mark All Present</Button>
  <Button size="sm" variant="outline" onClick={() => handleMarkAll('Absent')} disabled={!canSubmitAttendance}>Mark All Absent</Button>
  </div>
@@ -155,22 +155,22 @@ export default function AttendancePage() {
  ) : (
  <div className="space-y-2">
  {students.map((student) => (
- <div key={student.id} className="flex items-center justify-between p-3 rounded-md border bg-card hover:bg-accent/5 transition-colors">
- <div className="flex items-center gap-3">
- <Avatar className="h-8 w-8">
+ <div key={student.id} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-3 rounded-md border bg-card hover:bg-accent/5 transition-colors">
+ <div className="flex min-w-0 items-center gap-3">
+ <Avatar className="h-8 w-8 shrink-0">
  <AvatarFallback>{student.name?.charAt(0) || 'S'}</AvatarFallback>
  </Avatar>
- <div>
- <p className="font-medium text-sm">{student.name}</p>
- <p className="text-xs text-muted-foreground">{student.rollNo || 'No Roll No'}</p>
+ <div className="min-w-0">
+ <p className="font-medium text-sm truncate">{student.name}</p>
+ <p className="text-xs text-muted-foreground truncate">{student.rollNo || 'No Roll No'}</p>
  </div>
  </div>
- <div className="flex items-center gap-2">
+ <div className="flex items-center gap-2 shrink-0">
  <Button
  size="sm"
  variant={attendance[student.id] === 'Present' ? 'default' : 'outline'}
  onClick={() => handleMark(student.id, 'Present')}
- className={attendance[student.id] === 'Present' ? 'bg-success hover:bg-success/90' : ''}
+ className={`flex-1 sm:flex-none ${attendance[student.id] === 'Present' ? 'bg-success hover:bg-success/90' : ''}`}
  >
  <Check className="h-4 w-4 mr-1" /> Present
  </Button>
@@ -178,6 +178,7 @@ export default function AttendancePage() {
  size="sm"
  variant={attendance[student.id] === 'Absent' ? 'destructive' : 'outline'}
  onClick={() => handleMark(student.id, 'Absent')}
+ className="flex-1 sm:flex-none"
  >
  <X className="h-4 w-4 mr-1" /> Absent
  </Button>

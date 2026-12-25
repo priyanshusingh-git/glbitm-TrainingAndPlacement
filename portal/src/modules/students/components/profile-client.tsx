@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { api } from "@/lib/api";
 import { cn, getImageUrl } from "@/lib/utils";
 import { useRealtime } from "@/contexts/ably-context";
 import { Heading } from "@/components/ui/heading";
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -1185,10 +1187,30 @@ export default function StudentProfilePage() {
   };
   const removeSkill = (skill: string) => setFormData(p => ({ ...p, skills: p.skills.filter(s => s !== skill) }));
 
-  const [activeTab, setActiveTab] = useState("basic");
+  const searchParams = useSearchParams();
+  const VALID_TABS = ["basic", "academic", "personal", "profiles"] as const;
+  const initialTabParam = searchParams.get("tab");
+  const [activeTab, setActiveTabState] = useState<string>(
+    initialTabParam && (VALID_TABS as readonly string[]).includes(initialTabParam) ? initialTabParam : "basic"
+  );
+
+  const handleTabChange = useCallback((nextTab: string) => {
+    setActiveTabState(nextTab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", nextTab);
+      window.history.replaceState(null, "", url.toString());
+    }
+  }, []);
 
   // ─── Derived State ─────────────────────────────────────────────────────────
   if (loading) return <LoadingProfile />;
+
+  const canAccessAcademicOrPersonal = !!profile?.isBasicInfoLocked;
+  const effectiveActiveTab =
+    !canAccessAcademicOrPersonal && (activeTab === "academic" || activeTab === "personal")
+      ? "basic"
+      : activeTab;
 
   const isLocked = profile?.isProfileLocked;
   const isAcademicLocked = !!isLocked || !!profile?.isAcademicInfoLocked;
@@ -1211,31 +1233,32 @@ export default function StudentProfilePage() {
   const completionScore = completionItems.reduce((sum, item) => sum + (item.done ? item.weight : 0), 0);
 
   return (
-    <div className="space-y-8 pb-16 animate-fade-up">
+    <div className="space-y-4 pb-8">
+      <PageHeader title="My Profile" className="mb-4" />
       {/* ════════════════════════════════════════════════════════════════════════ */}
-      {/* 🏛️ EXECUTIVE INSTITUTIONAL IDENTITY DOSSIER CARD                        */}
+      {/* MODERN IDENTITY HEADER CARD                                              */}
       {/* ════════════════════════════════════════════════════════════════════════ */}
-      <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6 shadow-sm transition-all relative overflow-hidden">
-        {/* Top Institutional Accent Line */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-brown-800 via-amber-500 to-brown-900" />
+      <div className="rounded-lg border border-border/70 bg-card shadow-xs overflow-hidden">
+        {/* Subtle institutional banner strip */}
+        <div className="h-1.5 w-full bg-gradient-to-r from-brown-900 via-brown-800 to-amber-500" />
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          {/* Left: Avatar + Primary Identity */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-5 min-w-0">
-            {/* Avatar with Smooth Hover Edit Overlay + Dropdown Options */}
-            <div className="relative group shrink-0 w-fit">
+        <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-6">
+          {/* Left: Avatar + Identity */}
+          <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
+            {/* Avatar with Dropdown Edit Menu */}
+            <div className="relative group shrink-0">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild disabled={!!isLocked || !!uploading}>
                   <div
                     className={cn(
-                      "relative h-20 w-20 sm:h-22 sm:w-22 rounded-md ring-2 ring-amber-500/30 shadow-md bg-brown-900 overflow-hidden select-none transition-all",
-                      !isLocked && !uploading ? "cursor-pointer group-hover:ring-amber-500/60" : "cursor-default"
+                      "relative h-16 w-16 sm:h-[72px] sm:w-[72px] rounded-lg ring-1 ring-border bg-brown-900 overflow-hidden select-none transition-all",
+                      !isLocked && !uploading ? "cursor-pointer group-hover:ring-2 group-hover:ring-amber-500/60" : "cursor-default"
                     )}
                     title={!isLocked ? "Click to manage photo" : undefined}
                   >
-                    <Avatar className="h-full w-full rounded-md">
+                    <Avatar className="h-full w-full rounded-lg">
                       <AvatarImage src={fullPhotoUrl} className="object-cover" />
-                      <AvatarFallback className="rounded-md bg-gradient-to-br from-brown-800 to-brown-900 text-cream font-display font-bold text-2xl text-amber-100">
+                      <AvatarFallback className="rounded-lg bg-gradient-to-br from-brown-800 to-brown-900 font-display font-bold text-xl text-amber-100">
                         {formData.name
                           ?.split(" ")
                           .map((n: string) => n[0])
@@ -1245,20 +1268,18 @@ export default function StudentProfilePage() {
                       </AvatarFallback>
                     </Avatar>
 
-                    {/* Smooth Hover Edit Overlay */}
                     {!isLocked && !uploading && (
-                      <div className="absolute inset-0 bg-black/55 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-all duration-200 flex flex-col items-center justify-center gap-1 text-cream">
+                      <div className="absolute inset-0 bg-black/55 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex flex-col items-center justify-center gap-0.5 text-cream">
                         <Camera className="h-4 w-4 text-amber-300" />
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-100">Edit</span>
+                        <span className="text-[9px] font-bold uppercase tracking-wider text-amber-100">Edit</span>
                       </div>
                     )}
 
-                    {/* Uploading / Removing State Overlay */}
                     {(uploading || isDeletingPhoto) && (
-                      <div className="absolute inset-0 z-20 bg-brown-900/90 backdrop-blur-[2px] flex flex-col items-center justify-center text-cream animate-in fade-in duration-200">
-                        <Loader2 className="h-5 w-5 animate-spin text-amber-400" />
-                        <span className="text-[9px] font-bold tracking-wider uppercase text-amber-200 mt-1">
-                          {isDeletingPhoto ? "Removing..." : "Uploading..."}
+                      <div className="absolute inset-0 z-20 bg-brown-900/90 backdrop-blur-[2px] flex flex-col items-center justify-center text-cream">
+                        <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+                        <span className="text-[9px] font-bold uppercase tracking-wider text-amber-200 mt-1">
+                          {isDeletingPhoto ? "Removing" : "Saving"}
                         </span>
                       </div>
                     )}
@@ -1266,21 +1287,21 @@ export default function StudentProfilePage() {
                 </DropdownMenuTrigger>
 
                 {!isLocked && !uploading && !isDeletingPhoto && (
-                  <DropdownMenuContent align="start" className="w-48 rounded-md border-border/70 shadow-xl p-1">
+                  <DropdownMenuContent align="start" className="w-44 rounded-md border-border/70 shadow-lg p-1">
                     <DropdownMenuItem
                       onClick={() => document.getElementById("photo-upload")?.click()}
-                      className="flex items-center gap-2.5 text-xs font-semibold cursor-pointer rounded-sm px-3 py-2 text-foreground hover:bg-muted"
+                      className="flex items-center gap-2 text-xs font-medium cursor-pointer rounded-sm px-2.5 py-1.5"
                     >
-                      <Camera className="h-4 w-4 text-amber-600" />
-                      {profile?.photoUrl ? "Upload New Photo" : "Upload Photo"}
+                      <Camera className="h-3.5 w-3.5 text-muted-foreground" />
+                      {profile?.photoUrl ? "Change Photo" : "Upload Photo"}
                     </DropdownMenuItem>
 
                     {profile?.photoUrl && (
                       <DropdownMenuItem
                         onClick={() => setIsDeleteDialogOpen(true)}
-                        className="flex items-center gap-2.5 text-xs font-semibold cursor-pointer rounded-sm px-3 py-2 text-destructive focus:text-destructive hover:bg-destructive/10"
+                        className="flex items-center gap-2 text-xs font-medium cursor-pointer rounded-sm px-2.5 py-1.5 text-destructive focus:text-destructive hover:bg-destructive/10"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                         Remove Photo
                       </DropdownMenuItem>
                     )}
@@ -1289,133 +1310,135 @@ export default function StudentProfilePage() {
               </DropdownMenu>
             </div>
 
-            {/* Name, Verified Status & Enrolment Credentials */}
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Heading variant="page-title" className="text-2xl sm:text-3xl font-extrabold leading-tight">
+            {/* Name, Status & Compact Metadata */}
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-foreground leading-tight truncate">
                   {profile?.name || formData.name || <span className="text-muted-foreground italic font-normal">Student Name</span>}
-                </Heading>
+                </h2>
                 {profile?.isBasicInfoLocked ? (
-                  <Badge variant="outline" className="gap-1 bg-emerald-500/10 text-emerald-700 border-emerald-500/30 text-xs font-bold py-0.5 px-2.5">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  <Badge variant="outline" className="h-5 gap-1 bg-success/10 text-success border-success/25 text-[10px] font-semibold px-2">
+                    <ShieldCheck className="h-3 w-3" />
                     Verified
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-xs text-amber-800 bg-amber-500/10 border-amber-500/20 py-0.5 px-2.5">
-                    Pending Verification
+                  <Badge variant="outline" className="h-5 gap-1 bg-warning/10 text-warning border-warning/25 text-[10px] font-semibold px-2">
+                    Pending
                   </Badge>
                 )}
                 {isLocked && (
-                  <Badge variant="destructive" className="text-[10px] uppercase font-bold tracking-wider gap-1">
+                  <Badge variant="destructive" className="h-5 text-[10px] font-semibold gap-1 px-2">
                     <Lock className="h-3 w-3" /> Locked
                   </Badge>
                 )}
               </div>
 
-              {/* Academic Subtitle */}
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-muted-foreground">
-                <span className="font-semibold text-foreground">
+              {/* Clean Academic Line */}
+              <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="font-medium text-foreground">
                   {(() => {
                     const deg = inferDegreeFromBranch(formData.branch || profile?.branch, formData.course || profile?.course);
                     const b = formData.branch || profile?.branch;
-                    return b ? `${b}${deg.short === "B.Tech" && !b.toLowerCase().includes("engineering") ? " Engineering" : ""}` : deg.short;
+                    return b || deg.short;
                   })()}
                 </span>
-                <span className="opacity-40">•</span>
-                <span>{formData.course || inferDegreeFromBranch(formData.branch || profile?.branch).full}</span>
+                <span className="text-border">·</span>
+                <span>{formData.course || inferDegreeFromBranch(formData.branch || profile?.branch).short}</span>
                 {formData.currentSemester && (
                   <>
-                    <span className="opacity-40">•</span>
-                    <span>Semester {formData.currentSemester}</span>
+                    <span className="text-border">·</span>
+                    <span>Sem {formData.currentSemester}</span>
                   </>
                 )}
-                <span className="opacity-40">•</span>
-                <span>Class of {formData.year || profile?.year || "2027"}</span>
-                {computedOverallCgpa > 0 && (
-                  <>
-                    <span className="opacity-40">•</span>
-                    <span className="inline-flex items-center gap-1.5 font-bold text-amber-800 dark:text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-sm border border-amber-500/20 font-mono text-xs shadow-xs">
-                      <Sparkles className="h-3 w-3 text-amber-600" />
-                      <span>CGPA {computedOverallCgpa.toFixed(2)}</span>
-                      {validSemesterResults.length > 0 && (
-                        <span className="text-[10px] text-muted-foreground font-normal">
-                          ({validSemesterResults.length} Sem{validSemesterResults.length !== 1 ? "s" : ""} Avg)
-                        </span>
-                      )}
-                    </span>
-                  </>
-                )}
-              </div>
+                <span className="text-border">·</span>
+                <span>Batch {formData.year || profile?.year || "2027"}</span>
+              </p>
 
-              {/* Roll Number & Admission ID Pills */}
-              <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5 bg-muted/60 px-2.5 py-1 rounded-sm border border-border/50">
-                  <Award className="h-3.5 w-3.5 text-amber-700" />
-                  Roll: <strong className="text-foreground tracking-wider font-semibold">{formData.rollNo || profile?.rollNo || "—"}</strong>
+              {/* Compact Key Metrics Row */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="inline-flex items-center gap-1 rounded-sm bg-muted/60 border border-border/50 px-2 py-0.5 text-[11px] font-mono text-muted-foreground">
+                  Roll <strong className="text-foreground font-semibold">{formData.rollNo || profile?.rollNo || "—"}</strong>
                 </span>
-                <span className="inline-flex items-center gap-1.5 bg-muted/60 px-2.5 py-1 rounded-sm border border-border/50">
-                  <Fingerprint className="h-3.5 w-3.5 text-amber-700" />
-                  Adm: <strong className="text-foreground tracking-wider font-semibold">{formData.admissionId || profile?.admissionId || "—"}</strong>
+                <span className="inline-flex items-center gap-1 rounded-sm bg-muted/60 border border-border/50 px-2 py-0.5 text-[11px] font-mono text-muted-foreground">
+                  Adm <strong className="text-foreground font-semibold">{formData.admissionId || profile?.admissionId || "—"}</strong>
                 </span>
+                {computedOverallCgpa > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-sm bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-[11px] font-mono font-semibold text-amber-800 dark:text-amber-300 tabular-nums">
+                    CGPA {computedOverallCgpa.toFixed(2)}
+                    {validSemesterResults.length > 0 && (
+                      <span className="font-sans font-normal text-muted-foreground">
+                        ({validSemesterResults.length} sem{validSemesterResults.length !== 1 ? "s" : ""})
+                      </span>
+                    )}
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Right: Placement Readiness & Digital Footprint */}
-          <div className="flex flex-col sm:items-end justify-between gap-3 shrink-0 border-t lg:border-t-0 pt-4 lg:pt-0 border-border/40">
-            {/* Profile Readiness Gauge */}
-            <div className="space-y-1.5 w-full sm:w-56">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Placement Readiness</span>
+          {/* Right: Readiness Meter + Quick Links */}
+          <div className="flex flex-col gap-3 shrink-0 border-t lg:border-t-0 lg:border-l border-border/60 pt-3.5 lg:pt-0 lg:pl-6 lg:w-[270px]">
+            {/* Placement Readiness */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Placement Readiness
+                </span>
                 <span
                   className={cn(
-                    "font-mono font-bold text-sm",
-                    completionScore >= 80 ? "text-emerald-600" : completionScore >= 50 ? "text-amber-700" : "text-destructive"
+                    "font-mono font-bold text-xs tabular-nums",
+                    completionScore >= 80 ? "text-success" : completionScore >= 50 ? "text-warning" : "text-destructive"
                   )}
                 >
                   {completionScore}%
                 </span>
               </div>
-              <Progress
-                value={completionScore}
-                className="h-2 rounded-full [&>div]:bg-[var(--progress-color)]"
-                style={
-                  {
-                    "--progress-color":
-                      completionScore >= 80 ? "#10B981" : completionScore >= 50 ? "#E8A020" : "#EF4444"
-                  } as any
-                }
-              />
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all duration-300",
+                    completionScore >= 80 ? "bg-success" : completionScore >= 50 ? "bg-warning" : "bg-destructive"
+                  )}
+                  style={{ width: `${completionScore}%` }}
+                />
+              </div>
               {completionScore < 100 && (
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-0.5">
-                  <span>Next step:</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const pending = completionItems.find(i => !i.done);
-                      if (pending?.label === "Basic Details") setActiveTab("basic");
-                      else if (pending?.label.includes("Class") || pending?.label.includes("Semester")) setActiveTab("academic");
-                      else if (pending?.label.includes("Contact")) setActiveTab("personal");
-                      else setActiveTab("profiles");
-                    }}
-                    className="text-amber-700 font-semibold underline hover:text-amber-800 transition-colors"
-                  >
-                    + Complete {completionItems.find(i => !i.done)?.label}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pending = completionItems.find(i => !i.done);
+                    if (!pending || pending.label === "Core Identity") {
+                      handleTabChange("basic");
+                    } else if (
+                      pending.label === "Academic Info" ||
+                      pending.label.includes("Class") ||
+                      pending.label.includes("Semester")
+                    ) {
+                      handleTabChange(canAccessAcademicOrPersonal ? "academic" : "basic");
+                    } else if (pending.label.includes("Contact")) {
+                      handleTabChange(canAccessAcademicOrPersonal ? "personal" : "basic");
+                    } else {
+                      handleTabChange("profiles");
+                    }
+                  }}
+                  className="text-[11px] font-semibold text-primary hover:underline transition-opacity cursor-pointer flex items-center gap-1"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  Next: {completionItems.find(i => !i.done)?.label}
+                </button>
               )}
             </div>
 
-            {/* Connected Social Pills */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            {/* Uniform Quick Profile Links */}
+            <div className="flex flex-wrap items-center gap-1.5">
               {formData.linkedinId && (
                 <a
                   href={`https://linkedin.com/in/${formData.linkedinId}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-sm border border-[#0A66C2]/20 bg-[#0A66C2]/10 px-2.5 py-1 text-xs font-semibold text-[#0A66C2] hover:bg-[#0A66C2]/20 transition-all shadow-sm"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-border/70 bg-muted/40 px-2.5 text-[11px] font-medium text-foreground hover:bg-muted transition-colors"
                 >
-                  <Linkedin className="h-3.5 w-3.5" />
+                  <Linkedin className="h-3 w-3 text-muted-foreground" />
                   LinkedIn
                 </a>
               )}
@@ -1424,9 +1447,9 @@ export default function StudentProfilePage() {
                   href={`https://github.com/${formData.githubId}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-sm border border-border/70 bg-muted/60 px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-muted transition-all shadow-sm"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-border/70 bg-muted/40 px-2.5 text-[11px] font-medium text-foreground hover:bg-muted transition-colors"
                 >
-                  <Github className="h-3.5 w-3.5" />
+                  <Github className="h-3 w-3 text-muted-foreground" />
                   GitHub
                 </a>
               )}
@@ -1435,9 +1458,9 @@ export default function StudentProfilePage() {
                   href={`https://leetcode.com/${formData.leetcodeId}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-sm border border-[#FFA116]/20 bg-[#FFA116]/10 px-2.5 py-1 text-xs font-semibold text-[#D97706] hover:bg-[#FFA116]/20 transition-all shadow-sm"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-border/70 bg-muted/40 px-2.5 text-[11px] font-medium text-foreground hover:bg-muted transition-colors"
                 >
-                  <Code2 className="h-3.5 w-3.5" />
+                  <Code2 className="h-3 w-3 text-muted-foreground" />
                   LeetCode
                 </a>
               )}
@@ -1446,18 +1469,18 @@ export default function StudentProfilePage() {
                   href={formData.resumeLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-sm border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-500/20 transition-all shadow-sm"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-success/30 bg-success/10 px-2.5 text-[11px] font-semibold text-success hover:bg-success/20 transition-colors"
                 >
-                  <FileText className="h-3.5 w-3.5 text-emerald-700" />
+                  <FileText className="h-3 w-3" />
                   Resume ↗
                 </a>
               ) : (
                 <button
                   type="button"
-                  onClick={() => setActiveTab("profiles")}
-                  className="inline-flex items-center gap-1 rounded-sm border border-dashed border-border/70 px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground hover:border-border transition-colors"
+                  onClick={() => handleTabChange("profiles")}
+                  className="inline-flex h-7 items-center gap-1 rounded-sm border border-dashed border-border/80 px-2.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors cursor-pointer"
                 >
-                  <FileText className="h-3.5 w-3.5" /> + Add Resume
+                  <FileText className="h-3 w-3" /> + Resume
                 </button>
               )}
             </div>
@@ -1468,49 +1491,43 @@ export default function StudentProfilePage() {
       {/* ════════════════════════════════════════════════════════════════════════ */}
       {/* 🧭 STRUCTURED SECTION TABS                                              */}
       {/* ════════════════════════════════════════════════════════════════════════ */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="w-full h-auto min-h-0 justify-start rounded-md border border-border/70 bg-card p-1 mb-6 flex overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden gap-1 shadow-xs scroll-smooth shrink-0 sm:grid sm:grid-cols-4">
-          {/* Basic Details */}
-          <TabsTrigger
-            value="basic"
-            className="group h-auto flex-1 min-w-[130px] sm:min-w-0 rounded-sm px-3.5 py-2 text-xs font-semibold text-muted-foreground transition-all duration-200 data-[state=active]:bg-brown-800 data-[state=active]:text-cream data-[state=active]:shadow-xs hover:bg-muted/50 hover:text-foreground shrink-0 sm:shrink flex items-center justify-center gap-2"
-          >
-            <User className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
-            <span className="truncate">Basic Details</span>
-          </TabsTrigger>
-
-          {/* Academic Standing */}
-          <TabsTrigger
-            value="academic"
-            disabled={!profile?.isBasicInfoLocked}
-            className="group h-auto flex-1 min-w-[145px] sm:min-w-0 rounded-sm px-3.5 py-2 text-xs font-semibold text-muted-foreground transition-all duration-200 data-[state=active]:bg-brown-800 data-[state=active]:text-cream data-[state=active]:shadow-xs hover:bg-muted/50 hover:text-foreground shrink-0 sm:shrink flex items-center justify-center gap-2 disabled:opacity-40"
-          >
-            <GraduationCap className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
-            <span className="truncate">Academic Standing</span>
-          </TabsTrigger>
-
-          {/* Contact & Family */}
-          <TabsTrigger
-            value="personal"
-            disabled={!profile?.isBasicInfoLocked}
-            className="group h-auto flex-1 min-w-[135px] sm:min-w-0 rounded-sm px-3.5 py-2 text-xs font-semibold text-muted-foreground transition-all duration-200 data-[state=active]:bg-brown-800 data-[state=active]:text-cream data-[state=active]:shadow-xs hover:bg-muted/50 hover:text-foreground shrink-0 sm:shrink flex items-center justify-center gap-2 disabled:opacity-40"
-          >
-            <Phone className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
-            <span className="truncate">Contact &amp; Family</span>
-          </TabsTrigger>
-
-          {/* Online Profiles */}
-          <TabsTrigger
-            value="profiles"
-            className="group h-auto flex-1 min-w-[130px] sm:min-w-0 rounded-sm px-3.5 py-2 text-xs font-semibold text-muted-foreground transition-all duration-200 data-[state=active]:bg-brown-800 data-[state=active]:text-cream data-[state=active]:shadow-xs hover:bg-muted/50 hover:text-foreground shrink-0 sm:shrink flex items-center justify-center gap-2"
-          >
-            <Globe className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
-            <span className="truncate">Online Profiles</span>
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={effectiveActiveTab} onValueChange={handleTabChange} className="w-full space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-border/60 pb-2.5">
+          <TabsList className="w-full sm:w-auto">
+            <TabsTrigger value="basic">
+              <User />
+              <span>Basic Details</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="academic"
+              disabled={!canAccessAcademicOrPersonal}
+              title={!canAccessAcademicOrPersonal ? "Save Basic Details first to unlock" : undefined}
+            >
+              {canAccessAcademicOrPersonal ? <GraduationCap /> : <Lock />}
+              <span>Academic Standing</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="personal"
+              disabled={!canAccessAcademicOrPersonal}
+              title={!canAccessAcademicOrPersonal ? "Save Basic Details first to unlock" : undefined}
+            >
+              {canAccessAcademicOrPersonal ? <Phone /> : <Lock />}
+              <span>Contact &amp; Family</span>
+            </TabsTrigger>
+            <TabsTrigger value="profiles">
+              <Globe />
+              <span>Online Profiles</span>
+            </TabsTrigger>
+          </TabsList>
+          {!canAccessAcademicOrPersonal && (
+            <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+              <Lock className="h-3 w-3" /> Save Basic Details to unlock Academics &amp; Contact tabs
+            </span>
+          )}
+        </div>
 
         {/* ── 1. BASIC DETAILS TAB ─────────────────────────────────────────── */}
-        <TabsContent value="basic" className="space-y-6 animate-in fade-in duration-300">
+        <TabsContent value="basic" className="space-y-4">
           <div className="flex items-center gap-2.5 rounded-md border border-border/70 bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
             <ShieldCheck className="h-4 w-4 shrink-0 text-brown-800 dark:text-amber-400" />
             <span>

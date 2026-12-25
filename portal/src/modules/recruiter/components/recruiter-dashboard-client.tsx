@@ -59,6 +59,18 @@ interface DashboardData {
 
 import { DriveOperationsDrawer } from "@/modules/applications/components/drive-operations-drawer"
 import { RecruiterSlotsFeedbackPanel } from "@/modules/recruiter/components/recruiter-slots-feedback-panel"
+import {
+  CustomizeDashboardDialog,
+  useDashboardPreferences,
+  type DashboardWidgetOption,
+} from "@/components/layout/dashboard/customize-dashboard-dialog"
+
+const RECRUITER_WIDGETS: DashboardWidgetOption[] = [
+  { id: "stats", label: "Recruitment Metrics", description: "Total, ongoing, completed drives, and shortlisted counts." },
+  { id: "drives_tabs", label: "Drives & Shortlists", description: "Active campus drives and recent shortlisted candidates." },
+  { id: "slots_feedback", label: "Slots & Feedback", description: "Schedule slot requests and hiring feedback panel." },
+]
+const RECRUITER_WIDGET_IDS = RECRUITER_WIDGETS.map((w) => w.id)
 
 function getInitials(name: string) {
   return name.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase()
@@ -67,6 +79,7 @@ function getInitials(name: string) {
 export default function RecruiterDashboardClient() {
   const { toast } = useToast()
   const { client: ablyClient } = useRealtime()
+  const prefs = useDashboardPreferences(RECRUITER_WIDGET_IDS)
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [candidateSearch, setCandidateSearch] = useState("")
@@ -110,11 +123,8 @@ export default function RecruiterDashboardClient() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-fade-up">
-        <PageHeader
-          title="Company Dashboard"
-          description="Welcome back to your recruitment workspace."
-        />
+      <div className="space-y-4">
+        <PageHeader title="Company Dashboard" className="mb-4" />
         <LoadingGrid items={4} />
       </div>
     )
@@ -122,8 +132,8 @@ export default function RecruiterDashboardClient() {
 
   if (!data?.company) {
     return (
-      <div className="space-y-6 animate-in fade-in duration-300">
-        <PageHeader title="Recruiter Dashboard" description="Welcome to the recruitment portal." />
+      <div className="space-y-4">
+        <PageHeader title="Recruiter Dashboard" className="mb-4" />
         <Card className="border-border/60">
           <CardContent className="flex flex-col items-center justify-center p-12 text-center">
             <div className="rounded-md bg-amber-500/10 p-4 mb-4">
@@ -140,58 +150,85 @@ export default function RecruiterDashboardClient() {
     )
   }
 
+  const visibleOrderedIds = prefs.order.filter((id) => prefs.isVisible(id))
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-300 pb-12">
-      <PageHeader 
-        title={`Company Dashboard`} 
-        description={`Welcome back to your recruitment workspace for ${data.company.name}.`} 
+    <div className="space-y-4 pb-8">
+      <PageHeader
+        title={data.company.name}
+        className="mb-4"
+        action={
+          <CustomizeDashboardDialog
+            widgets={RECRUITER_WIDGETS}
+            order={prefs.order}
+            hidden={prefs.hidden}
+            saving={prefs.saving}
+            onSave={prefs.save}
+            onReset={prefs.reset}
+          />
+        }
       />
 
-      {/* Stats row */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-border/60">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Drives</CardTitle>
-            <BriefcaseBusiness className="h-4 w-4 text-brown-800" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold font-display">{data.stats.totalDrives}</div>
+      {visibleOrderedIds.length === 0 ? (
+        <Card className="border-dashed border-border/70 bg-muted/15">
+          <CardContent className="p-8 text-center text-xs text-muted-foreground">
+            All dashboard sections are hidden. Click <strong>Customize</strong> above to turn them back on.
           </CardContent>
         </Card>
-        <Card className="border-border/60">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Ongoing Drives</CardTitle>
-            <Clock className="h-4 w-4 text-amber-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold font-display">{data.stats.ongoingDrives}</div>
-          </CardContent>
-        </Card>
-        <Card className="border-border/60">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Completed Drives</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-success" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold font-display">{data.stats.completedDrives}</div>
-          </CardContent>
-        </Card>
-        <Card className="border-border/60 bg-brown-900/5 hover:bg-brown-900/10 transition-colors">
-          <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
-            <CardTitle className="text-sm font-medium text-brown-900">Total Shortlisted</CardTitle>
-            <UserCheck className="h-4 w-4 text-brown-900" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-brown-900 font-display">{data.stats.totalShortlisted}</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Tabs defaultValue="drives" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto bg-card border border-border/70 p-1">
-          <TabsTrigger value="drives" className="truncate font-semibold text-xs">Active Drives ({data.activeDrives.length})</TabsTrigger>
-          <TabsTrigger value="candidates" className="truncate font-semibold text-xs">Recent Shortlists ({data.shortlistedCandidates.length})</TabsTrigger>
-        </TabsList>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {visibleOrderedIds.map((widgetId) => {
+            if (widgetId === "stats") {
+              return (
+                <div key="stats" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Drives</p>
+                      <p className="text-xl font-bold font-display tabular-nums mt-0.5">{data.stats.totalDrives}</p>
+                    </div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:text-amber-400">
+                      <BriefcaseBusiness className="h-4 w-4" />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Ongoing Drives</p>
+                      <p className="text-xl font-bold font-display tabular-nums mt-0.5">{data.stats.ongoingDrives}</p>
+                    </div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                      <Clock className="h-4 w-4" />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Completed Drives</p>
+                      <p className="text-xl font-bold font-display tabular-nums mt-0.5">{data.stats.completedDrives}</p>
+                    </div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-success/10 text-success">
+                      <CheckCircle2 className="h-4 w-4" />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Shortlisted</p>
+                      <p className="text-xl font-bold font-display tabular-nums mt-0.5">{data.stats.totalShortlisted}</p>
+                    </div>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:text-amber-400">
+                      <UserCheck className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+              )
+            }
+            if (widgetId === "drives_tabs") {
+              return (
+                <Tabs key="drives_tabs" defaultValue="drives" className="space-y-4">
+        <div className="border-b border-border/60 pb-2.5">
+          <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto h-auto min-h-0 p-0.5 gap-1">
+            <TabsTrigger value="drives" className="truncate px-3 text-xs font-semibold">Active Drives ({data.activeDrives.length})</TabsTrigger>
+            <TabsTrigger value="candidates" className="truncate px-3 text-xs font-semibold">Recent Shortlists ({data.shortlistedCandidates.length})</TabsTrigger>
+          </TabsList>
+        </div>
         
         <TabsContent value="drives" className="space-y-4 m-0">
           {data.activeDrives.length === 0 ? (
@@ -201,7 +238,7 @@ export default function RecruiterDashboardClient() {
               description="You have no scheduled or ongoing placement drives right now."
             />
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {data.activeDrives.map(drive => (
                 <Card key={drive.id} className="border-border/70 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
                   <div>
@@ -341,24 +378,24 @@ export default function RecruiterDashboardClient() {
                     })
                     .map(app => (
                     <div key={app.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-md border border-border/60 hover:bg-muted/10 transition-colors">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-10 w-10 border border-border/60">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar className="h-10 w-10 shrink-0 border border-border/60">
                           <AvatarFallback className="bg-brown-800/10 text-brown-800 text-xs font-bold">
                             {getInitials(app.student.user.name)}
                           </AvatarFallback>
                         </Avatar>
-                        <div>
-                          <p className="text-sm font-bold text-foreground">{app.student.user.name}</p>
-                          <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-foreground truncate">{app.student.user.name}</p>
+                          <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                             <span className="font-semibold text-foreground/80">{app.student.branch}</span>
-                            <span>•</span>
+                            <span aria-hidden="true">•</span>
                             <span className="font-mono">{app.student.rollNo}</span>
-                            <span>•</span>
-                            <span>{app.student.user.email}</span>
+                            <span aria-hidden="true">•</span>
+                            <span className="break-all">{app.student.user.email}</span>
                           </p>
                         </div>
                       </div>
-                      <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1">
+                      <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1 shrink-0">
                         <Badge
                           variant="outline"
                           className={cn(
@@ -382,8 +419,15 @@ export default function RecruiterDashboardClient() {
           </Card>
         </TabsContent>
       </Tabs>
-
-      <RecruiterSlotsFeedbackPanel mode="recruiter" />
+              )
+            }
+            if (widgetId === "slots_feedback") {
+              return <RecruiterSlotsFeedbackPanel key="slots_feedback" mode="recruiter" />
+            }
+            return null
+          })}
+        </div>
+      )}
 
       {/* Recruiter Drive Operations Workspace */}
       {activeDrive && (

@@ -1,9 +1,18 @@
 "use client"
 
-import React from "react"
+import React, { useState } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { Search, Filter, Download, X, SlidersHorizontal, RotateCcw, Check, Plus, Trash2 } from "lucide-react"
+import {
+  Search,
+  Download,
+  X,
+  SlidersHorizontal,
+  RotateCcw,
+  Plus,
+  Trash2,
+  ArrowUpDown,
+} from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,18 +21,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Badge } from "@/components/ui/badge"
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-  SheetClose,
-} from "@/components/ui/sheet"
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 
 export interface FilterOption {
@@ -37,6 +48,7 @@ export interface FilterFacet {
   options: FilterOption[]
   value: string
   onChange: (value: string) => void
+  allValue?: string
 }
 
 export interface ExtraFilterDefinition {
@@ -60,56 +72,90 @@ interface DataTableToolbarProps {
   searchQuery: string
   onSearchChange: (value: string) => void
   searchPlaceholder?: string
+  /** Rendered inline next to the search input (keep to 1 primary facet for clean layout). */
+  inlineFacets?: FilterFacet[]
+  /** Rendered inside the compact Filters popover. */
   facets?: FilterFacet[]
   extraFilters?: ExtraFilterDefinition[]
   availableExtraFilters?: { id: string; title: string; icon?: React.ReactNode }[]
   onAddExtraFilter?: (id: string) => void
   extraBadges?: ExtraBadgeItem[]
+  filterTitle?: string
+  filterDescription?: string
   onExport?: () => void
+  exportLabel?: string
   onClear?: () => void
   sortOptions?: FilterOption[]
   selectedSort?: string
   onSortChange?: (value: string) => void
+  /** Optional right-aligned controls (e.g. grid/table view toggle). */
+  rightActions?: React.ReactNode
+  className?: string
+}
+
+function getAllVal(facet: FilterFacet) {
+  return facet.allValue ?? "all"
 }
 
 export function DataTableToolbar({
   searchQuery,
   onSearchChange,
   searchPlaceholder = "Search...",
+  inlineFacets = [],
   facets = [],
   extraFilters = [],
   availableExtraFilters = [],
   onAddExtraFilter,
   extraBadges = [],
+  filterTitle = "Filters",
+  filterDescription,
   onExport,
+  exportLabel = "Export",
   onClear,
   sortOptions,
   selectedSort,
   onSortChange,
+  rightActions,
+  className,
 }: DataTableToolbarProps) {
-  const activeFacetsCount = facets.filter(f => f.value && f.value !== "all").length
-  const activeExtrasCount = extraFilters.filter(ef => ef.isActive).length
-  const activeFiltersCount = activeFacetsCount + activeExtrasCount
-  const isFiltered = searchQuery !== "" || activeFiltersCount > 0
+  const [filterOpen, setFilterOpen] = useState(false)
+
+  const activePopoverFacetsCount = facets.filter(
+    (f) => f.value && f.value !== getAllVal(f)
+  ).length
+  const activeInlineFacetsCount = inlineFacets.filter(
+    (f) => f.value && f.value !== getAllVal(f)
+  ).length
+  const activeExtrasCount = extraFilters.filter((ef) => ef.isActive).length
+  const popoverBadgeCount = activePopoverFacetsCount + activeExtrasCount
+  const totalActiveCount =
+    activePopoverFacetsCount + activeInlineFacetsCount + activeExtrasCount
+  const hasAnyActive =
+    searchQuery.trim() !== "" || totalActiveCount > 0 || extraBadges.length > 0
+
+  const hasPopoverFilters =
+    facets.length > 0 || extraFilters.length > 0 || availableExtraFilters.length > 0
+
+  const allFacetsForChips = [...facets]
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div className="flex flex-1 items-center gap-2 w-full flex-wrap sm:flex-nowrap">
-          {/* Search Input with Clear Button */}
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+    <div className={cn("space-y-2", className)}>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        {/* Left: Search + optional inline facet + Filters popover + Sort */}
+        <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0">
+          <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:max-w-[300px] sm:flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={searchPlaceholder}
               value={searchQuery}
               onChange={(event) => onSearchChange(event.target.value)}
-              className="pl-8 pr-8 h-9 text-xs"
+              className="h-8 bg-card pl-8 pr-7 text-xs border-border/80"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange("")}
-                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground focus:outline-none"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus:outline-none cursor-pointer"
                 aria-label="Clear search"
               >
                 <X className="h-3.5 w-3.5" />
@@ -117,100 +163,114 @@ export function DataTableToolbar({
             )}
           </div>
 
-          {/* Advanced Filter Sheet */}
-          {(facets.length > 0 || extraFilters.length > 0 || availableExtraFilters.length > 0) && (
-            <Sheet>
-              <SheetTrigger asChild>
+          {inlineFacets.map((facet) => {
+            const allVal = getAllVal(facet)
+            const isActive = facet.value && facet.value !== allVal
+            return (
+              <Select
+                key={facet.id}
+                value={facet.value}
+                onValueChange={facet.onChange}
+              >
+                <SelectTrigger
+                  className={cn(
+                    "h-8 w-auto min-w-[120px] max-w-[180px] bg-card text-xs border-border/80",
+                    isActive && "border-primary/40 bg-primary/5 font-semibold text-foreground"
+                  )}
+                >
+                  <SelectValue placeholder={facet.title} />
+                </SelectTrigger>
+                <SelectContent className="max-h-60">
+                  {facet.options.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )
+          })}
+
+          {hasPopoverFilters && (
+            <Popover open={filterOpen} onOpenChange={setFilterOpen}>
+              <PopoverTrigger asChild>
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
                   className={cn(
-                    "h-9 gap-1.5 transition-all text-xs font-semibold",
-                    activeFiltersCount > 0
-                      ? "border-brown-800/50 bg-brown-900/5 text-brown-900 dark:border-amber-400/50 dark:bg-amber-400/10 dark:text-amber-300 shadow-xs"
-                      : "border-border/80 bg-card/80 hover:bg-muted text-foreground"
+                    "h-8 gap-1.5 px-2.5 text-xs font-medium bg-card border-border/80 hover:bg-muted cursor-pointer",
+                    popoverBadgeCount > 0 &&
+                      "border-primary/40 bg-primary/5 text-foreground font-semibold"
                   )}
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" />
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
                   <span>Filters</span>
-                  {activeFiltersCount > 0 && (
-                    <Badge className="ml-1 px-1.5 py-0 text-[10px] font-bold bg-brown-900 text-white dark:bg-amber-400 dark:text-brown-950 rounded-full">
-                      {activeFiltersCount}
+                  {popoverBadgeCount > 0 && (
+                    <Badge className="ml-0.5 h-4 min-w-4 rounded-full bg-primary px-1 py-0 text-[10px] font-bold text-primary-foreground">
+                      {popoverBadgeCount}
                     </Badge>
                   )}
                 </Button>
-              </SheetTrigger>
-              <SheetContent className="sm:max-w-md w-full flex flex-col p-0 overflow-hidden bg-background">
-                {/* Header */}
-                <SheetHeader className="px-6 pt-6 pb-4 border-b border-border/60 bg-muted/20">
-                  <div className="space-y-1">
-                    <SheetTitle className="text-base font-bold flex items-center gap-2">
-                      <div className="h-7 w-7 rounded-md bg-brown-900/10 dark:bg-amber-400/10 flex items-center justify-center text-brown-900 dark:text-amber-400 shrink-0">
-                        <SlidersHorizontal className="h-4 w-4" />
-                      </div>
-                      Advanced Directory Filters
-                    </SheetTitle>
-                    <SheetDescription className="text-xs">
-                      Narrow down student records across multiple academic and profile dimensions.
-                    </SheetDescription>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                sideOffset={6}
+                className="w-[310px] sm:w-[340px] p-0 overflow-hidden border-border/80 shadow-lg"
+              >
+                {/* Popover Header */}
+                <div className="flex items-start justify-between gap-2 border-b border-border/60 bg-muted/20 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-foreground">{filterTitle}</p>
+                    {filterDescription && (
+                      <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                        {filterDescription}
+                      </p>
+                    )}
                   </div>
-                  {activeFiltersCount > 0 && (
-                    <div className="flex items-center justify-between pt-2">
-                      <Badge variant="outline" className="text-[10px] font-semibold bg-background border-border text-foreground">
-                        {activeFiltersCount} Filter{activeFiltersCount > 1 ? "s" : ""} Applied
-                      </Badge>
-                      {onClear && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={onClear}
-                          className="h-6 px-2 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-500/10 gap-1"
-                        >
-                          <RotateCcw className="h-3 w-3" /> Reset All
-                        </Button>
-                      )}
-                    </div>
+                  {popoverBadgeCount > 0 && onClear && (
+                    <button
+                      type="button"
+                      onClick={onClear}
+                      className="shrink-0 text-[11px] font-semibold text-destructive hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
                   )}
-                </SheetHeader>
+                </div>
 
-                {/* Scrollable Form Cards */}
-                <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3.5">
-                  {/* Standard Facets */}
-                  {facets.map(facet => {
-                    const isActive = facet.value && facet.value !== "all"
-
+                {/* Scrollable Filter Controls */}
+                <div className="max-h-[60vh] overflow-y-auto px-3.5 py-3 space-y-3">
+                  {facets.map((facet) => {
+                    const allVal = getAllVal(facet)
+                    const isActive = facet.value && facet.value !== allVal
                     return (
-                      <div
-                        key={facet.id}
-                        className={cn(
-                          "p-3.5 rounded-lg border transition-all space-y-2",
-                          isActive
-                            ? "bg-card border-brown-800/40 dark:border-amber-400/40 shadow-xs ring-1 ring-brown-800/10 dark:ring-amber-400/10"
-                            : "bg-card border-border/80"
-                        )}
-                      >
+                      <div key={facet.id} className="space-y-1">
                         <div className="flex items-center justify-between">
-                          <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                          <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                             {facet.title}
                           </Label>
                           {isActive && (
                             <button
                               type="button"
-                              onClick={() => facet.onChange("all")}
-                              className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-0.5"
+                              onClick={() => facet.onChange(allVal)}
+                              className="text-[10px] font-semibold text-destructive hover:underline cursor-pointer"
                             >
                               Reset
                             </button>
                           )}
                         </div>
-
                         <Select value={facet.value} onValueChange={facet.onChange}>
-                          <SelectTrigger className={cn("h-9 text-xs", isActive && "font-semibold text-foreground")}>
+                          <SelectTrigger
+                            className={cn(
+                              "h-8 bg-card text-xs",
+                              isActive && "border-primary/40 font-semibold text-foreground"
+                            )}
+                          >
                             <SelectValue placeholder={`Select ${facet.title}`} />
                           </SelectTrigger>
                           <SelectContent className="max-h-56">
-                            {facet.options.map(opt => (
+                            {facet.options.map((opt) => (
                               <SelectItem key={opt.value} value={opt.value} className="text-xs">
                                 {opt.label}
                               </SelectItem>
@@ -221,19 +281,13 @@ export function DataTableToolbar({
                     )
                   })}
 
-                  {/* Active Custom Extra Filters */}
-                  {extraFilters.map(extra => (
+                  {extraFilters.map((extra) => (
                     <div
                       key={extra.id}
-                      className={cn(
-                        "p-3.5 rounded-lg border transition-all space-y-2.5",
-                        extra.isActive
-                          ? "bg-card border-brown-800/40 dark:border-amber-400/40 shadow-xs ring-1 ring-brown-800/10 dark:ring-amber-400/10"
-                          : "bg-card border-border/80"
-                      )}
+                      className="space-y-1.5 border-t border-border/50 pt-2.5"
                     >
                       <div className="flex items-center justify-between">
-                        <Label className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                        <Label className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                           {extra.icon}
                           <span>{extra.title}</span>
                         </Label>
@@ -242,7 +296,7 @@ export function DataTableToolbar({
                             <button
                               type="button"
                               onClick={extra.onReset}
-                              className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 hover:underline"
+                              className="text-[10px] font-semibold text-destructive hover:underline cursor-pointer"
                             >
                               Reset
                             </button>
@@ -250,19 +304,17 @@ export function DataTableToolbar({
                           <button
                             type="button"
                             onClick={extra.onRemove}
-                            className="text-muted-foreground hover:text-rose-600 p-0.5 rounded transition-colors"
+                            className="rounded p-0.5 text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
                             title="Remove filter"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3 w-3" />
                           </button>
                         </div>
                       </div>
-
                       {extra.render()}
                     </div>
                   ))}
 
-                  {/* Add More Filter Trigger */}
                   {availableExtraFilters.length > 0 && onAddExtraFilter && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -270,22 +322,22 @@ export function DataTableToolbar({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="w-full border-dashed border-border/90 bg-muted/20 hover:bg-muted/60 text-xs font-semibold gap-1.5 h-9 text-foreground"
+                          className="h-8 w-full gap-1.5 border-dashed border-border bg-muted/20 text-xs font-medium hover:bg-muted/60 cursor-pointer"
                         >
-                          <Plus className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" />
-                          Add More Filters
+                          <Plus className="h-3.5 w-3.5 text-muted-foreground" />
+                          Add filter
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="center" className="w-[280px]">
-                        <DropdownMenuLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                          Available Filter Dimensions
+                      <DropdownMenuContent align="center" className="w-[260px]">
+                        <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          More Dimensions
                         </DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         {availableExtraFilters.map((opt) => (
                           <DropdownMenuItem
                             key={opt.id}
                             onClick={() => onAddExtraFilter(opt.id)}
-                            className="text-xs gap-2 cursor-pointer font-medium py-2"
+                            className="cursor-pointer gap-2 py-1.5 text-xs font-medium"
                           >
                             {opt.icon}
                             <span>{opt.title}</span>
@@ -296,49 +348,57 @@ export function DataTableToolbar({
                   )}
                 </div>
 
-                {/* Sticky Footer */}
-                <div className="px-6 py-4 border-t border-border/60 bg-muted/20 flex items-center justify-between gap-3">
+                {/* Popover Footer */}
+                <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/20 px-3.5 py-2">
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     onClick={onClear}
-                    disabled={activeFiltersCount === 0}
-                    className="text-xs font-semibold gap-1.5"
+                    disabled={totalActiveCount === 0}
+                    className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" /> Clear All
+                    <RotateCcw className="h-3 w-3" /> Reset all
                   </Button>
-
-                  <SheetClose asChild>
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="text-xs font-semibold gap-1.5 bg-brown-900 hover:bg-brown-800 text-white dark:bg-amber-500 dark:hover:bg-amber-600 dark:text-neutral-950 shadow-xs ml-auto"
-                    >
-                      <Check className="h-3.5 w-3.5" /> Apply Filters
-                    </Button>
-                  </SheetClose>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setFilterOpen(false)}
+                    className="h-7 px-3 text-xs font-semibold cursor-pointer"
+                  >
+                    Done
+                  </Button>
                 </div>
-              </SheetContent>
-            </Sheet>
+              </PopoverContent>
+            </Popover>
           )}
 
-          {/* Sort Dropdown */}
           {sortOptions && onSortChange && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9 border-border/80 bg-card/80 hover:bg-muted text-xs font-semibold">
-                  Sort
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 px-2.5 text-xs font-medium bg-card border-border/80 hover:bg-muted cursor-pointer"
+                >
+                  <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>Sort</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-[200px]">
-                <DropdownMenuLabel className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Sort Records by</DropdownMenuLabel>
+              <DropdownMenuContent align="start" className="w-[190px]">
+                <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Sort by
+                </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {sortOptions.map((option) => (
                   <DropdownMenuItem
                     key={option.value}
                     onClick={() => onSortChange(option.value)}
-                    className={cn("text-xs cursor-pointer", selectedSort === option.value && "bg-muted font-bold text-foreground")}
+                    className={cn(
+                      "cursor-pointer text-xs",
+                      selectedSort === option.value && "bg-muted font-semibold text-foreground"
+                    )}
                   >
                     {option.label}
                   </DropdownMenuItem>
@@ -346,38 +406,65 @@ export function DataTableToolbar({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+
+          {hasAnyActive && onClear && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onClear}
+              className="h-8 gap-1 px-2 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Reset
+            </Button>
+          )}
         </div>
 
-        {/* Export Button */}
-        {onExport && (
-          <Button variant="outline" size="sm" className="h-9 bg-card/80 hover:bg-muted border-border/80 text-xs font-semibold shrink-0" onClick={onExport}>
-            <Download className="mr-1.5 h-3.5 w-3.5 text-brown-800 dark:text-amber-400" />
-            Export XLSX
-          </Button>
+        {/* Right: optional view switcher + optional Export */}
+        {(rightActions || onExport) && (
+          <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+            {rightActions}
+            {onExport && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onExport}
+                className="h-8 gap-1.5 px-2.5 text-xs font-medium bg-card border-border/80 hover:bg-muted cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 text-muted-foreground" />
+                {exportLabel}
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
-      {/* Active Filter Chips Bar */}
-      {(activeFiltersCount > 0 || extraBadges.length > 0) && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          <span className="text-xs text-muted-foreground font-medium mr-1">Active Filters:</span>
-          {facets.map(facet => {
-            if (facet.value && facet.value !== "all") {
-              const selectedOption = facet.options.find(o => o.value === facet.value)
+      {/* Compact Active Filter Chips (only shown when popover/extra filters are active) */}
+      {(popoverBadgeCount > 0 || extraBadges.length > 0) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {allFacetsForChips.map((facet) => {
+            const allVal = getAllVal(facet)
+            if (facet.value && facet.value !== allVal) {
+              const selectedOption = facet.options.find(
+                (o) => o.value === facet.value
+              )
               return (
                 <Badge
                   key={facet.id}
                   variant="outline"
-                  className="gap-1.5 border-border/80 bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs"
+                  className="h-6 gap-1 border-border/80 bg-card px-2 py-0 text-[11px] font-medium text-foreground"
                 >
-                  <span className="text-muted-foreground text-[11px]">{facet.title}:</span>
-                  <span className="font-semibold">{selectedOption?.label}</span>
+                  <span className="text-muted-foreground">{facet.title}:</span>
+                  <span className="font-semibold">{selectedOption?.label ?? facet.value}</span>
                   <button
                     type="button"
-                    onClick={() => facet.onChange("all")}
-                    className="ml-0.5 rounded-full p-0.5 hover:bg-muted text-muted-foreground hover:text-foreground focus:outline-none transition-colors"
+                    onClick={() => facet.onChange(allVal)}
+                    className="ml-0.5 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none cursor-pointer"
+                    aria-label={`Remove ${facet.title} filter`}
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-2.5 w-2.5" />
                   </button>
                 </Badge>
               )
@@ -385,34 +472,24 @@ export function DataTableToolbar({
             return null
           })}
 
-          {extraBadges.map(eb => (
+          {extraBadges.map((eb) => (
             <Badge
               key={eb.id}
               variant="outline"
-              className="gap-1.5 border-border/80 bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-2xs"
+              className="h-6 gap-1 border-border/80 bg-card px-2 py-0 text-[11px] font-medium text-foreground"
             >
-              <span className="text-muted-foreground text-[11px]">{eb.title}:</span>
+              <span className="text-muted-foreground">{eb.title}:</span>
               <span className="font-semibold">{eb.label}</span>
               <button
                 type="button"
                 onClick={eb.onRemove}
-                className="ml-0.5 rounded-full p-0.5 hover:bg-muted text-muted-foreground hover:text-foreground focus:outline-none transition-colors"
+                className="ml-0.5 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none cursor-pointer"
+                aria-label={`Remove ${eb.title} filter`}
               >
-                <X className="h-3 w-3" />
+                <X className="h-2.5 w-2.5" />
               </button>
             </Badge>
           ))}
-
-          {onClear && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onClear}
-              className="h-6 px-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-500/10 gap-1"
-            >
-              <RotateCcw className="h-3 w-3" /> Reset all
-            </Button>
-          )}
         </div>
       )}
     </div>

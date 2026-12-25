@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticate } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
+import { hasStaffPermission } from '@/lib/staff-permissions';
 
 /**
  * GET /api/search?q=<query>
- * Role-scoped global ERP search across students, training cohorts, drives, and companies.
+ * Role- and staff-permission-scoped global ERP search across students, training cohorts, drives, and companies.
  */
 export async function GET(req: NextRequest) {
   const authResult = await authenticate(req);
@@ -28,8 +29,20 @@ export async function GET(req: NextRequest) {
     const isAdmin = role === 'ADMIN';
     const isTrainer = role === 'TRAINER';
 
+    const staffActor = isAdmin
+      ? await prisma.user.findUnique({
+          where: { id: authResult.id },
+          select: { role: true, staffRole: true, staffPermissions: true },
+        })
+      : null;
+
+    const canSearchStudents = isAdmin && hasStaffPermission(staffActor, 'manage_students');
+    const canSearchGroups = (isAdmin && hasStaffPermission(staffActor, 'manage_training')) || isTrainer;
+    const canSearchDrives = isAdmin ? hasStaffPermission(staffActor, 'manage_drives') : true;
+    const canSearchCompanies = isAdmin && hasStaffPermission(staffActor, 'manage_companies');
+
     const [students, groups, drives, companies] = await Promise.all([
-      isAdmin
+      canSearchStudents
         ? prisma.studentProfile.findMany({
             where: {
               OR: [
@@ -52,7 +65,7 @@ export async function GET(req: NextRequest) {
           })
         : Promise.resolve([]),
 
-      isAdmin || isTrainer
+      canSearchGroups
         ? prisma.trainingGroup.findMany({
             where: {
               OR: [
@@ -75,26 +88,28 @@ export async function GET(req: NextRequest) {
           })
         : Promise.resolve([]),
 
-      prisma.placementDrive.findMany({
-        where: {
-          OR: [
-            { role: { contains: q, mode: 'insensitive' } },
-            { company: { name: { contains: q, mode: 'insensitive' } } },
-            { location: { contains: q, mode: 'insensitive' } },
-          ],
-        },
-        select: {
-          id: true,
-          role: true,
-          status: true,
-          ctc: true,
-          company: { select: { name: true } },
-        },
-        take: 5,
-        orderBy: { date: 'desc' },
-      }),
+      canSearchDrives
+        ? prisma.placementDrive.findMany({
+            where: {
+              OR: [
+                { role: { contains: q, mode: 'insensitive' } },
+                { company: { name: { contains: q, mode: 'insensitive' } } },
+                { location: { contains: q, mode: 'insensitive' } },
+              ],
+            },
+            select: {
+              id: true,
+              role: true,
+              status: true,
+              ctc: true,
+              company: { select: { name: true } },
+            },
+            take: 5,
+            orderBy: { date: 'desc' },
+          })
+        : Promise.resolve([]),
 
-      isAdmin
+      canSearchCompanies
         ? prisma.company.findMany({
             where: {
               OR: [

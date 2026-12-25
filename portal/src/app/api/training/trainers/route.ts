@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authenticate, authorize } from '@/lib/auth-middleware';
+import { authenticate, authorizeStaffAction } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { generateStrongPassword } from '@/lib/password';
-import { sendWelcomeEmail } from '@/services/email.service';
+import { sendTrainerWelcomeEmail } from '@/services/email.service';
 import { logger } from '@/lib/logger';
 import { logAudit } from '@/services/audit.service';
 import { broadcastMessage } from '@/lib/realtime';
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffAction(req, 'manage_trainers', 'create');
   if (authResult instanceof NextResponse) return authResult;
 
   try {
@@ -79,8 +79,13 @@ export async function POST(req: NextRequest) {
       userAgent
     });
 
-    // Send welcome email
-    const emailSent = await sendWelcomeEmail(email, name, password);
+    // Send trainer-specific welcome email
+    const emailSent = await sendTrainerWelcomeEmail({
+      email,
+      name,
+      password,
+      trainerType,
+    });
 
     await broadcastMessage({ channel: 'admin_updates', event: 'trainer_created', payload: { id: trainer.id } }).catch(() => {});
 

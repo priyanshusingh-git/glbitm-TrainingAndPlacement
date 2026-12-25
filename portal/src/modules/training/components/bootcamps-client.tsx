@@ -47,6 +47,8 @@ import { Bootcamp } from "@/types/training";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader } from "@/components/layout/page-header";
+import { DataTableToolbar } from "@/components/layout/dashboard/data-table-toolbar";
+import { Card, CardContent } from "@/components/ui/card";
 
 export default function AdminBootcampsPage() {
   const [bootcamps, setBootcamps] = useState<Bootcamp[]>([]);
@@ -64,6 +66,7 @@ export default function AdminBootcampsPage() {
   const [editingBootcamp, setEditingBootcamp] = useState<any>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     loadBootcamps();
@@ -164,20 +167,70 @@ export default function AdminBootcampsPage() {
     setSelectedGroupIds([]);
   };
 
+  const filteredBootcamps = bootcamps.filter((b: any) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      b.title?.toLowerCase().includes(q) ||
+      b.description?.toLowerCase().includes(q) ||
+      b.assignedGroups?.some((g: any) => g.name?.toLowerCase().includes(q))
+    );
+  });
+
+  const upcomingCount = bootcamps.filter((b) => new Date(b.date) >= new Date()).length;
+
   return (
-    <div className="space-y-6">
-      <PageHeader 
-        title="Bootcamps Management"
-        description="Schedule and manage intensive training programs for student cohorts."
+    <div className="space-y-4 pb-8">
+      <PageHeader
+        title="Bootcamps"
+        className="mb-4"
         action={
-          <Button onClick={handleCreateNew} className="shadow-lg shadow-primary/20">
-            <Plus className="mr-2 h-4 w-4" /> Create Bootcamp
+          <Button size="sm" onClick={handleCreateNew} className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer">
+            <Plus className="h-3.5 w-3.5" /> New Bootcamp
           </Button>
         }
       />
 
+      {/* Compact KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Bootcamps</p>
+            <p className="text-xl font-bold font-display tabular-nums mt-0.5">{bootcamps.length}</p>
+          </div>
+          <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:text-amber-400">
+            <CalendarIcon className="h-4 w-4" />
+          </div>
+        </div>
+        <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Upcoming</p>
+            <p className="text-xl font-bold font-display tabular-nums mt-0.5">{upcomingCount}</p>
+          </div>
+          <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-amber-500/10 text-amber-700 dark:text-amber-400">
+            <CalendarIcon className="h-4 w-4" />
+          </div>
+        </div>
+        <div className="flex items-center justify-between rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs col-span-2 lg:col-span-1">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Completed</p>
+            <p className="text-xl font-bold font-display tabular-nums mt-0.5">{Math.max(0, bootcamps.length - upcomingCount)}</p>
+          </div>
+          <div className="flex h-8 w-8 items-center justify-center rounded-sm bg-success/10 text-success">
+            <Users className="h-4 w-4" />
+          </div>
+        </div>
+      </div>
+
+      <DataTableToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search bootcamp, cohort, or scope..."
+        onClear={() => setSearchQuery("")}
+      />
+
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="sm:max-w-lg p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 border border-brown-800/20 shrink-0">
@@ -291,90 +344,94 @@ export default function AdminBootcampsPage() {
         </DialogContent>
       </Dialog>
 
-      <div className="premium-muted overflow-hidden rounded-md border border-border/60 shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-transparent hover:bg-transparent border-b border-border/60">
-              <TableHead className="font-bold text-foreground py-4">Bootcamp Program</TableHead>
-              <TableHead className="font-bold text-foreground py-4">StartDate</TableHead>
-              <TableHead className="font-bold text-foreground py-4">Aligned Cohorts</TableHead>
-              <TableHead className="font-bold text-foreground py-4">Scope & Objectives</TableHead>
-              <TableHead className="text-right font-bold text-foreground py-4 px-6">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              Array.from({ length: 5 }).map((_, idx) => (
-                <TableRow key={idx} className="border-b border-border/40">
-                  <TableCell className="py-4"><Skeleton className="h-5 w-40" /></TableCell>
-                  <TableCell className="py-4"><Skeleton className="h-4 w-28" /></TableCell>
-                  <TableCell className="py-4"><Skeleton className="h-5 w-24 rounded-full" /></TableCell>
-                  <TableCell className="py-4"><Skeleton className="h-4 w-64" /></TableCell>
-                  <TableCell className="py-4 text-right"><Skeleton className="h-8 w-8 rounded-md ml-auto" /></TableCell>
-                </TableRow>
-              ))
-            ) : bootcamps.length === 0 ? (
+      <Card className="overflow-hidden py-0 gap-0">
+        <CardContent className="p-0 overflow-x-auto">
+          <Table>
+            <TableHeader className="bg-muted/30">
               <TableRow>
-                <TableCell colSpan={5} className="h-48 text-center">
-                  <div className="flex flex-col items-center justify-center gap-2">
-                    <CalendarIcon className="h-8 w-8 text-muted-foreground/20" />
-                    <p className="text-sm font-medium text-muted-foreground">No bootcamps scheduled for the current cycle.</p>
-                  </div>
-                </TableCell>
+                <TableHead>Bootcamp Program</TableHead>
+                <TableHead>Start Date</TableHead>
+                <TableHead>Aligned Cohorts</TableHead>
+                <TableHead>Scope &amp; Objectives</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
-            ) : (
-              bootcamps.map((bootcamp: any) => (
-                <TableRow key={bootcamp.id} className="group hover:bg-brown-800/[0.02] transition-colors border-b border-border/40 last:border-0">
-                  <TableCell className="font-bold text-brown-800 py-5">{bootcamp.title}</TableCell>
-                  <TableCell className="py-5">
-                    <div className="flex items-center gap-2 font-medium text-sm">
-                      <CalendarIcon className="h-3.5 w-3.5 text-brown-800/40" />
-                      {format(new Date(bootcamp.date), "PPP")}
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                Array.from({ length: 5 }).map((_, idx) => (
+                  <TableRow key={idx}>
+                    <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-24 rounded-full" /></TableCell>
+                    <TableCell><Skeleton className="h-4 w-64" /></TableCell>
+                    <TableCell className="text-right"><Skeleton className="h-7 w-7 rounded-md ml-auto" /></TableCell>
+                  </TableRow>
+                ))
+              ) : filteredBootcamps.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-36 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <CalendarIcon className="h-7 w-7 text-muted-foreground/30" />
+                      <p className="text-xs font-medium text-muted-foreground">
+                        {searchQuery ? "No bootcamps match your search." : "No bootcamps scheduled for the current cycle."}
+                      </p>
                     </div>
                   </TableCell>
-                  <TableCell className="py-5">
-                    {bootcamp.assignedGroups?.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {bootcamp.assignedGroups.map((g: any) => (
-                          <div key={g.id} className="flex items-center gap-1.5 bg-brown-800/5 text-brown-800 px-2 py-0.5 rounded-sm text-[10px] font-bold border border-brown-800/10">
-                            <Users className="h-3 w-3 opacity-60" />
-                            {g.name}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-muted-foreground/40 italic text-xs">Unassigned</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="max-w-[300px] text-[13px] text-muted-foreground leading-relaxed py-5" title={bootcamp.description}>
-                    <div className="line-clamp-2">{bootcamp.description}</div>
-                  </TableCell>
-                  <TableCell className="text-right py-5 px-6">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-9 w-9 rounded-sm hover:bg-brown-800/10 transition-colors">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="rounded-md border-border p-2 shadow-lg">
-                        <DropdownMenuItem onClick={() => handleEdit(bootcamp)} className="rounded-sm py-2 px-3 font-medium cursor-pointer">
-                          <Edit className="mr-2 h-4 w-4 text-brown-800" /> Edit Program
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-destructive focus:bg-destructive/10 focus:text-destructive rounded-sm py-2 px-3 font-medium cursor-pointer"
-                          onClick={() => handleDelete(bootcamp.id)}
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" /> Terminate Session
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+              ) : (
+                filteredBootcamps.map((bootcamp: any) => (
+                  <TableRow key={bootcamp.id}>
+                    <TableCell className="font-semibold text-foreground">{bootcamp.title}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap">
+                        <CalendarIcon className="h-3.5 w-3.5" />
+                        {format(new Date(bootcamp.date), "PPP")}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {bootcamp.assignedGroups?.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {bootcamp.assignedGroups.map((g: any) => (
+                            <div key={g.id} className="flex items-center gap-1 bg-muted px-2 py-0.5 rounded-sm text-[10px] font-semibold border border-border/60 text-foreground">
+                              <Users className="h-2.5 w-2.5 text-muted-foreground" />
+                              {g.name}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground italic text-xs">Unassigned</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="max-w-[300px] text-xs text-muted-foreground" title={bootcamp.description}>
+                      <div className="line-clamp-2">{bootcamp.description}</div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 cursor-pointer">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-44">
+                          <DropdownMenuItem onClick={() => handleEdit(bootcamp)} className="text-xs font-medium cursor-pointer gap-2">
+                            <Edit className="h-3.5 w-3.5 text-muted-foreground" /> Edit Program
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-destructive focus:bg-destructive/10 focus:text-destructive text-xs font-medium cursor-pointer gap-2"
+                            onClick={() => handleDelete(bootcamp.id)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Delete
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       <AlertDialog open={!!deleteTargetId} onOpenChange={(open) => { if (!open && !isDeleting) setDeleteTargetId(null); }}>
         <AlertDialogContent>

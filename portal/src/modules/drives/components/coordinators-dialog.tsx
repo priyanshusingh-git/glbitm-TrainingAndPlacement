@@ -527,7 +527,7 @@ export function CoordinatorsDialog({ open, onOpenChange, drives }: CoordinatorsD
 
     {credentials && (
       <Dialog open={!!credentials} onOpenChange={() => setCredentials(null)}>
-        <DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden">
+        <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0">
           <DialogHeader className="p-6 pb-4 bg-muted/20 border-b border-border/60">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-success/10 text-success border border-success/20">

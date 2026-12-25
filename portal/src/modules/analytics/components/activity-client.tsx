@@ -32,8 +32,9 @@ import { LoadingTable } from"@/components/ui/loading-states"
 import { EnhancedEmpty } from"@/components/ui/enhanced-empty"
 import { api } from"@/lib/api"
 import { format } from"date-fns"
-import { cn } from"@/lib/utils"
-import { Heading } from "@/components/ui/heading"
+import { cn } from "@/lib/utils"
+import { PageHeader } from "@/components/layout/page-header"
+import { DataTableToolbar } from "@/components/layout/dashboard/data-table-toolbar"
 
 interface AuditLog {
  id: string
@@ -55,6 +56,8 @@ export default function ActivityClient() {
  const [loading, setLoading] = useState(true)
  const [total, setTotal] = useState(0)
  const [page, setPage] = useState(0)
+ const [searchQuery, setSearchQuery] = useState("")
+ const [actionFilter, setActionFilter] = useState("all")
  const limit = 20
 
  useEffect(() => {
@@ -95,30 +98,60 @@ export default function ActivityClient() {
  }
  }
 
- return (
- <div className="space-y-6">
- <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
- <div>
- <Heading variant="page-title">Activity Log</Heading>
- </div>
- </div>
+ const filteredLogs = logs.filter((log) => {
+   const matchesAction = actionFilter === "all" || log.action === actionFilter
+   const q = searchQuery.trim().toLowerCase()
+   if (!q) return matchesAction
+   return (
+     matchesAction &&
+     (log.action?.toLowerCase().includes(q) ||
+       log.entityType?.toLowerCase().includes(q) ||
+       log.performedBy?.name?.toLowerCase().includes(q) ||
+       log.performedBy?.email?.toLowerCase().includes(q) ||
+       JSON.stringify(log.details || {}).toLowerCase().includes(q))
+   )
+ })
 
- <Card className="border-border/50 shadow-sm">
- <CardHeader className="pb-3 flex flex-row items-center justify-between">
- <div>
- <CardTitle className="text-lg">Platform Activity</CardTitle>
- <CardDescription>All administrative actions across the portal.</CardDescription>
- </div>
- </CardHeader>
- <CardContent className="p-0">
+ return (
+ <div className="space-y-4 pb-8">
+ <PageHeader title="Activity Log" className="mb-4" />
+
+ <DataTableToolbar
+   searchQuery={searchQuery}
+   onSearchChange={setSearchQuery}
+   searchPlaceholder="Search action, user, entity..."
+   inlineFacets={[
+     {
+       id: "action",
+       title: "Action",
+       options: [
+         { label: "All Actions", value: "all" },
+         { label: "Create", value: "CREATE" },
+         { label: "Update", value: "UPDATE" },
+         { label: "Delete", value: "DELETE" },
+         { label: "Lock", value: "LOCK" },
+         { label: "Unlock", value: "UNLOCK" },
+       ],
+       value: actionFilter,
+       onChange: setActionFilter,
+     },
+   ]}
+   onClear={() => {
+     setSearchQuery("")
+     setActionFilter("all")
+   }}
+ />
+
+ <Card className="overflow-hidden py-0 gap-0">
+ <CardContent className="p-0 overflow-x-auto">
  <Table className="border-0 shadow-none rounded-none">
- <TableHeader>
+ <TableHeader className="bg-muted/30">
  <TableRow className="hover:bg-transparent">
  <TableHead>Action</TableHead>
  <TableHead>Performed By</TableHead>
  <TableHead>Entity</TableHead>
  <TableHead>Details</TableHead>
- <TableHead>Date & Time</TableHead>
+ <TableHead>Date &amp; Time</TableHead>
  </TableRow>
  </TableHeader>
  <TableBody>
@@ -128,19 +161,19 @@ export default function ActivityClient() {
  <LoadingTable rows={10} cols={5} />
  </TableCell>
  </TableRow>
- ) : logs.length === 0 ? (
+ ) : filteredLogs.length === 0 ? (
  <TableRow>
  <TableCell colSpan={5} className="h-24 text-center">
  <EnhancedEmpty
  icon={Search}
  title="No activity found"
- description="No administrative actions have been logged yet."
+ description={searchQuery || actionFilter !== "all" ? "No log entries match your current filter." : "No administrative actions have been logged yet."}
  variant="minimal"
  />
  </TableCell>
  </TableRow>
  ) : (
- logs.map((log) => (
+ filteredLogs.map((log) => (
  <TableRow key={log.id}>
  <TableCell>
  <div className="flex items-center gap-2">

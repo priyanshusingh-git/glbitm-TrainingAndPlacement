@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { authorize } from '@/lib/auth-middleware'
+import { authorizeStaffAction } from '@/lib/auth-middleware'
 import prisma from '@/lib/db'
 import { logAudit } from '@/services/audit.service'
 import { logger } from '@/lib/logger'
@@ -8,7 +8,7 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authResult = await authorize(req, ['ADMIN'])
+  const authResult = await authorizeStaffAction(req, 'manage_recruiters', 'delete')
   if (authResult instanceof NextResponse) return authResult
 
   const { id } = await params
@@ -45,7 +45,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authResult = await authorize(req, ['ADMIN'])
+  const authResult = await authorizeStaffAction(req, 'manage_recruiters', 'update')
   if (authResult instanceof NextResponse) return authResult
 
   const { id } = await params

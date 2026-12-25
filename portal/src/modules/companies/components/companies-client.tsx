@@ -6,8 +6,11 @@ import { usePathname, useRouter } from "next/navigation"
 import { startNavigationProgress } from "@/components/layout/navigation-progress"
 import { api } from "@/lib/api"
 import { useRealtime } from "@/contexts/ably-context"
+import { useAuth } from "@/contexts/auth-context"
+import { hasStaffActionPermission } from "@/lib/staff-permissions"
 import { useToast } from "@/hooks/use-toast"
 import { PageHeader } from "@/components/layout/page-header"
+import { DataTableToolbar } from "@/components/layout/dashboard/data-table-toolbar"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -58,7 +61,9 @@ const TIER_OPTIONS = ["Core", "Dream", "Super Dream", "Mass Recruiter"]
 
 export default function CompaniesClient() {
   const { toast } = useToast()
+  const { user: currentUser } = useAuth()
   const { client: ablyClient } = useRealtime()
+  const canCreateCompany = hasStaffActionPermission(currentUser, "manage_companies", "create")
   const router = useRouter()
   const pathname = usePathname()
   const [openingHub, setOpeningHub] = useState<{ from: string; companyId: string } | null>(null)
@@ -186,13 +191,14 @@ export default function CompaniesClient() {
   return (
     <div className="space-y-4 pb-8">
       <PageHeader
-        title="Companies & Recruiters"
-        description="Unified hub for corporate partners, HR contacts, recruiter portal logins, interview panels, and drives."
+        title="Companies"
         className="mb-4"
         action={
-          <Button size="sm" onClick={() => setIsDialogOpen(true)} className="h-9 cursor-pointer">
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Company / Recruiter
-          </Button>
+          canCreateCompany ? (
+            <Button size="sm" onClick={() => setIsDialogOpen(true)} className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer">
+              <Plus className="h-3.5 w-3.5" /> Add Company
+            </Button>
+          ) : undefined
         }
       />
 
@@ -239,53 +245,31 @@ export default function CompaniesClient() {
         </div>
       </div>
 
+      <DataTableToolbar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search company, HR, city..."
+        inlineFacets={[
+          {
+            id: "status",
+            title: "Status",
+            options: [
+              { label: "All Status", value: "all" },
+              { label: "Active", value: "active" },
+              { label: "Inactive", value: "inactive" },
+            ],
+            value: statusFilter,
+            onChange: setStatusFilter,
+          },
+        ]}
+        onClear={() => {
+          setSearchQuery("")
+          setStatusFilter("all")
+        }}
+      />
+
       {/* Unified Directory Table */}
       <Card className="overflow-hidden py-0 gap-0">
-        <CardHeader className="border-b border-border/60 bg-muted/10 py-3 px-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base font-bold">Corporate Partners Directory</CardTitle>
-              <CardDescription className="text-xs">
-                Click any company to manage its HR contacts, recruiter logins, interview panels, and drives.
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search company, HR, city..."
-                  className="pl-9 h-9 w-[220px] text-xs bg-card"
-                />
-              </div>
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-9 w-[130px] text-xs bg-card">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                </SelectContent>
-              </Select>
-              {(searchQuery || statusFilter !== "all") && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setSearchQuery("")
-                    setStatusFilter("all")
-                  }}
-                  className="h-9 px-2.5 text-xs"
-                >
-                  <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reset
-                </Button>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-
         <CardContent className="p-0 overflow-x-auto">
           {loading ? (
             <div className="p-6">
@@ -479,7 +463,7 @@ export default function CompaniesClient() {
 
       {/* Credentials Modal */}
       <Dialog open={!!credentials} onOpenChange={() => setCredentials(null)}>
-        <DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden">
+        <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0">
           <DialogHeader className="p-6 pb-4 bg-muted/20 border-b border-border/60">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-success/10 text-success border border-success/20">

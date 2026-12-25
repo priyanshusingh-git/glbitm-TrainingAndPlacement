@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { authorize } from '@/lib/auth-middleware';
+import { authorize, authorizeStaffAction } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { generateStrongPassword } from '@/lib/password';
-import { sendWelcomeEmail } from '@/services/email.service';
+import { sendRecruiterWelcomeEmail } from '@/services/email.service';
 import { broadcastMessage } from '@/lib/realtime';
 
 export async function GET(req: NextRequest) {
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffAction(req, 'manage_companies', 'create');
   if (authResult instanceof NextResponse) return authResult;
 
   try {
@@ -102,7 +102,13 @@ export async function POST(req: NextRequest) {
         });
         linkedUserId = recruiter.id;
         credentials = { email: cleanEmail, password };
-        await sendWelcomeEmail(cleanEmail, recruiter.name || company.name, password).catch(() => {});
+        await sendRecruiterWelcomeEmail({
+          email: cleanEmail,
+          name: recruiter.name || company.name,
+          password,
+          companyName: company.name,
+          designation: 'Primary HR',
+        }).catch(() => {});
       } else {
         linkedUserId = existingUser.id;
       }

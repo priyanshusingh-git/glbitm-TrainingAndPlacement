@@ -100,7 +100,7 @@ export const adminErpModules = [
     id: "recruiters",
     title: "Corporate & Recruiters",
     subtitle: "Partners & recruiter accounts",
-    href: "/admin/recruiters",
+    href: "/admin/companies",
     iconName: "UserCheck",
     metricKey: "totalRecruiters",
     metricLabel: "accounts",

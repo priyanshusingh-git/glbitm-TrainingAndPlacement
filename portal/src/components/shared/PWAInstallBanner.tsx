@@ -1,23 +1,32 @@
 "use client"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import Image from "next/image"
 import { X, Download } from "lucide-react"
+
+const emptySubscribe = () => () => {}
 
 export function PWAInstallBanner() {
   const [prompt, setPrompt] = useState<any>(null)
   const [dismissed, setDismissed] = useState(false)
-  const [isIOS, setIsIOS] = useState(false)
+  const isIOS = useSyncExternalStore(
+    emptySubscribe,
+    () => /iphone|ipad|ipod/i.test(navigator.userAgent),
+    () => false
+  )
+  const isStandalone = useSyncExternalStore(
+    emptySubscribe,
+    () => window.matchMedia('(display-mode: standalone)').matches,
+    () => false
+  )
 
   useEffect(() => {
-    setIsIOS(/iphone|ipad|ipod/i.test(navigator.userAgent))
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches
-    if (isStandalone) { setDismissed(true); return }
+    if (isStandalone) return
     const handler = (e: any) => { e.preventDefault(); setPrompt(e) }
     window.addEventListener('beforeinstallprompt', handler)
     return () => window.removeEventListener('beforeinstallprompt', handler)
-  }, [])
+  }, [isStandalone])
 
-  if (dismissed || (!prompt && !isIOS)) return null
+  if (dismissed || isStandalone || (!prompt && !isIOS)) return null
 
   return (
     <div className="md:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+8px)] left-4 right-4 z-50 rounded-md border border-border/60 bg-background/98 p-4 shadow-lg backdrop-blur-xl">

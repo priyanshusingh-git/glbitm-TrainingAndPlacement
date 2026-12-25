@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorizeStaffPermission } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { evaluateStudentEligibility } from '@/lib/eligibility';
@@ -15,7 +15,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffPermission(req, 'manage_drives');
   if (authResult instanceof NextResponse) return authResult;
 
   try {

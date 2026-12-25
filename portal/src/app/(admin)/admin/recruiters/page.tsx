@@ -1,11 +1,5 @@
-import { Metadata } from "next"
-import RecruitersClient from "@/modules/recruiters/components/recruiters-client"
-
-export const metadata: Metadata = {
-  title: "Manage Recruiters - GL Bajaj T&P",
-  description: "Create and manage recruiter accounts.",
-}
+import { redirect } from "next/navigation"
 
 export default function RecruitersPage() {
-  return <RecruitersClient />
+  redirect("/admin/companies")
 }

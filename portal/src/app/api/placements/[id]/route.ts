@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorize, authorizeStaffAction } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { logAudit } from '@/services/audit.service';
@@ -97,7 +97,7 @@ export async function PUT(
  req: NextRequest,
  { params }: { params: Promise<{ id: string }> }
 ) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffAction(req, 'manage_drives', 'update');
  if (authResult instanceof NextResponse) return authResult;
 
  const { id } = await params;
@@ -167,7 +167,7 @@ export async function PATCH(
  req: NextRequest,
  { params }: { params: Promise<{ id: string }> }
 ) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffAction(req, 'manage_drives', 'update');
  if (authResult instanceof NextResponse) return authResult;
 
  const { id } = await params;
@@ -218,7 +218,7 @@ export async function DELETE(
  req: NextRequest,
  { params }: { params: Promise<{ id: string }> }
 ) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffAction(req, 'manage_drives', 'delete');
  if (authResult instanceof NextResponse) return authResult;
 
  const { id } = await params;

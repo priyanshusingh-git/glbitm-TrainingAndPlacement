@@ -31,16 +31,13 @@ export default function StudentBootcampsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-8 pb-12 animate-fade-up stagger-1">
-      <PageHeader
-        title="Bootcamps"
-        description="Intensive training programs to accelerate your skills."
-      />
+    <div className="space-y-4 pb-8">
+      <PageHeader title="Bootcamps" className="mb-4" />
 
       {loading ? (
         <LoadingGrid items={6} />
       ) : bootcamps.length > 0 ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {bootcamps.map((bootcamp) => (
             <Card key={bootcamp.id} className="hover:shadow-md transition-shadow">
               <CardHeader>

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorize, authorizeStaffAction } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 
 // GET /api/tests/[id]
@@ -99,7 +99,7 @@ export async function DELETE(
  req: NextRequest,
  { params }: { params: Promise<{ id: string }> }
 ) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffAction(req, 'manage_tests', 'delete');
  if (authResult instanceof NextResponse) return authResult;
 
  try {

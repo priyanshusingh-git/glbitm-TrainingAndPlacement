@@ -1370,15 +1370,22 @@
   width: 100%;
   margin-left: auto;
   margin-right: auto;
-  padding-left: 1.5rem;   /* px-6 */
-  padding-right: 1.5rem;  /* px-6 */
-  max-width: 1600px;      /* Large enough for dashboard, but prevents extreme stretching */
+  padding-left: 1rem;     /* px-4 on mobile */
+  padding-right: 1rem;    /* px-4 on mobile */
+  max-width: 1800px;      /* Maximizes desktop width for wide ERP tables */
  }
 
- @media (min-width: 768px) {
+ @media (min-width: 640px) {
   .page-shell {
-  padding-left: 2rem;   /* px-8 */
-  padding-right: 2rem;  /* px-8 */
+  padding-left: 1.25rem;  /* px-5 on sm+ */
+  padding-right: 1.25rem;
+  }
+ }
+
+ @media (min-width: 1024px) {
+  .page-shell {
+  padding-left: 1.5rem;   /* px-6 on lg+ */
+  padding-right: 1.5rem;
   }
  }
 

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorizeStaffAction, authorizeStaffPermissionAny } from '@/lib/auth-middleware';
 import { logger } from '@/lib/logger';
 import { getStudents, createStudent } from '@/services/student.service';
 
@@ -7,7 +7,7 @@ import { getStudents, createStudent } from '@/services/student.service';
  * GET /api/students - Fetch all students
  */
 export async function GET(req: NextRequest) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffPermissionAny(req, ['manage_students', 'manage_coordinators', 'manage_training', 'manage_drives']);
  if (authResult instanceof NextResponse) return authResult;
 
  try {
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
  * POST /api/students - Create a new student profile and auth account
  */
 export async function POST(req: NextRequest) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffAction(req, 'manage_students', 'create');
  if (authResult instanceof NextResponse) return authResult;
 
  try {

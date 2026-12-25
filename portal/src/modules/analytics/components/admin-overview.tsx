@@ -4,6 +4,7 @@ import Link from "next/link"
 import { Users, UserCheck, TrendingUp, Building2, ArrowUpRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { adminOverviewConfig } from "@/data/dashboard"
+import { getRequiredPermissionForAdminPath, hasStaffPermission } from "@/lib/staff-permissions"
 
 interface AdminOverviewProps {
   overview?: {
@@ -13,14 +14,22 @@ interface AdminOverviewProps {
     activeCompanies: number;
     placementRate?: number;
   }
+  user?: { role?: string; staffRole?: string | null; staffPermissions?: string[] } | null;
 }
 
 const iconMap: Record<string, any> = { Users, UserCheck, TrendingUp, Building2 };
 
-export function AdminOverview({ overview }: AdminOverviewProps) {
+export function AdminOverview({ overview, user }: AdminOverviewProps) {
+  const visibleItems = adminOverviewConfig.filter((config) => {
+    const reqPerm = getRequiredPermissionForAdminPath(config.href);
+    return !reqPerm || !user || hasStaffPermission(user, reqPerm);
+  });
+
+  if (visibleItems.length === 0) return null;
+
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {adminOverviewConfig.map((config) => {
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {visibleItems.map((config) => {
         const IconComponent = iconMap[config.iconName] || Users;
         const rawValue = overview?.[config.key as keyof typeof overview];
         const value = rawValue !== undefined && rawValue !== null
@@ -32,7 +41,7 @@ export function AdminOverview({ overview }: AdminOverviewProps) {
             key={config.key}
             href={config.href}
             className={cn(
-              "group relative flex flex-col justify-between rounded-md border border-border/60 bg-card p-5 shadow-sm transition-all duration-200 hover:bg-card-hover hover:shadow-md",
+              "group relative flex flex-col justify-between rounded-md border border-border/60 bg-card p-3.5 shadow-sm transition-all duration-200 hover:bg-card-hover hover:shadow-md",
               config.hoverClass
             )}
           >
@@ -45,8 +54,8 @@ export function AdminOverview({ overview }: AdminOverviewProps) {
               </div>
             </div>
 
-            <div className="mt-3 flex items-baseline gap-2.5">
-              <span className="font-display text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="font-display text-2xl font-bold tracking-tight text-foreground tabular-nums">
                 {value}
               </span>
               {config.key === "placedStudents" && typeof overview?.placementRate === "number" && (
@@ -56,7 +65,7 @@ export function AdminOverview({ overview }: AdminOverviewProps) {
               )}
             </div>
 
-            <div className="mt-3 flex items-center justify-between border-t border-border/40 pt-2.5 text-xs text-muted-foreground">
+            <div className="mt-2.5 flex items-center justify-between border-t border-border/40 pt-2 text-[11px] text-muted-foreground">
               <span className="truncate font-medium">{config.label}</span>
               <span className="inline-flex items-center gap-0.5 font-semibold text-brown-800 opacity-75 transition-all group-hover:translate-x-0.5 group-hover:opacity-100 dark:text-amber-400">
                 {config.actionLabel}

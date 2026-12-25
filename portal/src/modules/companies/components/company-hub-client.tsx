@@ -297,12 +297,14 @@ export function CompanyHubClient() {
 
       {/* Unified Tabs */}
       <Tabs defaultValue="hr" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="hr">HR &amp; Recruiter Logins ({contacts.length})</TabsTrigger>
-          <TabsTrigger value="panels">Interview Panels ({panels.length})</TabsTrigger>
-          <TabsTrigger value="drives">Drives &amp; Slots ({drives.length})</TabsTrigger>
-          <TabsTrigger value="feedback">Feedback ({feedback.length})</TabsTrigger>
-        </TabsList>
+        <div className="border-b border-border/60 pb-2.5">
+          <TabsList className="w-full sm:w-auto">
+            <TabsTrigger value="hr">HR &amp; Recruiter Logins ({contacts.length})</TabsTrigger>
+            <TabsTrigger value="panels">Interview Panels ({panels.length})</TabsTrigger>
+            <TabsTrigger value="drives">Drives &amp; Slots ({drives.length})</TabsTrigger>
+            <TabsTrigger value="feedback">Feedback ({feedback.length})</TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* HR & Recruiter Logins Tab */}
         <TabsContent value="hr" className="space-y-4">
@@ -529,7 +531,7 @@ export function CompanyHubClient() {
 
       {/* Credentials Modal */}
       <Dialog open={!!credentials} onOpenChange={() => setCredentials(null)}>
-        <DialogContent className="sm:max-w-md p-0 gap-0 overflow-hidden">
+        <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0">
           <DialogHeader className="p-6 pb-4 bg-muted/20 border-b border-border/60">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-success/10 text-success border border-success/20">

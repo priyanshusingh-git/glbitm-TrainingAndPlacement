@@ -57,7 +57,7 @@ export function TrainingCalendar({ sessions }: TrainingCalendarProps) {
  const renderDays = () => {
  const days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
  return (
- <div className="grid grid-cols-7 mb-4">
+ <div className="grid grid-cols-7 mb-2 sm:mb-4">
  {days.map((day, i) => (
  <div key={i} className="text-center text-[9px] font-black uppercase tracking-[0.25em] text-muted-foreground/60 pb-2">
  {day}
@@ -76,7 +76,7 @@ export function TrainingCalendar({ sessions }: TrainingCalendarProps) {
  const allDays = eachDayOfInterval({ start: startDate, end: endDate })
 
  return (
- <div className="grid grid-cols-7 gap-px bg-border/40 border border-border/40 rounded-xl lg:rounded-[2.5rem] overflow-hidden shadow-2xl">
+ <div className="grid grid-cols-7 gap-px bg-border/40 border border-border/40 rounded-md overflow-hidden shadow-md">
  {allDays.map((d, i) => {
  const isSelected = isSameDay(d, selectedDate)
  const isCurrentMonth = isSameMonth(d, monthStart)
@@ -135,27 +135,31 @@ export function TrainingCalendar({ sessions }: TrainingCalendarProps) {
  const selectedDaySessions = sessions.filter(s => isSameDay(new Date(s.date), selectedDate))
 
  return (
- <div className="grid grid-cols-1 lg:grid-cols-4 gap-10 animate-in fade-in duration-700">
- <div className="lg:col-span-3">
+ <div className="grid grid-cols-1 xl:grid-cols-4 gap-6 xl:gap-8 animate-in fade-in duration-700">
+ <div className="xl:col-span-3 min-w-0">
  {renderHeader()}
+ <div className="overflow-x-auto pb-2">
+ <div className="min-w-[560px]">
  {renderDays()}
  {renderCells()}
  </div>
+ </div>
+ </div>
 
- <div className="lg:col-span-1 space-y-8">
- <div className="relative group sticky top-24">
- <div className="absolute -inset-1 bg-gradient-to-b from-primary/20 to-transparent rounded-[2.5rem] blur opacity-25 group-hover:opacity-40 transition duration-1000"></div>
- <Card className="relative bg-card/60 backdrop-blur-2xl border-border/40 shadow-2xl overflow-hidden rounded-[2.5rem]">
- <CardHeader className="bg-muted/20 border-b border-border/40 p-8">
+ <div className="xl:col-span-1 space-y-6 min-w-0">
+ <div className="relative group xl:sticky xl:top-24">
+ <div className="absolute -inset-1 bg-gradient-to-b from-primary/20 to-transparent rounded-md blur opacity-25 group-hover:opacity-40 transition duration-1000"></div>
+ <Card className="relative bg-card/60 backdrop-blur-2xl border-border/40 shadow-md overflow-hidden rounded-md">
+ <CardHeader className="bg-muted/20 border-b border-border/40 p-5 xl:p-6">
  <div className="space-y-2">
  <p className="text-[10px] font-black uppercase tracking-[0.25em] text-brown-800/80">Scheduled Operations</p>
- <CardTitle className="text-xl font-black uppercase tracking-tight flex items-center gap-3">
- <Presentation className="h-6 w-6 text-brown-800" />
+ <CardTitle className="text-lg xl:text-xl font-black uppercase tracking-tight flex items-center gap-2.5">
+ <Presentation className="h-5 w-5 shrink-0 text-brown-800" />
  {format(selectedDate,"MMM dd, yyyy")}
  </CardTitle>
  </div>
  </CardHeader>
- <CardContent className="p-8">
+ <CardContent className="p-5 xl:p-6">
  <div className="space-y-5">
  {selectedDaySessions.length === 0 ? (
  <div className="text-center py-20 bg-muted/5 rounded-[2rem] border border-dashed border-border/40">

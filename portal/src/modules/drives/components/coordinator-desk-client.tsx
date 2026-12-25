@@ -272,12 +272,8 @@ export function CoordinatorDeskClient() {
 
   if (loading) {
     return (
-      <div className="space-y-6 pb-10">
-        <PageHeader
-          title="Coordinator Desk"
-          description="Coordinate campus placement drives, candidate rounds, and venue rosters."
-          className="mb-6"
-        />
+      <div className="space-y-4 pb-8">
+        <PageHeader title="Coordinator Desk" className="mb-4" />
         <LoadingGrid items={4} />
       </div>
     )
@@ -285,12 +281,8 @@ export function CoordinatorDeskClient() {
 
   if (!coordinatorInfo) {
     return (
-      <div className="space-y-6 pb-10">
-        <PageHeader
-          title="Coordinator Desk"
-          description="Student Placement Coordinator Operations"
-          className="mb-6"
-        />
+      <div className="space-y-4 pb-8">
+        <PageHeader title="Coordinator Desk" className="mb-4" />
         <Card className="p-8 text-center">
           <p className="text-sm font-semibold text-foreground">Coordinator privileges required</p>
           <p className="text-xs text-muted-foreground mt-1">
@@ -406,14 +398,16 @@ export function CoordinatorDeskClient() {
             <LoadingGrid items={2} />
           ) : (
             <Tabs defaultValue="pipeline" className="space-y-4">
-              <TabsList>
-                <TabsTrigger value="pipeline">Candidate Pipeline ({applications.length})</TabsTrigger>
-                <TabsTrigger value="panels">Panel &amp; Lab Rosters ({allocationEntries.length})</TabsTrigger>
-                <TabsTrigger value="announce">Drive Announcements</TabsTrigger>
-                {coordinatorInfo.isLead && (
-                  <TabsTrigger value="team">Coordinator Team ({team.length})</TabsTrigger>
-                )}
-              </TabsList>
+              <div className="border-b border-border/60 pb-2.5">
+                <TabsList className="w-full sm:w-auto">
+                  <TabsTrigger value="pipeline">Candidate Pipeline ({applications.length})</TabsTrigger>
+                  <TabsTrigger value="panels">Panel &amp; Lab Rosters ({allocationEntries.length})</TabsTrigger>
+                  <TabsTrigger value="announce">Drive Announcements</TabsTrigger>
+                  {coordinatorInfo.isLead && (
+                    <TabsTrigger value="team">Coordinator Team ({team.length})</TabsTrigger>
+                  )}
+                </TabsList>
+              </div>
 
               <TabsContent value="pipeline" className="space-y-4">
                 <Card className="overflow-hidden py-0 gap-0">
@@ -426,7 +420,7 @@ export function CoordinatorDeskClient() {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search student or roll no..."
-                            className="pl-9 h-9 w-[220px] text-xs bg-card"
+                            className="pl-9 h-9 w-full sm:w-[220px] text-xs bg-card"
                           />
                         </div>
                         <Select value={stageFilter} onValueChange={setStageFilter}>

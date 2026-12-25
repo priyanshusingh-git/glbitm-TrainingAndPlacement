@@ -41,11 +41,8 @@ export default function TrainingPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-8 pb-12 animate-fade-up stagger-1">
-        <PageHeader
-          title="My Training"
-          description="View your training sessions, attendance, and schedules."
-        />
+      <div className="space-y-4 pb-8">
+        <PageHeader title="Training" className="mb-4" />
         <LoadingGrid items={6} />
       </div>
     );
@@ -53,14 +50,17 @@ export default function TrainingPage() {
 
   if (!data || !data.enrolled) {
     return (
-      <div className="flex bg-muted/20 flex-col items-center justify-center p-8 rounded-md mt-8 text-center border-2 border-dashed">
-        <div className="bg-primary/10 p-4 rounded-full mb-4">
-          <BookOpen className="h-8 w-8 text-primary" />
+      <div className="space-y-4 pb-8">
+        <PageHeader title="Training" className="mb-4" />
+        <div className="flex bg-muted/20 flex-col items-center justify-center p-8 rounded-md text-center border border-dashed border-border/80">
+          <div className="bg-primary/10 p-3 rounded-full mb-3">
+            <BookOpen className="h-6 w-6 text-primary" />
+          </div>
+          <Heading variant="section-title" as="h3">Not Enrolled Yet</Heading>
+          <p className="text-xs text-muted-foreground mt-1.5 max-w-md">
+            You have not been assigned to any training group. Please contact the T&amp;P admin if you believe this is a mistake.
+          </p>
         </div>
-        <Heading variant="section-title" as="h3">Not Enrolled Yet</Heading>
-        <p className="text-muted-foreground mt-2 max-w-md">
-          You have not been assigned to any training group. Please contact the T&amp;P admin if you believe this is a mistake.
-        </p>
       </div>
     )
   }
@@ -73,22 +73,22 @@ export default function TrainingPage() {
   }
 
   return (
-    <div className="flex flex-col gap-8 pb-12 animate-fade-up stagger-1">
+    <div className="space-y-4 pb-8">
       <PageHeader
-        title="My Training"
-        description={`${group.name} | ${group.branch} - ${group.year}`}
+        title="Training"
+        className="mb-4"
         action={
-          <div className="bg-primary/10 px-3 py-1.5 rounded-sm text-xs font-bold uppercase tracking-widest text-primary flex items-center gap-2 border border-primary/20">
+          <div className="bg-primary/10 px-2.5 py-1 rounded-sm text-xs font-semibold text-primary flex items-center gap-1.5 border border-primary/20">
             <CheckCircle className="h-3.5 w-3.5" />
-            Attendance: <span className="tabular-nums">{stats.attendancePercentage}%</span>
+            Attendance: <span className="tabular-nums font-bold">{stats.attendancePercentage}%</span>
           </div>
         }
       />
 
       {/* TOP SUMMARY SECTION */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {/* Next Session Card */}
-        <Card className="col-span-2 bg-gradient-to-br from-primary/5 to-transparent border-brown-800/20">
+        <Card className="md:col-span-2 bg-gradient-to-br from-primary/5 to-transparent border-brown-800/20">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-bold uppercase tracking-[0.2em] text-primary flex items-center gap-2">
               <Clock className="h-4 w-4" /> Up Next
@@ -108,7 +108,7 @@ export default function TrainingPage() {
                     {nextSession.type}
                   </Badge>
                 </div>
-                <div className="flex flex-col gap-2 min-w-[140px]">
+                <div className="flex flex-col gap-2 w-full md:w-auto md:min-w-[140px]">
                   {nextSession.mode === 'Online' ? (
                     <Button className="w-full">
                       <Video className="mr-2 h-4 w-4" /> Join Link
@@ -157,37 +157,15 @@ export default function TrainingPage() {
       </div>
 
       {/* SESSIONS LIST */}
-      <Tabs defaultValue="all" className="w-full">
-        <TabsList className="w-full sm:w-auto h-auto min-h-0 justify-start rounded-md border border-border/70 bg-card p-1 mb-6 flex overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden gap-1 shadow-xs scroll-smooth">
-          <TabsTrigger
-            value="all"
-            className="group h-auto rounded-sm px-4 py-2 text-xs font-semibold text-muted-foreground transition-all duration-200 data-[state=active]:bg-brown-800 data-[state=active]:text-cream data-[state=active]:shadow-xs hover:bg-muted/50 hover:text-foreground flex items-center justify-center gap-2"
-          >
-            <BookOpen className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
-            <span>All Sessions</span>
-          </TabsTrigger>
-          <TabsTrigger
-            value="technical"
-            className="group h-auto rounded-sm px-4 py-2 text-xs font-semibold text-muted-foreground transition-all duration-200 data-[state=active]:bg-brown-800 data-[state=active]:text-cream data-[state=active]:shadow-xs hover:bg-muted/50 hover:text-foreground flex items-center justify-center gap-2"
-          >
-            <FileText className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
-            <span>Technical</span>
-          </TabsTrigger>
-          <TabsTrigger
-            value="aptitude"
-            className="group h-auto rounded-sm px-4 py-2 text-xs font-semibold text-muted-foreground transition-all duration-200 data-[state=active]:bg-brown-800 data-[state=active]:text-cream data-[state=active]:shadow-xs hover:bg-muted/50 hover:text-foreground flex items-center justify-center gap-2"
-          >
-            <Users className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
-            <span>Aptitude</span>
-          </TabsTrigger>
-          <TabsTrigger
-            value="verbal"
-            className="group h-auto rounded-sm px-4 py-2 text-xs font-semibold text-muted-foreground transition-all duration-200 data-[state=active]:bg-brown-800 data-[state=active]:text-cream data-[state=active]:shadow-xs hover:bg-muted/50 hover:text-foreground flex items-center justify-center gap-2"
-          >
-            <Clock className="h-4 w-4 shrink-0 text-muted-foreground group-data-[state=active]:text-amber-300 transition-colors" />
-            <span>Verbal</span>
-          </TabsTrigger>
-        </TabsList>
+      <Tabs defaultValue="all" className="w-full space-y-4">
+        <div className="border-b border-border/60 pb-2.5">
+          <TabsList className="w-full sm:w-auto h-auto min-h-0 justify-start p-0.5 flex overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden gap-1">
+            <TabsTrigger value="all" className="px-3 text-xs font-semibold">All Sessions</TabsTrigger>
+            <TabsTrigger value="technical" className="px-3 text-xs font-semibold">Technical</TabsTrigger>
+            <TabsTrigger value="aptitude" className="px-3 text-xs font-semibold">Aptitude</TabsTrigger>
+            <TabsTrigger value="verbal" className="px-3 text-xs font-semibold">Verbal</TabsTrigger>
+          </TabsList>
+        </div>
 
         {['all', 'technical', 'aptitude', 'verbal'].map((tab) => (
           <TabsContent key={tab} value={tab} className="space-y-4">
@@ -202,9 +180,9 @@ export default function TrainingPage() {
                       <span className="text-xs font-semibold uppercase text-muted-foreground">{format(new Date(session.date), "MMM")}</span>
                       <span className="text-lg font-bold tabular-nums">{format(new Date(session.date), "d")}</span>
                     </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-semibold">{session.title}</h4>
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="font-semibold break-words">{session.title}</h4>
                         {isPast && (
                           <Badge 
                             variant={isPresent ? "default" : "destructive"} 
@@ -222,7 +200,7 @@ export default function TrainingPage() {
                           </Badge>
                         )}
                       </div>
-                      <p className="text-sm text-muted-foreground flex items-center gap-2">
+                      <p className="text-sm text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span>{session.type}</span> •
                         <span>{session.trainer.name}</span> •
                         <span className="tabular-nums">{session.startTime ? format(new Date(session.startTime), "h:mm a") : "TBD"}</span>

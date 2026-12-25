@@ -7,7 +7,7 @@ import { logAudit } from '@/services/audit.service';
 import { broadcastMessage } from '@/lib/realtime';
 import { generateStrongPassword } from '@/lib/password';
 import { inferDegreeFromBranch } from '@/data/programs';
-import { sendWelcomeEmail } from '@/services/email.service';
+import { sendCoordinatorWelcomeEmail } from '@/services/email.service';
 
 /**
  * GET /api/placements/coordinators - List all Student Placement Coordinators and their assigned drives
@@ -149,22 +149,29 @@ export async function POST(req: NextRequest) {
 
       student = created;
       credentials = { email, password: tempPassword };
-      await sendWelcomeEmail(email, name, tempPassword).catch(() => {});
+      await sendCoordinatorWelcomeEmail({
+        email,
+        name,
+        password: tempPassword,
+        coordinatorRole: coordinatorRole || 'Drive Coordinator',
+        driveCount: Array.isArray(driveIds) ? driveIds.length : 0,
+      }).catch(() => {});
     } else {
       if (!inputStudentId) {
         return NextResponse.json({ error: 'studentId is required' }, { status: 400 });
       }
 
-      student = await prisma.studentProfile.findUnique({
+      const existingStudent = await prisma.studentProfile.findUnique({
         where: { id: inputStudentId },
-        select: { id: true, userId: true, name: true },
+        select: { id: true, userId: true, name: true, user: { select: { email: true } } },
       });
 
-      if (!student) {
+      if (!existingStudent) {
         return NextResponse.json({ error: 'Student not found' }, { status: 404 });
       }
+      student = existingStudent;
 
-      const resolvedStudentId = student.id;
+      const resolvedStudentId = existingStudent.id;
       await prisma.$transaction(async (tx) => {
         await tx.studentProfile.update({
           where: { id: resolvedStudentId },
@@ -190,6 +197,15 @@ export async function POST(req: NextRequest) {
           }
         }
       });
+
+      if (existingStudent.user?.email) {
+        await sendCoordinatorWelcomeEmail({
+          email: existingStudent.user.email,
+          name: existingStudent.name || 'Coordinator',
+          coordinatorRole: coordinatorRole || 'Drive Coordinator',
+          driveCount: Array.isArray(driveIds) ? driveIds.length : 0,
+        }).catch(() => {});
+      }
     }
 
     const studentId = student.id;

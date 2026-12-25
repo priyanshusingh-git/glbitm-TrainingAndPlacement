@@ -2,13 +2,15 @@
 
 import { useEffect, useState, useMemo } from"react"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useAuth } from "@/contexts/auth-context"
+import { hasStaffActionPermission } from "@/lib/staff-permissions"
 import { startNavigationProgress } from "@/components/layout/navigation-progress"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from"@/components/ui/card"
 import { Badge } from"@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Heading } from "@/components/ui/heading"
 import { Input } from"@/components/ui/input"
-import { Search, Filter, MoreHorizontal, User, UserPlus, GraduationCap, BookOpen, Shield, Download, Upload, Plus, FileSpreadsheet, Send, SearchCode, Loader2, Mail, Phone, Calendar, MapPin, Building, Trash2, Edit, Pencil, Eye, CheckCircle2, XCircle, AlertCircle, AlertTriangle, Info, Lock, Unlock, ShieldAlert, ScrollText, Award, FileText, ExternalLink, Briefcase, Globe, Code, Sparkles, Layers } from"lucide-react"
+import { Search, Filter, MoreHorizontal, ChevronDown, User, UserPlus, GraduationCap, BookOpen, Shield, Download, Upload, Plus, FileSpreadsheet, Send, SearchCode, Loader2, Mail, Phone, Calendar, MapPin, Building, Trash2, Edit, Pencil, Eye, CheckCircle2, XCircle, AlertCircle, AlertTriangle, Info, Lock, Unlock, ShieldAlert, ScrollText, Award, FileText, ExternalLink, Briefcase, Globe, Code, Sparkles, Layers } from"lucide-react"
 import { LoadingTable } from"@/components/ui/loading-states"
 import { EmptyState } from"@/components/ui/empty-state"
 import { DataTableToolbar } from"@/components/layout/dashboard/data-table-toolbar"
@@ -98,7 +100,7 @@ export default function StudentsClient() {
  const router = useRouter()
  const searchParams = useSearchParams()
  const [students, setStudents] = useState<any[]>([])
- const [itemsPerPage, setItemsPerPage] = useState<number |"all">(8)
+ const [itemsPerPage, setItemsPerPage] = useState<number |"all">(15)
  const [currentPage, setCurrentPage] = useState(1)
  const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
@@ -109,7 +111,11 @@ export default function StudentsClient() {
   const [lockFilter, setLockFilter] = useState("all")
   const [sortBy, setSortBy] = useState("name-asc")
   const { toast } = useToast()
+  const { user: currentUser } = useAuth()
   const { client: ablyClient } = useRealtime()
+  const canCreateStudent = hasStaffActionPermission(currentUser, "manage_students", "create")
+  const canUpdateStudent = hasStaffActionPermission(currentUser, "manage_students", "update")
+  const canDeleteStudent = hasStaffActionPermission(currentUser, "manage_students", "delete")
 
   // Dynamic Additional Filters State (added on-demand)
   const [activeExtraFilters, setActiveExtraFilters] = useState<string[]>([])
@@ -201,6 +207,7 @@ export default function StudentsClient() {
   // Edit student state
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null)
   const [editOpen, setEditOpen] = useState(false)
+  const [promoteOpen, setPromoteOpen] = useState(false)
 
  // Delete student state
  const [deleteConfirmation, setDeleteConfirmation] = useState<{ open: boolean, id: string | null, name: string | null, admissionId: string | null }>({
@@ -899,17 +906,46 @@ export default function StudentsClient() {
       <PageHeader
         title="Manage Students"
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setBulkLockOpen(true)}
-              className="h-8 px-2.5 text-xs font-semibold gap-1.5 border-border/80 bg-card text-foreground cursor-pointer"
-            >
-              <Lock className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" />
-              Locks
-            </Button>
-            <PromoteStudentsDialog branches={BRANCHES} onSuccess={fetchStudents} />
+          <div className="flex items-center gap-2">
+            {canUpdateStudent && (
+              <>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5 px-2.5 text-xs font-medium border-border/80 bg-card text-foreground cursor-pointer"
+                    >
+                      Actions
+                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem
+                      onClick={() => setBulkLockOpen(true)}
+                      className="cursor-pointer gap-2 text-xs font-medium"
+                    >
+                      <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                      Section Locks
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => setPromoteOpen(true)}
+                      className="cursor-pointer gap-2 text-xs font-medium"
+                    >
+                      <GraduationCap className="h-3.5 w-3.5 text-muted-foreground" />
+                      Promote Cohort
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <PromoteStudentsDialog
+                  branches={BRANCHES}
+                  onSuccess={fetchStudents}
+                  open={promoteOpen}
+                  onOpenChange={setPromoteOpen}
+                  hideTrigger
+                />
+              </>
+            )}
             <Dialog
               open={createOpen}
               onOpenChange={(open) => {
@@ -921,11 +957,13 @@ export default function StudentsClient() {
                 }
               }}
             >
-              <DialogTrigger asChild>
-                <Button size="sm" className="h-8 px-3 text-xs font-semibold shadow-sm shadow-primary/20">
-                  <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Students
-                </Button>
-              </DialogTrigger>
+              {canCreateStudent && (
+                <DialogTrigger asChild>
+                  <Button size="sm" className="h-8 px-3 text-xs font-semibold shadow-sm shadow-primary/20">
+                    <Plus className="mr-1.5 h-3.5 w-3.5" /> Add Students
+                  </Button>
+                </DialogTrigger>
+              )}
               <DialogContent className="max-w-[calc(100vw-2rem)] md:max-w-2xl max-h-[90vh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
                 <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
                   <div className="flex items-center gap-3">
@@ -1115,41 +1153,46 @@ export default function StudentsClient() {
         <DataTableToolbar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          searchPlaceholder="Search by name, ID, roll no or email..."
-          facets={[
+          searchPlaceholder="Search name, ID, roll no or email..."
+          filterTitle="Student Filters"
+          filterDescription="Filter by semester, year, standing, and lock state."
+          exportLabel="Export XLSX"
+          inlineFacets={[
             {
-              id: 'branch',
-              title: 'Branch',
+              id: "branch",
+              title: "Branch",
               options: [
                 { label: "All Branches", value: "all" },
-                ...BRANCHES.map(b => ({ label: b, value: b }))
+                ...BRANCHES.map((b) => ({ label: b, value: b })),
               ],
               value: branchFilter,
-              onChange: setBranchFilter
+              onChange: setBranchFilter,
             },
+          ]}
+          facets={[
             {
-              id: 'semester',
-              title: 'Current Semester',
+              id: "semester",
+              title: "Current Semester",
               options: [
                 { label: "All Semesters", value: "all" },
-                ...getSemesterOptions().map(s => ({ label: `Semester ${s}`, value: s.toString() }))
+                ...getSemesterOptions().map((s) => ({ label: `Semester ${s}`, value: s.toString() })),
               ],
               value: semesterFilter,
-              onChange: setSemesterFilter
+              onChange: setSemesterFilter,
             },
             {
-              id: 'year',
-              title: 'Graduation Year',
+              id: "year",
+              title: "Graduation Year",
               options: [
                 { label: "All Years", value: "all" },
-                ...getYearOptions().map(y => ({ label: `Year ${y}`, value: y }))
+                ...getYearOptions().map((y) => ({ label: `Year ${y}`, value: y })),
               ],
               value: yearFilter,
-              onChange: setYearFilter
+              onChange: setYearFilter,
             },
             {
-              id: 'status',
-              title: 'Academic & Placement',
+              id: "status",
+              title: "Academic & Placement",
               options: [
                 { label: "All Status", value: "all" },
                 { label: "Eligible (≥ 7.0 CGPA)", value: "eligible" },
@@ -1158,22 +1201,22 @@ export default function StudentsClient() {
                 { label: "Active Backlogs (> 0)", value: "has-backlogs" },
                 { label: "Clean Record (0 Backlogs)", value: "no-backlogs" },
                 { label: "Placed / Offered", value: "placed" },
-                { label: "Unplaced", value: "unplaced" }
+                { label: "Unplaced", value: "unplaced" },
               ],
               value: statusFilter,
-              onChange: setStatusFilter
+              onChange: setStatusFilter,
             },
             {
-              id: 'lock',
-              title: 'Profile Lock State',
+              id: "lock",
+              title: "Profile Lock State",
               options: [
                 { label: "All Profiles", value: "all" },
                 { label: "Locked Profiles", value: "locked" },
-                { label: "Unlocked Profiles", value: "unlocked" }
+                { label: "Unlocked Profiles", value: "unlocked" },
               ],
               value: lockFilter,
-              onChange: setLockFilter
-            }
+              onChange: setLockFilter,
+            },
           ]}
           extraFilters={extraFiltersConfig}
           availableExtraFilters={availableExtraFilters}
@@ -1211,119 +1254,109 @@ export default function StudentsClient() {
         />
 
         {/* Quick Filter Presets Bar */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="text-[11px] font-semibold text-muted-foreground mr-1 flex items-center gap-1">
-            <Filter className="h-3 w-3" /> Quick Presets:
-          </span>
-
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => { setStatusFilter("all"); setLockFilter("all"); }}
             className={cn(
-              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              "px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors flex items-center gap-1 cursor-pointer",
               statusFilter === "all" && lockFilter === "all"
-                ? "bg-brown-900 text-white border-brown-900 dark:bg-amber-400 dark:text-brown-950 dark:border-amber-400 shadow-xs"
-                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            All Students
-            <span className="text-[10px] opacity-80 font-mono">({filterStats.total})</span>
+            All <span className="opacity-75 font-mono">({filterStats.total})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setStatusFilter(statusFilter === "eligible" ? "all" : "eligible")}
             className={cn(
-              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              "px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors flex items-center gap-1 cursor-pointer",
               statusFilter === "eligible"
-                ? "bg-brown-900 text-white border-brown-900 dark:bg-amber-400 dark:text-brown-950 dark:border-amber-400 shadow-xs"
-                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            <Award className="h-3 w-3 text-amber-700 dark:text-amber-400" /> Eligible (≥7.0 CGPA)
-            <span className="text-[10px] opacity-80 font-mono">({filterStats.eligible})</span>
+            Eligible ≥7.0 <span className="opacity-75 font-mono">({filterStats.eligible})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setStatusFilter(statusFilter === "star" ? "all" : "star")}
             className={cn(
-              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              "px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors flex items-center gap-1 cursor-pointer",
               statusFilter === "star"
-                ? "bg-amber-600 text-white border-amber-600 dark:bg-amber-400 dark:text-brown-950 dark:border-amber-400 shadow-xs"
-                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            <Sparkles className="h-3 w-3 text-amber-700 dark:text-amber-400" /> Star (≥8.5 CGPA)
-            <span className="text-[10px] opacity-80 font-mono">({filterStats.star})</span>
+            Star ≥8.5 <span className="opacity-75 font-mono">({filterStats.star})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setStatusFilter(statusFilter === "has-backlogs" ? "all" : "has-backlogs")}
             className={cn(
-              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              "px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors flex items-center gap-1 cursor-pointer",
               statusFilter === "has-backlogs"
-                ? "bg-rose-700 text-white border-rose-700 dark:bg-rose-600 dark:text-white dark:border-rose-600 shadow-xs"
-                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+                ? "bg-destructive text-destructive-foreground border-destructive"
+                : "bg-card text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            <AlertCircle className="h-3 w-3 text-rose-500" /> Active Backlogs
-            <span className="text-[10px] opacity-80 font-mono">({filterStats.backlogs})</span>
+            Backlogs <span className="opacity-75 font-mono">({filterStats.backlogs})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setStatusFilter(statusFilter === "placed" ? "all" : "placed")}
             className={cn(
-              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              "px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors flex items-center gap-1 cursor-pointer",
               statusFilter === "placed"
-                ? "bg-success text-success-foreground border-success shadow-xs"
-                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+                ? "bg-success text-success-foreground border-success"
+                : "bg-card text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            <CheckCircle2 className="h-3 w-3 text-success" /> Placed
-            <span className="text-[10px] opacity-80 font-mono">({filterStats.placed})</span>
+            Placed <span className="opacity-75 font-mono">({filterStats.placed})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setLockFilter(lockFilter === "locked" ? "all" : "locked")}
             className={cn(
-              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              "px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors flex items-center gap-1 cursor-pointer",
               lockFilter === "locked"
-                ? "bg-amber-800 text-white border-amber-800 dark:bg-amber-500 dark:text-neutral-950 dark:border-amber-500 shadow-xs"
-                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            <Lock className="h-3 w-3 text-amber-700 dark:text-amber-400" /> Locked Profiles
-            <span className="text-[10px] opacity-80 font-mono">({filterStats.locked})</span>
+            Locked <span className="opacity-75 font-mono">({filterStats.locked})</span>
           </button>
 
           <button
             type="button"
             onClick={() => setStatusFilter(statusFilter === "active" ? "all" : "active")}
             className={cn(
-              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              "px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors cursor-pointer",
               statusFilter === "active"
-                ? "bg-brown-800 text-white border-brown-800 shadow-xs"
-                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            Active Batches
+            Active
           </button>
 
           <button
             type="button"
             onClick={() => setStatusFilter(statusFilter === "alumni" ? "all" : "alumni")}
             className={cn(
-              "px-2.5 py-1 text-xs font-semibold rounded-full border transition-all flex items-center gap-1.5",
+              "px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-colors cursor-pointer",
               statusFilter === "alumni"
-                ? "bg-brown-800 text-white border-brown-800 shadow-xs"
-                : "bg-background text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-muted-foreground border-border/80 hover:bg-muted hover:text-foreground"
             )}
           >
-            <GraduationCap className="h-3 w-3" /> Alumni / Graduated
+            Alumni
           </button>
 
           <div className="ml-auto text-xs text-muted-foreground font-medium flex items-center gap-1.5">
@@ -1478,25 +1511,33 @@ export default function StudentsClient() {
                             <DropdownMenuItem onClick={() => { startNavigationProgress(); router.push(`/admin/students/${student.id}/profile`) }} className="text-xs font-bold gap-2 cursor-pointer">
                               <Eye className="h-3.5 w-3.5 text-brown-600" /> View Profile
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => { setEditingStudentId(student.id); setEditOpen(true); }} className="text-xs font-bold gap-2 cursor-pointer">
-                              <Edit className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> Edit Record
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => { setEditingStudentId(student.id); setManageLocksOpen(true); }} className="text-xs font-bold gap-2 cursor-pointer">
-                              <Lock className="h-3.5 w-3.5 text-rose-500" /> Lock Management
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => { setPolicyStudent(student); setPolicyReason(student.debarReason || ""); setPolicyUntil(student.debarredUntil ? new Date(student.debarredUntil).toISOString().slice(0, 10) : ""); }} className="text-xs font-bold gap-2 cursor-pointer">
-                              <AlertTriangle className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> Placement Policy
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleResetPassword(student.id, student.name)} className="text-xs font-bold gap-2 cursor-pointer">
-                              <Send className="h-3.5 w-3.5 text-amber-700" /> Send Password
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => handleDeleteClick(student.id, student.name, student.admissionId)}
-                              className="text-xs font-bold gap-2 text-rose-500 focus:text-rose-500 cursor-pointer"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" /> Delete Student
-                            </DropdownMenuItem>
+                            {canUpdateStudent && (
+                              <>
+                                <DropdownMenuItem onClick={() => { setEditingStudentId(student.id); setEditOpen(true); }} className="text-xs font-bold gap-2 cursor-pointer">
+                                  <Edit className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> Edit Record
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => { setEditingStudentId(student.id); setManageLocksOpen(true); }} className="text-xs font-bold gap-2 cursor-pointer">
+                                  <Lock className="h-3.5 w-3.5 text-rose-500" /> Lock Management
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => { setPolicyStudent(student); setPolicyReason(student.debarReason || ""); setPolicyUntil(student.debarredUntil ? new Date(student.debarredUntil).toISOString().slice(0, 10) : ""); }} className="text-xs font-bold gap-2 cursor-pointer">
+                                  <AlertTriangle className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" /> Placement Policy
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => handleResetPassword(student.id, student.name)} className="text-xs font-bold gap-2 cursor-pointer">
+                                  <Send className="h-3.5 w-3.5 text-amber-700" /> Send Password
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                            {canDeleteStudent && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  onClick={() => handleDeleteClick(student.id, student.name, student.admissionId)}
+                                  className="text-xs font-bold gap-2 text-rose-500 focus:text-rose-500 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" /> Delete Student
+                                </DropdownMenuItem>
+                              </>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -1577,7 +1618,7 @@ export default function StudentsClient() {
 
       {/* Manage Locks Dialog */}
  <Dialog open={manageLocksOpen} onOpenChange={setManageLocksOpen}>
- <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+ <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
  <PrestigeDialogHeader
  icon={<ShieldAlert className="h-5 w-5" />}
  title="Profile Access Management"
@@ -1621,7 +1662,7 @@ export default function StudentsClient() {
 
  {/* Universal Bulk Section Locks Dialog */}
  <Dialog open={bulkLockOpen} onOpenChange={setBulkLockOpen}>
-   <DialogContent className="max-w-md p-0 gap-0 overflow-hidden border-border/80 shadow-xl">
+   <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
      <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
        <div className="flex items-center gap-3">
          <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 border border-brown-800/20 shrink-0">

@@ -82,6 +82,9 @@ interface PromotionHistoryItem {
 interface PromoteStudentsDialogProps {
   branches: string[]
   onSuccess: () => void
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  hideTrigger?: boolean
 }
 
 const SEMESTER_TRANSITIONS = [
@@ -106,9 +109,23 @@ const BACKLOG_PRESETS: Array<{ label: string; value: number | null }> = [
   { label: "≤ 4 Backlogs", value: 4 },
 ]
 
-export function PromoteStudentsDialog({ branches, onSuccess }: PromoteStudentsDialogProps) {
+export function PromoteStudentsDialog({
+  branches,
+  onSuccess,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  hideTrigger = false,
+}: PromoteStudentsDialogProps) {
   const { toast } = useToast()
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = controlledOpen ?? internalOpen
+  const setOpen = (next: boolean) => {
+    if (controlledOnOpenChange) {
+      controlledOnOpenChange(next)
+    } else {
+      setInternalOpen(next)
+    }
+  }
   const [activeTab, setActiveTab] = useState("run")
 
   // Configuration state
@@ -253,15 +270,17 @@ export function PromoteStudentsDialog({ branches, onSuccess }: PromoteStudentsDi
         if (!nextOpen) resetPreview()
       }}
     >
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 px-2.5 text-xs font-semibold gap-1.5 border-brown-800/30 text-brown-800 hover:bg-brown-800/5 dark:border-amber-400/30 dark:text-amber-400 cursor-pointer"
-        >
-          <TrendingUp className="h-3.5 w-3.5" /> Promote
-        </Button>
-      </DialogTrigger>
+      {!hideTrigger && (
+        <DialogTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 px-2.5 text-xs font-semibold gap-1.5 border-brown-800/30 text-brown-800 hover:bg-brown-800/5 dark:border-amber-400/30 dark:text-amber-400 cursor-pointer"
+          >
+            <TrendingUp className="h-3.5 w-3.5" /> Promote
+          </Button>
+        </DialogTrigger>
+      )}
 
       <DialogContent className="sm:max-w-lg md:max-w-[660px] max-h-[90vh] flex flex-col p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
         {/* Prestige Icon Badge Header */}

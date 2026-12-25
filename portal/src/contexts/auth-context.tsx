@@ -14,6 +14,7 @@ type User = {
   isCoordinator?: boolean;
   coordinatorRole?: string | null;
   staffRole?: string | null;
+  staffPost?: string | null;
   staffPermissions?: string[];
   staffDepartment?: string | null;
 };

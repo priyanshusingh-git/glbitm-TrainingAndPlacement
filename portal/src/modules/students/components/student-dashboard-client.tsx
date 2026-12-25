@@ -53,7 +53,7 @@ export default function StudentDashboard() {
 
   if (loading) {
     return (
-      <div className="space-y-8 animate-fade-up">
+      <div className="space-y-4">
         <HeroBannerSkeleton />
         <LoadingGrid items={4} />
       </div>
@@ -91,31 +91,29 @@ export default function StudentDashboard() {
   ];
 
   return (
-    <div className="flex flex-col gap-5 pb-8">
-      {/* Hero Banner */}
-      <div className="relative overflow-hidden rounded-lg bg-brown-900 bg-hero-gradient p-5 md:p-6 text-white shadow-lg shadow-brown-900/10 transition-base hover:shadow-brown-900/20 animate-fade-up stagger-1">
-        <div className="absolute inset-0 bg-diagonal-lines opacity-20" />
-        
-        <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-5">
-          <div className="flex flex-col gap-2">
-            <Heading variant="page-title" className="text-white text-2xl sm:text-3xl md:text-4xl font-bold">
-              {timeOfDay}, <span className="italic text-amber-500">{name}!</span>
-            </Heading>
-          </div>
+    <div className="flex flex-col gap-4 pb-8">
+      {/* Compact Hero Banner */}
+      <div className="relative overflow-hidden rounded-md bg-brown-900 bg-hero-gradient px-5 py-4 text-white shadow-sm">
+        <div className="absolute inset-0 bg-diagonal-lines opacity-15" />
 
-          <div className="flex flex-wrap gap-4">
+        <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <Heading variant="page-title" className="text-white text-xl sm:text-2xl font-bold">
+            {timeOfDay}, <span className="italic text-amber-400">{name}!</span>
+          </Heading>
+
+          <div className="flex flex-wrap gap-2.5">
             {heroMetrics.map((metric) => (
-              <div key={metric.label} className="stat-bubble bg-white/5 border-white/10">
-                <span className="font-display text-2xl font-bold text-amber-500 tabular-nums">{metric.value}</span>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-white/75">{metric.label}</span>
+              <div key={metric.label} className="rounded-md border border-white/10 bg-white/5 px-3.5 py-2 flex flex-col items-start min-w-[78px]">
+                <span className="font-display text-lg font-bold text-amber-400 tabular-nums leading-tight">{metric.value}</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-white/70">{metric.label}</span>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 animate-fade-up stagger-2">
+      {/* Compact 4-Card KPI Strip (matches Admin ERP density) */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {statCards.map((cardConfig) => {
           const rawVal = dashboardData?.overview?.[cardConfig.id];
           let value: string = "—";
@@ -137,25 +135,25 @@ export default function StudentDashboard() {
       </div>
 
       {/* Pipeline and Upcoming Section */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 animate-fade-up stagger-3">
-        <div className="lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <Heading variant="section-title" as="h3" className="text-brown-800">Placement Pipeline</Heading>
-            <Link href="/student/placements" className="text-xs font-bold text-brown-800 hover:text-amber-700 dark:text-amber-400 hover:underline transition-colors">View Details</Link>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="xl:col-span-2 min-w-0">
+          <div className="mb-2.5 flex items-center justify-between">
+            <Heading variant="section-title" as="h3" className="text-sm font-bold text-foreground">Placement Pipeline</Heading>
+            <Link href="/student/placements" className="text-xs font-semibold text-primary hover:underline">View Details</Link>
           </div>
-          <PlacementPipeline 
-            company={dashboardData?.currentPipeline?.company || "No active pipeline"} 
-            role={dashboardData?.currentPipeline?.role || ""} 
-            stages={dashboardData?.currentPipeline?.stages || []} 
+          <PlacementPipeline
+            company={dashboardData?.currentPipeline?.company || "No active pipeline"}
+            role={dashboardData?.currentPipeline?.role || ""}
+            stages={dashboardData?.currentPipeline?.stages || []}
             nextEvent={dashboardData?.currentPipeline?.nextEvent}
           />
         </div>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
-            <Heading variant="section-title" as="h3" className="text-brown-800">Upcoming Drives</Heading>
-            <Link href="/student/placements" className="text-xs font-bold text-brown-800 hover:text-amber-700 dark:text-amber-400 hover:underline transition-colors">View All</Link>
+            <Heading variant="section-title" as="h3" className="text-sm font-bold text-foreground">Upcoming Drives</Heading>
+            <Link href="/student/placements" className="text-xs font-semibold text-primary hover:underline">View All</Link>
           </div>
-          <div className="card-base p-6 flex flex-col gap-4">
+          <div className="rounded-md border border-border/60 bg-card p-4 shadow-xs flex flex-col gap-3">
             {dashboardData?.placements?.length > 0 ? (
               dashboardData.placements.slice(0, 3).map((drive: any) => (
                 <DriveItem
@@ -167,7 +165,7 @@ export default function StudentDashboard() {
                 />
               ))
             ) : (
-              <p className="text-sm text-muted-foreground text-center py-4">No upcoming drives at the moment.</p>
+              <p className="text-xs text-muted-foreground text-center py-4">No upcoming drives at the moment.</p>
             )}
           </div>
         </div>
@@ -178,7 +176,7 @@ export default function StudentDashboard() {
 
 function getIcon(tag: string, badgeColor: string) {
   const colorClass = badgeColor === 'amber' ? 'text-amber-700 dark:text-amber-400' : 'text-brown-800 dark:text-amber-300';
-  const iconProps = { className: cn("h-6 w-6", colorClass) };
+  const iconProps = { className: cn("h-4 w-4", colorClass) };
 
   switch (tag) {
     case 'Trophy': return <Trophy {...iconProps} />;
@@ -190,25 +188,21 @@ function getIcon(tag: string, badgeColor: string) {
 }
 
 function StatCard({ icon, label, value, badge, badgeColor }: { icon: React.ReactNode, label: string, value: string, badge: string, badgeColor: string }) {
-  const badgeColors: Record<string, string> = {
-    amber: "bg-amber-500/10 text-amber-700 ring-amber-500/20",
-    brown: "bg-brown-800/5 text-brown-800 ring-brown-800/20",
-    muted: "bg-muted text-muted-foreground ring-border/50",
+  const iconBg: Record<string, string> = {
+    amber: "bg-amber-500/10",
+    brown: "bg-brown-800/10",
+    muted: "bg-muted",
   }
 
   return (
-    <div className="card-base p-4 sm:p-6 flex flex-col gap-4 group">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-sm bg-muted/40 group-hover:bg-brown-800/5 transition-colors">
-          {icon}
-        </div>
-        <span className={cn("rounded-sm px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ring-1 ring-inset", badgeColors[badgeColor] || badgeColors.muted)}>
-          {badge}
-        </span>
+    <div className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs min-w-0">
+      <div className="min-w-0">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">{label}</p>
+        <p className="text-xl font-bold font-display tabular-nums text-foreground mt-0.5 truncate">{value}</p>
+        <p className="text-[10px] font-medium text-muted-foreground truncate">{badge}</p>
       </div>
-      <div className="flex flex-col">
-        <span className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold tabular-nums text-foreground">{value}</span>
-        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <div className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-sm", iconBg[badgeColor] || iconBg.muted)}>
+        {icon}
       </div>
     </div>
   )
@@ -216,18 +210,18 @@ function StatCard({ icon, label, value, badge, badgeColor }: { icon: React.React
 
 function DriveItem({ name, role, package: pkg, date }: { name: string, role: string, package: string, date: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-border/40 pb-4 last:border-0 last:pb-0 group">
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-muted/30 group-hover:bg-brown-800/10 transition-colors">
-           <Building2 className="h-5 w-5 text-muted-foreground group-hover:text-brown-800 transition-colors" />
+    <div className="flex items-center justify-between gap-3 border-b border-border/50 pb-3 last:border-0 last:pb-0">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-muted/50">
+          <Building2 className="h-4 w-4 text-muted-foreground" />
         </div>
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-bold text-foreground">{name}</span>
+          <span className="truncate text-xs font-semibold text-foreground">{name}</span>
           <span className="truncate text-[11px] text-muted-foreground">{role}</span>
         </div>
       </div>
       <div className="flex shrink-0 flex-col items-end">
-        <span className="text-sm font-bold text-amber-700 dark:text-amber-400 tabular-nums">{pkg}</span>
+        <span className="text-xs font-bold text-amber-700 dark:text-amber-400 tabular-nums">{pkg}</span>
         <span className="text-[10px] text-muted-foreground tabular-nums">{date}</span>
       </div>
     </div>

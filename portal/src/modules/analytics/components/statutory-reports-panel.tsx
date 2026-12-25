@@ -26,18 +26,28 @@ import { Download, FileSpreadsheet, Loader2, ShieldCheck } from "lucide-react"
 
 export function StatutoryReportsPanel() {
   const [data, setData] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
+  const [loadedCycle, setLoadedCycle] = useState<string | null>(null)
   const [cycle, setCycle] = useState("all")
   const cycleOptions = getPlacementCycleOptions()
+  const loading = loadedCycle !== cycle
 
   useEffect(() => {
-    setLoading(true)
+    let cancelled = false
     const qs = cycle !== "all" ? `?cycle=${encodeURIComponent(cycle)}` : ""
     api
       .get(`/analytics/statutory${qs}`, { fresh: true })
-      .then((res) => setData(res))
-      .catch(() => setData(null))
-      .finally(() => setLoading(false))
+      .then((res) => {
+        if (!cancelled) setData(res)
+      })
+      .catch(() => {
+        if (!cancelled) setData(null)
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedCycle(cycle)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [cycle])
 
   if (loading) {

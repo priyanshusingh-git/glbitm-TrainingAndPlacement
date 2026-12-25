@@ -70,6 +70,7 @@ interface CodingProfile {
   statsJSON: string;
   isPrimary: boolean;
   monthlyGoal: number;
+  currentMonthSolved?: number;
   practiceFrequency?: string;
   lastFetched: string;
   createdAt?: string;
@@ -457,32 +458,34 @@ export default function CodingProfilesPage() {
     let peakPlatform = "";
     let peakRankTitle = "";
     let totalMonthlyGoal = 0;
+    let totalMonthSolved = 0;
     let githubRepos = 0;
     let githubStars = 0;
 
     profiles.forEach((p) => {
       const stats = parseStats(p.statsJSON);
-      if (p.platform.toLowerCase() === "github") {
-        githubRepos = stats.publicRepos || stats.totalSolved || 0;
-        githubStars = stats.totalStars || stats.medium || 0;
+      const isGh = p.platform.toLowerCase() === "github";
+      if (isGh) {
+        githubRepos = Number(stats.publicRepos) || 0;
+        githubStars = Number(stats.totalStars) || 0;
       } else {
         totalSolved += Number(stats.totalSolved) || 0;
         easySolved += Number(stats.easy) || 0;
         mediumSolved += Number(stats.medium) || 0;
         hardSolved += Number(stats.hard) || 0;
+        totalMonthlyGoal += Number(p.monthlyGoal) || 0;
+        totalMonthSolved += Number(p.currentMonthSolved) || 0;
       }
 
       const rating = Number(stats.rating) || Number(stats.maxRating) || 0;
-      if (rating > peakRating && p.platform.toLowerCase() !== "github") {
+      if (rating > peakRating && !isGh) {
         peakRating = rating;
         peakPlatform = p.platform;
         peakRankTitle = stats.rankTitle || (stats.stars ? String(stats.stars) : "");
       }
-
-      totalMonthlyGoal += Number(p.monthlyGoal) || 0;
     });
 
-    const goalProgress = totalMonthlyGoal > 0 ? Math.min(100, Math.round((totalSolved / totalMonthlyGoal) * 100)) : 0;
+    const goalProgress = totalMonthlyGoal > 0 ? Math.min(100, Math.round((totalMonthSolved / totalMonthlyGoal) * 100)) : 0;
     const totalDifficulties = easySolved + mediumSolved + hardSolved || 1;
     const easyPct = Math.round((easySolved / totalDifficulties) * 100);
     const medPct = Math.round((mediumSolved / totalDifficulties) * 100);
@@ -497,6 +500,7 @@ export default function CodingProfilesPage() {
       peakPlatform,
       peakRankTitle,
       totalMonthlyGoal,
+      totalMonthSolved,
       goalProgress,
       githubRepos,
       githubStars,
@@ -507,49 +511,39 @@ export default function CodingProfilesPage() {
   }, [profiles]);
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-4 pb-8">
       {/* Page Header */}
       <PageHeader
         title="Coding Profiles"
-        description="Automated competitive programming statistics and developer activity synced directly from your handles."
+        className="mb-4"
         action={
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {profiles.length > 0 && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleSyncAll}
                 disabled={syncingAll}
-                className="flex items-center gap-2 border-brown-800/20 hover:bg-brown-800/5 text-xs font-semibold"
+                className="h-8 gap-1.5 px-2.5 text-xs font-medium bg-card border-border/80 cursor-pointer"
               >
-                <RefreshCw className={cn("h-3.5 w-3.5", syncingAll && "animate-spin text-brown-800 dark:text-amber-400")} />
-                {syncingAll ? "Syncing All..." : "Sync All"}
+                <RefreshCw className={cn("h-3.5 w-3.5", syncingAll && "animate-spin text-primary")} />
+                {syncingAll ? "Syncing..." : "Sync All"}
               </Button>
             )}
 
             {availablePlatforms.length > 0 && (
               <Dialog open={addOpen} onOpenChange={setAddOpen}>
                 <DialogTrigger asChild>
-                  <Button size="sm" className="flex items-center gap-1.5 shadow-sm font-semibold text-xs cursor-pointer">
-                    <Plus className="h-4 w-4" /> Add Platform
+                  <Button size="sm" className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer">
+                    <Plus className="h-3.5 w-3.5" /> Add Platform
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-lg p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
-                  <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-amber-500/10 text-amber-700 border border-amber-500/20">
-                        <Sparkles className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <DialogTitle className="text-xl font-bold font-display text-foreground">
-                          Connect Coding Platform
-                        </DialogTitle>
-                        <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                          Select a competitive programming profile to track problems solved, streaks, and ratings.
-                        </DialogDescription>
-                      </div>
-                    </div>
-                  </DialogHeader>
+                <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
+                  <PrestigeDialogHeader
+                    icon={<Sparkles className="h-5 w-5" />}
+                    title="Connect Coding Platform"
+                    description="Select a competitive programming profile to track problems solved, streaks, and ratings."
+                  />
 
                   <form onSubmit={handleAddSubmit} className="p-6 space-y-5">
                     {/* 1. Platform Quick Tiles */}
@@ -685,166 +679,113 @@ export default function CodingProfilesPage() {
         }
       />
 
-      {/* Aggregate Overview Banner */}
+      {/* Compact 4-Card KPI Strip (matches ERP density) */}
       {!loading && profiles.length > 0 && (
-        <section className="space-y-4">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-            {/* Card 1: Total Solved */}
-            <Card className="border shadow-sm bg-card/80 backdrop-blur relative overflow-hidden group hover:border-brown-800/30 transition-all">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110 pointer-events-none" />
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Problems Solved
-                  </span>
-                  <div className="w-8 h-8 rounded-lg bg-brown-800/10 dark:bg-amber-400/10 flex items-center justify-center text-brown-800 dark:text-amber-400">
-                    <Code2 className="h-4 w-4" />
-                  </div>
-                </div>
-                <div className="mt-2.5 flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display text-foreground">
-                    <StatCounter value={aggregateMetrics.totalSolved} />
-                  </span>
-                  <span className="text-xs font-medium text-muted-foreground">across platforms</span>
-                </div>
-                <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium">
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {aggregateMetrics.easySolved} E
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold">
-                    {aggregateMetrics.mediumSolved} M
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-600 dark:text-rose-400 font-semibold">
-                    {aggregateMetrics.hardSolved} H
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Card 2: Peak Rating */}
-            <Card className="border shadow-sm bg-card/80 backdrop-blur relative overflow-hidden group hover:border-amber-500/30 transition-all">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110 pointer-events-none" />
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Peak Rating
-                  </span>
-                  <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400">
-                    <Trophy className="h-4 w-4" />
-                  </div>
-                </div>
-                <div className="mt-2.5 flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display text-foreground">
-                    {aggregateMetrics.peakRating > 0 ? (
-                      <StatCounter value={aggregateMetrics.peakRating} />
-                    ) : (
-                      "Active"
-                    )}
-                  </span>
-                  {aggregateMetrics.peakPlatform && (
-                    <Badge variant="secondary" className="text-[10px] font-semibold uppercase">
-                      {aggregateMetrics.peakPlatform}
-                    </Badge>
-                  )}
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground truncate font-medium">
-                  {aggregateMetrics.peakRankTitle || `${profiles.length} connected platforms`}
+        <section className="space-y-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs min-w-0">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">Problems Solved</p>
+                <p className="text-xl font-bold font-display tabular-nums text-foreground mt-0.5">
+                  <StatCounter value={aggregateMetrics.totalSolved} />
                 </p>
-              </CardContent>
-            </Card>
+                <p className="text-[10px] font-medium text-muted-foreground truncate">
+                  {aggregateMetrics.easySolved}E · {aggregateMetrics.mediumSolved}M · {aggregateMetrics.hardSolved}H
+                </p>
+              </div>
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:text-amber-400">
+                <Code2 className="h-4 w-4" />
+              </div>
+            </div>
 
-            {/* Card 3: Developer Footprint / GitHub */}
-            <Card className="border shadow-sm bg-card/80 backdrop-blur relative overflow-hidden group hover:border-slate-500/30 transition-all">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-slate-500/5 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110 pointer-events-none" />
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Dev Repos & Stars
-                  </span>
-                  <div className="w-8 h-8 rounded-lg bg-slate-500/10 flex items-center justify-center text-slate-700 dark:text-slate-300">
-                    <GitBranch className="h-4 w-4" />
-                  </div>
-                </div>
-                <div className="mt-2.5 flex items-baseline gap-1.5">
-                  <span className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display text-foreground">
-                    <StatCounter value={aggregateMetrics.githubRepos} />
-                  </span>
-                  <span className="text-xs font-medium text-muted-foreground">Repositories</span>
-                </div>
-                <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground font-medium">
-                  <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400 font-semibold">
-                    <Star className="h-3.5 w-3.5 fill-amber-500" /> {aggregateMetrics.githubStars} Stars
-                  </span>
-                  <span>•</span>
-                  <span>Open Source</span>
-                </div>
-              </CardContent>
-            </Card>
+            <div className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs min-w-0">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">Peak Rating</p>
+                <p className="text-xl font-bold font-display tabular-nums text-foreground mt-0.5 truncate">
+                  {aggregateMetrics.peakRating > 0 ? <StatCounter value={aggregateMetrics.peakRating} /> : "Active"}
+                </p>
+                <p className="text-[10px] font-medium text-muted-foreground truncate">
+                  {aggregateMetrics.peakPlatform
+                    ? `${aggregateMetrics.peakPlatform}${aggregateMetrics.peakRankTitle ? ` · ${aggregateMetrics.peakRankTitle}` : ""}`
+                    : `${profiles.length} connected`}
+                </p>
+              </div>
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                <Trophy className="h-4 w-4" />
+              </div>
+            </div>
 
-            {/* Card 4: Monthly Goal Progress */}
-            <Card className="border shadow-sm bg-card/80 backdrop-blur relative overflow-hidden group hover:border-blue-500/30 transition-all">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110 pointer-events-none" />
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Monthly Target
-                  </span>
-                  <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-600 dark:text-blue-400">
-                    <Target className="h-4 w-4" />
-                  </div>
-                </div>
-                <div className="mt-2.5 flex items-baseline justify-between">
-                  <span className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display text-foreground">
+            <div className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs min-w-0">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">GitHub Repos</p>
+                <p className="text-xl font-bold font-display tabular-nums text-foreground mt-0.5">
+                  <StatCounter value={aggregateMetrics.githubRepos} />
+                </p>
+                <p className="text-[10px] font-medium text-muted-foreground truncate flex items-center gap-1">
+                  <Star className="h-3 w-3 text-amber-500 fill-amber-500 shrink-0" /> {aggregateMetrics.githubStars} stars
+                </p>
+              </div>
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-muted text-foreground">
+                <GitBranch className="h-4 w-4" />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs min-w-0">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">Monthly Target</p>
+                <div className="flex items-baseline gap-1.5 mt-0.5">
+                  <span className="text-xl font-bold font-display tabular-nums text-foreground">
                     {aggregateMetrics.goalProgress}%
                   </span>
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    {aggregateMetrics.totalSolved}/{aggregateMetrics.totalMonthlyGoal || 30}
+                  <span className="text-[10px] font-medium text-muted-foreground tabular-nums">
+                    ({aggregateMetrics.totalMonthSolved}/{aggregateMetrics.totalMonthlyGoal || 0})
                   </span>
                 </div>
-                <div className="mt-3">
-                  <Progress value={aggregateMetrics.goalProgress} className="h-2 bg-muted" />
-                </div>
-              </CardContent>
-            </Card>
+                <Progress value={aggregateMetrics.goalProgress} className="h-1.5 mt-1.5 bg-muted" />
+              </div>
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-brown-800/10 text-brown-800 dark:text-amber-400">
+                <Target className="h-4 w-4" />
+              </div>
+            </div>
           </div>
 
           {/* Difficulty Segmented Bar */}
           {aggregateMetrics.totalSolved > 0 && (
-            <div className="rounded-xl border bg-card/50 p-4 shadow-sm space-y-2">
-              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                <div className="flex items-center gap-2">
-                  <BarChart3 className="h-3.5 w-3.5 text-brown-800 dark:text-amber-400" />
+            <div className="rounded-md border border-border/60 bg-card px-4 py-3 shadow-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <div className="flex items-center gap-1.5">
+                  <BarChart3 className="h-3.5 w-3.5 text-primary" />
                   <span className="font-semibold text-foreground">Problem Solving Distribution</span>
                 </div>
-                <div className="flex items-center gap-3 text-[11px]">
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    Easy: {aggregateMetrics.easyPct}% ({aggregateMetrics.easySolved})
+                <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-success" />
+                    Easy {aggregateMetrics.easyPct}% ({aggregateMetrics.easySolved})
                   </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-amber-500" />
-                    Med: {aggregateMetrics.medPct}% ({aggregateMetrics.mediumSolved})
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-warning" />
+                    Med {aggregateMetrics.medPct}% ({aggregateMetrics.mediumSolved})
                   </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-rose-500" />
-                    Hard: {aggregateMetrics.hardPct}% ({aggregateMetrics.hardSolved})
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-destructive" />
+                    Hard {aggregateMetrics.hardPct}% ({aggregateMetrics.hardSolved})
                   </span>
                 </div>
               </div>
-              <div className="w-full h-2.5 rounded-full overflow-hidden flex bg-muted">
+              <div className="w-full h-2 rounded-full overflow-hidden flex bg-muted">
                 <div
                   style={{ width: `${aggregateMetrics.easyPct}%` }}
-                  className="bg-emerald-500 transition-all duration-500"
+                  className="bg-success transition-all duration-300"
                   title={`Easy: ${aggregateMetrics.easySolved}`}
                 />
                 <div
                   style={{ width: `${aggregateMetrics.medPct}%` }}
-                  className="bg-amber-500 transition-all duration-500"
+                  className="bg-warning transition-all duration-300"
                   title={`Medium: ${aggregateMetrics.mediumSolved}`}
                 />
                 <div
                   style={{ width: `${aggregateMetrics.hardPct}%` }}
-                  className="bg-rose-500 transition-all duration-500"
+                  className="bg-destructive transition-all duration-300"
                   title={`Hard: ${aggregateMetrics.hardSolved}`}
                 />
               </div>
@@ -889,62 +830,63 @@ export default function CodingProfilesPage() {
               const isGitHub = profile.platform.toLowerCase() === "github";
               const isCore = profile.platform.toLowerCase() === "leetcode" || isGitHub;
 
-              const total = stats.totalSolved || 0;
+              const total = Number(stats.totalSolved) || 0;
+              const monthSolved = Number(profile.currentMonthSolved) || 0;
               const goal = profile.monthlyGoal || 0;
-              const progress = goal > 0 ? Math.min(100, Math.round((total / goal) * 100)) : 0;
+              const progress = goal > 0 ? Math.min(100, Math.round((monthSolved / goal) * 100)) : 0;
 
               return (
                 <Card
                   key={profile.id}
                   onClick={() => setDetailProfile(profile)}
                   className={cn(
-                    "cursor-pointer group flex flex-col justify-between border transition-all duration-200 hover:shadow-md hover:border-brown-800/40 relative overflow-hidden bg-card",
+                    "cursor-pointer group flex flex-col justify-between border border-border/70 py-0 gap-0 transition-colors hover:border-primary/40 relative overflow-hidden bg-card",
                     profile.isPrimary && "border-amber-500/40 ring-1 ring-amber-500/20"
                   )}
                 >
                   {/* Top accent strip */}
                   <div
-                    className="h-1.5 w-full"
+                    className="h-1 w-full"
                     style={{ backgroundColor: meta.color }}
                   />
 
-                  <CardHeader className="pb-3 pt-4 px-4 sm:px-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
+                  <CardHeader className="pb-2.5 pt-3.5 px-4">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         {/* Platform Brand Icon */}
                         <div
                           className={cn(
-                            "w-11 h-11 rounded-xl flex items-center justify-center shadow-sm shrink-0 border",
+                            "w-9 h-9 rounded-md flex items-center justify-center shrink-0 border",
                             meta.bg,
                             meta.border
                           )}
                         >
-                          <PlatformBrandIcon platform={profile.platform} className="h-6 w-6" />
+                          <PlatformBrandIcon platform={profile.platform} className="h-5 w-5" />
                         </div>
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <CardTitle className="text-base font-bold truncate group-hover:text-brown-800 dark:group-hover:text-amber-400 transition-colors">
+                            <CardTitle className="text-sm font-bold truncate group-hover:text-primary transition-colors">
                               {profile.platform}
                             </CardTitle>
                             {isCore && (
-                              <Badge variant="outline" className="bg-muted text-muted-foreground text-[10px] px-1.5 py-0">
+                              <Badge variant="outline" className="bg-muted text-muted-foreground text-[9px] px-1.5 py-0">
                                 Core
                               </Badge>
                             )}
                           </div>
-                          <CardDescription className="truncate text-xs font-medium mt-0.5 font-mono">
+                          <CardDescription className="truncate text-[11px] font-medium font-mono">
                             @{profile.username}
                           </CardDescription>
                         </div>
                       </div>
 
                       {/* Quick Sync & Target Edit */}
-                      <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                          className="h-7 w-7 text-muted-foreground hover:text-foreground cursor-pointer"
                           title="Edit Monthly Target"
                           onClick={(e) => handleOpenEdit(profile, e)}
                         >
@@ -954,32 +896,32 @@ export default function CodingProfilesPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                          className="h-7 w-7 text-muted-foreground hover:text-foreground cursor-pointer"
                           title="Refresh Stats"
                           onClick={(e) => handleRefreshSingle(profile.id, e)}
                           disabled={isSyncing}
                         >
-                          <RefreshCw className={cn("h-3.5 w-3.5", isSyncing && "animate-spin text-brown-800 dark:text-amber-400")} />
+                          <RefreshCw className={cn("h-3.5 w-3.5", isSyncing && "animate-spin text-primary")} />
                         </Button>
                       </div>
                     </div>
                   </CardHeader>
 
-                  <CardContent className="px-4 sm:px-5 py-2 flex-1 space-y-3.5">
+                  <CardContent className="px-4 pb-3 flex-1 space-y-3">
                     {/* Platform Highlights */}
                     {isGitHub ? (
-                      <div className="grid grid-cols-3 gap-2 text-center">
-                        <div className="p-2 rounded-lg bg-muted/50 border">
-                          <span className="text-[10px] uppercase font-bold text-muted-foreground block">Repos</span>
-                          <span className="text-base font-extrabold">{stats.publicRepos || total}</span>
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        <div className="min-w-0 p-2 rounded-sm bg-muted/40 border border-border/50">
+                          <span className="text-[10px] uppercase font-bold text-muted-foreground block truncate">Repos</span>
+                          <span className="text-sm font-bold tabular-nums">{stats.publicRepos || 0}</span>
                         </div>
-                        <div className="p-2 rounded-lg bg-muted/50 border">
-                          <span className="text-[10px] uppercase font-bold text-muted-foreground block">Stars</span>
-                          <span className="text-base font-extrabold text-amber-700 dark:text-amber-400">{stats.totalStars || stats.medium || 0}</span>
+                        <div className="min-w-0 p-2 rounded-sm bg-muted/40 border border-border/50">
+                          <span className="text-[10px] uppercase font-bold text-muted-foreground block truncate">Stars</span>
+                          <span className="text-sm font-bold text-amber-700 dark:text-amber-400 tabular-nums">{stats.totalStars || 0}</span>
                         </div>
-                        <div className="p-2 rounded-lg bg-muted/50 border">
-                          <span className="text-[10px] uppercase font-bold text-muted-foreground block">Followers</span>
-                          <span className="text-base font-extrabold">{stats.followers || stats.hard || 0}</span>
+                        <div className="min-w-0 p-2 rounded-sm bg-muted/40 border border-border/50">
+                          <span className="text-[10px] uppercase font-bold text-muted-foreground block truncate">Followers</span>
+                          <span className="text-sm font-bold tabular-nums">{stats.followers || 0}</span>
                         </div>
                       </div>
                     ) : (
@@ -987,18 +929,18 @@ export default function CodingProfilesPage() {
                         {/* Rating & Solved Pill Row */}
                         <div className="flex items-center justify-between">
                           <div>
-                            <span className="text-[11px] font-semibold uppercase text-muted-foreground block">Solved</span>
-                            <span className="text-2xl font-extrabold tracking-tight font-display">{total}</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Solved</span>
+                            <span className="text-xl font-bold tabular-nums font-display">{total}</span>
                           </div>
 
                           {(stats.rating > 0 || stats.stars || stats.rankTitle) && (
                             <div className="text-right">
-                              <span className="text-[11px] font-semibold uppercase text-muted-foreground block">Rating / Rank</span>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Rating</span>
                               <div className="flex items-center gap-1 justify-end font-bold text-sm">
                                 {stats.stars && <span className="text-amber-700 dark:text-amber-400">{stats.stars}</span>}
-                                {stats.rating > 0 && <span className="text-foreground">{stats.rating}</span>}
+                                {stats.rating > 0 && <span className="text-foreground tabular-nums">{stats.rating}</span>}
                                 {stats.rankTitle && (
-                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-semibold ml-1">
+                                  <Badge variant="secondary" className="text-[9px] px-1.5 py-0 font-semibold ml-0.5">
                                     {stats.rankTitle}
                                   </Badge>
                                 )}
@@ -1008,29 +950,29 @@ export default function CodingProfilesPage() {
                         </div>
 
                         {/* Difficulty breakdown chips */}
-                        <div className="flex items-center gap-1.5 text-xs font-semibold">
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                            Easy {stats.easy || 0}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                          <span className="px-2 py-0.5 rounded-sm bg-success/10 text-success">
+                            E {stats.easy || 0}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                            Med {stats.medium || 0}
+                          <span className="px-2 py-0.5 rounded-sm bg-warning/10 text-warning">
+                            M {stats.medium || 0}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                            Hard {stats.hard || 0}
+                          <span className="px-2 py-0.5 rounded-sm bg-destructive/10 text-destructive">
+                            H {stats.hard || 0}
                           </span>
                           {stats.acceptanceRate ? (
-                            <span className="ml-auto text-[11px] font-medium text-muted-foreground">
+                            <span className="ml-auto text-[11px] font-medium text-muted-foreground tabular-nums">
                               {stats.acceptanceRate}% acc
                             </span>
                           ) : null}
                         </div>
 
-                        {/* Monthly Goal Progress */}
+                        {/* Monthly Goal Progress (uses currentMonthSolved) */}
                         {goal > 0 && (
-                          <div className="space-y-1 pt-1">
+                          <div className="space-y-1 pt-0.5">
                             <div className="flex justify-between text-[11px] font-medium text-muted-foreground">
-                              <span>Target ({goal} problems)</span>
-                              <span>{progress}%</span>
+                              <span>This month ({monthSolved}/{goal})</span>
+                              <span className="tabular-nums">{progress}%</span>
                             </div>
                             <Progress value={progress} className="h-1.5 bg-muted" />
                           </div>
@@ -1039,11 +981,10 @@ export default function CodingProfilesPage() {
                     )}
                   </CardContent>
 
-                  <CardFooter className="px-4 sm:px-5 py-2.5 border-t bg-muted/20 flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="text-[11px]">Synced {formatRelativeTime(profile.lastFetched)}</span>
-
-                    <div className="flex items-center gap-1 font-semibold text-brown-800 dark:text-amber-400 group-hover:translate-x-0.5 transition-transform">
-                      <span>View Details</span>
+                  <CardFooter className="px-4 py-2 border-t border-border/50 bg-muted/20 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>Synced {formatRelativeTime(profile.lastFetched)}</span>
+                    <div className="flex items-center gap-1 font-semibold text-primary group-hover:translate-x-0.5 transition-transform">
+                      <span>Details</span>
                       <ChevronRight className="h-3.5 w-3.5" />
                     </div>
                   </CardFooter>
@@ -1066,9 +1007,10 @@ export default function CodingProfilesPage() {
               const isSyncing = refreshingId === detailProfile.id;
               const isGitHub = detailProfile.platform.toLowerCase() === "github";
               const isCore = detailProfile.platform.toLowerCase() === "leetcode" || isGitHub;
-              const total = stats.totalSolved || 0;
+              const total = Number(stats.totalSolved) || 0;
+              const monthSolved = Number(detailProfile.currentMonthSolved) || 0;
               const goal = detailProfile.monthlyGoal || 0;
-              const progress = goal > 0 ? Math.min(100, Math.round((total / goal) * 100)) : 0;
+              const progress = goal > 0 ? Math.min(100, Math.round((monthSolved / goal) * 100)) : 0;
 
               return (
                 <div className="flex flex-col">
@@ -1076,27 +1018,29 @@ export default function CodingProfilesPage() {
                   <div
                     className="p-6 text-white relative overflow-hidden flex flex-col justify-between"
                     style={{
-                      background: `linear-gradient(135deg, ${meta.color}ee, ${meta.color}99, var(--brown-900))`
+                      background: `linear-gradient(135deg, ${meta.color}ee, ${meta.color}99, var(--color-brown-900))`
                     }}
                   >
-                    <div className="flex items-start justify-between gap-4 relative z-10">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-14 h-14 rounded-md bg-white/20 backdrop-blur border border-white/30 flex items-center justify-center shadow-lg shrink-0">
-                          <PlatformBrandIcon platform={detailProfile.platform} className="h-8 w-8 text-white" />
+                    <div className="flex flex-wrap items-start justify-between gap-3 relative z-10">
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-md bg-white/20 backdrop-blur border border-white/30 flex items-center justify-center shadow-lg shrink-0">
+                          <PlatformBrandIcon platform={detailProfile.platform} className="h-7 w-7 sm:h-8 sm:w-8 text-white" />
                         </div>
 
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h2 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-white">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <DialogTitle className="text-xl sm:text-2xl font-bold font-display tracking-tight text-white">
                               {detailProfile.platform}
-                            </h2>
+                            </DialogTitle>
                             {isCore && (
                               <Badge className="bg-white/20 text-white border-white/30 font-bold text-[10px]">
                                 Core Profile
                               </Badge>
                             )}
                           </div>
-                          <p className="text-white/80 font-mono text-sm mt-0.5">@{detailProfile.username}</p>
+                          <DialogDescription className="text-white/80 font-mono text-sm mt-0.5 truncate">
+                            @{detailProfile.username}
+                          </DialogDescription>
                         </div>
                       </div>
 
@@ -1145,44 +1089,44 @@ export default function CodingProfilesPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       {isGitHub ? (
                         <>
-                          <div className="p-3 rounded-xl bg-muted/50 border text-center">
-                            <span className="text-[11px] font-bold text-muted-foreground uppercase block">Repositories</span>
-                            <span className="text-2xl font-extrabold text-foreground">{stats.publicRepos || total}</span>
+                          <div className="p-3 rounded-md bg-muted/50 border text-center">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase block">Repositories</span>
+                            <span className="text-xl font-bold tabular-nums text-foreground">{stats.publicRepos || 0}</span>
                           </div>
-                          <div className="p-3 rounded-xl bg-muted/50 border text-center">
-                            <span className="text-[11px] font-bold text-muted-foreground uppercase block">Stars</span>
-                            <span className="text-2xl font-extrabold text-amber-700 dark:text-amber-400">{stats.totalStars || 0}</span>
+                          <div className="p-3 rounded-md bg-muted/50 border text-center">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase block">Stars</span>
+                            <span className="text-xl font-bold tabular-nums text-amber-700 dark:text-amber-400">{stats.totalStars || 0}</span>
                           </div>
-                          <div className="p-3 rounded-xl bg-muted/50 border text-center">
-                            <span className="text-[11px] font-bold text-muted-foreground uppercase block">Followers</span>
-                            <span className="text-2xl font-extrabold text-foreground">{stats.followers || 0}</span>
+                          <div className="p-3 rounded-md bg-muted/50 border text-center">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase block">Followers</span>
+                            <span className="text-xl font-bold tabular-nums text-foreground">{stats.followers || 0}</span>
                           </div>
-                          <div className="p-3 rounded-xl bg-muted/50 border text-center">
-                            <span className="text-[11px] font-bold text-muted-foreground uppercase block">Activity Rating</span>
-                            <span className="text-2xl font-extrabold text-brown-800 dark:text-amber-400">{stats.rating || 0}</span>
+                          <div className="p-3 rounded-md bg-muted/50 border text-center">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase block">Activity Rating</span>
+                            <span className="text-xl font-bold tabular-nums text-primary">{stats.rating || 0}</span>
                           </div>
                         </>
                       ) : (
                         <>
-                          <div className="p-3 rounded-xl bg-muted/50 border text-center">
-                            <span className="text-[11px] font-bold text-muted-foreground uppercase block">Problems Solved</span>
-                            <span className="text-2xl font-extrabold text-foreground">{total}</span>
+                          <div className="p-3 rounded-md bg-muted/50 border text-center">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase block">Problems Solved</span>
+                            <span className="text-xl font-bold tabular-nums text-foreground">{total}</span>
                           </div>
-                          <div className="p-3 rounded-xl bg-muted/50 border text-center">
-                            <span className="text-[11px] font-bold text-muted-foreground uppercase block">Contest Rating</span>
-                            <span className="text-2xl font-extrabold text-amber-600 dark:text-amber-400">
+                          <div className="p-3 rounded-md bg-muted/50 border text-center">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase block">Contest Rating</span>
+                            <span className="text-xl font-bold tabular-nums text-amber-700 dark:text-amber-400">
                               {stats.rating > 0 ? stats.rating : "—"}
                             </span>
                           </div>
-                          <div className="p-3 rounded-xl bg-muted/50 border text-center">
-                            <span className="text-[11px] font-bold text-muted-foreground uppercase block">Global Rank</span>
-                            <span className="text-lg font-bold text-foreground truncate block">
+                          <div className="p-3 rounded-md bg-muted/50 border text-center">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase block">Global Rank</span>
+                            <span className="text-lg font-bold tabular-nums text-foreground truncate block">
                               {stats.globalRank ? `#${stats.globalRank}` : "—"}
                             </span>
                           </div>
-                          <div className="p-3 rounded-xl bg-muted/50 border text-center">
-                            <span className="text-[11px] font-bold text-muted-foreground uppercase block">Accuracy</span>
-                            <span className="text-2xl font-extrabold text-foreground">
+                          <div className="p-3 rounded-md bg-muted/50 border text-center">
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase block">Accuracy</span>
+                            <span className="text-xl font-bold tabular-nums text-foreground">
                               {stats.acceptanceRate ? `${stats.acceptanceRate}%` : "—"}
                             </span>
                           </div>
@@ -1192,76 +1136,79 @@ export default function CodingProfilesPage() {
 
                     {/* Detailed Difficulty Distribution */}
                     {!isGitHub && (
-                      <div className="rounded-xl border p-4 sm:p-5 space-y-4 bg-card">
+                      <div className="rounded-md border p-4 space-y-3 bg-card">
                         <div className="flex items-center justify-between">
                           <h3 className="font-bold text-sm flex items-center gap-2">
-                            <Layers className="h-4 w-4 text-brown-800 dark:text-amber-400" /> Difficulty Breakdown
+                            <Layers className="h-4 w-4 text-primary" /> Difficulty Breakdown
                           </h3>
                           <span className="text-xs text-muted-foreground font-medium">{total} total solves</span>
                         </div>
 
                         <div className="space-y-3">
-                          {/* Easy */}
-                          <div className="space-y-1.5">
+                          <div className="space-y-1">
                             <div className="flex justify-between text-xs font-semibold">
-                              <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Easy
+                              <span className="text-success flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-success" /> Easy
                               </span>
-                              <span>
-                                {stats.easy || 0} solves ({total > 0 ? Math.round(((stats.easy || 0) / total) * 100) : 0}%)
+                              <span className="tabular-nums">
+                                {stats.easy || 0} ({total > 0 ? Math.round(((stats.easy || 0) / total) * 100) : 0}%)
                               </span>
                             </div>
-                            <Progress
-                              value={total > 0 ? ((stats.easy || 0) / total) * 100 : 0}
-                              className="h-2 bg-muted [&>div]:bg-emerald-500"
-                            />
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full rounded-full bg-success transition-all duration-300"
+                                style={{ width: `${total > 0 ? Math.min(100, ((stats.easy || 0) / total) * 100) : 0}%` }}
+                              />
+                            </div>
                           </div>
 
-                          {/* Medium */}
-                          <div className="space-y-1.5">
+                          <div className="space-y-1">
                             <div className="flex justify-between text-xs font-semibold">
-                              <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Medium
+                              <span className="text-warning flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-warning" /> Medium
                               </span>
-                              <span>
-                                {stats.medium || 0} solves ({total > 0 ? Math.round(((stats.medium || 0) / total) * 100) : 0}%)
+                              <span className="tabular-nums">
+                                {stats.medium || 0} ({total > 0 ? Math.round(((stats.medium || 0) / total) * 100) : 0}%)
                               </span>
                             </div>
-                            <Progress
-                              value={total > 0 ? ((stats.medium || 0) / total) * 100 : 0}
-                              className="h-2 bg-muted [&>div]:bg-amber-500"
-                            />
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full rounded-full bg-warning transition-all duration-300"
+                                style={{ width: `${total > 0 ? Math.min(100, ((stats.medium || 0) / total) * 100) : 0}%` }}
+                              />
+                            </div>
                           </div>
 
-                          {/* Hard */}
-                          <div className="space-y-1.5">
+                          <div className="space-y-1">
                             <div className="flex justify-between text-xs font-semibold">
-                              <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
-                                <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Hard
+                              <span className="text-destructive flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-destructive" /> Hard
                               </span>
-                              <span>
-                                {stats.hard || 0} solves ({total > 0 ? Math.round(((stats.hard || 0) / total) * 100) : 0}%)
+                              <span className="tabular-nums">
+                                {stats.hard || 0} ({total > 0 ? Math.round(((stats.hard || 0) / total) * 100) : 0}%)
                               </span>
                             </div>
-                            <Progress
-                              value={total > 0 ? ((stats.hard || 0) / total) * 100 : 0}
-                              className="h-2 bg-muted [&>div]:bg-rose-500"
-                            />
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                              <div
+                                className="h-full rounded-full bg-destructive transition-all duration-300"
+                                style={{ width: `${total > 0 ? Math.min(100, ((stats.hard || 0) / total) * 100) : 0}%` }}
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>
                     )}
 
                     {/* Platform Specific Insights */}
-                    {isGitHub && stats.topLanguages && stats.topLanguages.length > 0 && (
-                      <div className="rounded-xl border p-4 space-y-2.5 bg-card">
+                    {isGitHub && Array.isArray(stats.topLanguages) && stats.topLanguages.length > 0 && (
+                      <div className="rounded-md border p-4 space-y-2.5 bg-card">
                         <h3 className="font-bold text-sm flex items-center gap-2">
-                          <Code2 className="h-4 w-4 text-brown-800 dark:text-amber-400" /> Top Languages & Technologies
+                          <Code2 className="h-4 w-4 text-primary" /> Top Languages &amp; Technologies
                         </h3>
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {stats.topLanguages.map((lang: string) => (
-                            <Badge key={lang} variant="secondary" className="px-2.5 py-1 text-xs font-semibold">
-                              {lang}
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {stats.topLanguages.map((lang: string, idx: number) => (
+                            <Badge key={`${String(lang)}-${idx}`} variant="secondary" className="px-2 py-0.5 text-xs font-semibold">
+                              {String(lang)}
                             </Badge>
                           ))}
                         </div>
@@ -1270,65 +1217,67 @@ export default function CodingProfilesPage() {
 
                     {/* Competitive Attributes */}
                     {(stats.rankTitle || stats.maxRating || stats.attendedContests || stats.topPercentage || stats.stars) && (
-                      <div className="rounded-xl border p-4 space-y-3 bg-card">
+                      <div className="rounded-md border p-4 space-y-3 bg-card">
                         <h3 className="font-bold text-sm flex items-center gap-2">
-                          <Award className="h-4 w-4 text-amber-700 dark:text-amber-400" /> Badges & Achievements
+                          <Award className="h-4 w-4 text-amber-700 dark:text-amber-400" /> Badges &amp; Achievements
                         </h3>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                           {stats.rankTitle && (
-                            <div className="p-2.5 rounded-lg bg-muted/40 border">
+                            <div className="p-2.5 rounded-sm bg-muted/40 border">
                               <span className="text-muted-foreground block text-[10px] font-semibold uppercase">Rank Title</span>
                               <span className="font-bold text-foreground">{stats.rankTitle}</span>
                             </div>
                           )}
                           {stats.stars && (
-                            <div className="p-2.5 rounded-lg bg-muted/40 border">
+                            <div className="p-2.5 rounded-sm bg-muted/40 border">
                               <span className="text-muted-foreground block text-[10px] font-semibold uppercase">Stars</span>
                               <span className="font-bold text-amber-700 dark:text-amber-400">{stats.stars}</span>
                             </div>
                           )}
                           {stats.maxRating && (
-                            <div className="p-2.5 rounded-lg bg-muted/40 border">
+                            <div className="p-2.5 rounded-sm bg-muted/40 border">
                               <span className="text-muted-foreground block text-[10px] font-semibold uppercase">Max Rating</span>
-                              <span className="font-bold text-foreground">{stats.maxRating}</span>
+                              <span className="font-bold text-foreground tabular-nums">{stats.maxRating}</span>
                             </div>
                           )}
                           {stats.attendedContests !== undefined && stats.attendedContests > 0 && (
-                            <div className="p-2.5 rounded-lg bg-muted/40 border">
+                            <div className="p-2.5 rounded-sm bg-muted/40 border">
                               <span className="text-muted-foreground block text-[10px] font-semibold uppercase">Contests Attended</span>
-                              <span className="font-bold text-foreground">{stats.attendedContests}</span>
+                              <span className="font-bold text-foreground tabular-nums">{stats.attendedContests}</span>
                             </div>
                           )}
                           {stats.topPercentage !== undefined && stats.topPercentage > 0 && (
-                            <div className="p-2.5 rounded-lg bg-muted/40 border">
+                            <div className="p-2.5 rounded-sm bg-muted/40 border">
                               <span className="text-muted-foreground block text-[10px] font-semibold uppercase">Top Percentile</span>
-                              <span className="font-bold text-emerald-600">Top {stats.topPercentage}%</span>
+                              <span className="font-bold text-success tabular-nums">Top {stats.topPercentage}%</span>
                             </div>
                           )}
                           {stats.badgesCount !== undefined && stats.badgesCount > 0 && (
-                            <div className="p-2.5 rounded-lg bg-muted/40 border">
+                            <div className="p-2.5 rounded-sm bg-muted/40 border">
                               <span className="text-muted-foreground block text-[10px] font-semibold uppercase">Badges Earned</span>
-                              <span className="font-bold text-foreground">{stats.badgesCount} Badges</span>
+                              <span className="font-bold text-foreground tabular-nums">{stats.badgesCount} Badges</span>
                             </div>
                           )}
                         </div>
                       </div>
                     )}
 
-                    {/* Monthly Goal Tracker */}
-                    {goal > 0 && (
-                      <div className="rounded-xl border p-4 space-y-2.5 bg-card">
+                    {/* Monthly Goal Tracker (uses currentMonthSolved) */}
+                    {goal > 0 && !isGitHub && (
+                      <div className="rounded-md border p-4 space-y-2 bg-card">
                         <div className="flex items-center justify-between">
                           <h3 className="font-bold text-sm flex items-center gap-2">
-                            <Target className="h-4 w-4 text-blue-600" /> Monthly Target Goal
+                            <Target className="h-4 w-4 text-primary" /> Monthly Target Goal
                           </h3>
-                          <span className="text-xs font-bold text-foreground">{progress}% Completed</span>
+                          <span className="text-xs font-bold text-foreground tabular-nums">
+                            {monthSolved}/{goal} ({progress}%)
+                          </span>
                         </div>
-                        <Progress value={progress} className="h-2.5 bg-muted" />
+                        <Progress value={progress} className="h-2 bg-muted" />
                         <p className="text-xs text-muted-foreground">
-                          {total >= goal
-                            ? "🎉 Monthly goal achieved! Keep up the stellar practice streak."
-                            : `${goal - total} more problems needed to reach this month's target.`}
+                          {monthSolved >= goal
+                            ? "Monthly goal achieved! Keep up the practice streak."
+                            : `${goal - monthSolved} more problems needed this month to reach your target.`}
                         </p>
                       </div>
                     )}
@@ -1374,7 +1323,7 @@ export default function CodingProfilesPage() {
       {/* ========================================================================= */}
       {editProfile && (
         <Dialog open={!!editProfile} onOpenChange={(open) => !open && setEditProfile(null)}>
-          <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+          <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
             <PrestigeDialogHeader
               icon={<Target className="h-5 w-5" />}
               title={`Edit Monthly Target for ${editProfile.platform}`}

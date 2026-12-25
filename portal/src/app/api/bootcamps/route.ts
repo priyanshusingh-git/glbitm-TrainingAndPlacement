@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorize, authorizeStaffAction } from '@/lib/auth-middleware';
 import prisma from '@/lib/db';
 
 // GET /api/bootcamps
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 
 // POST /api/bootcamps
 export async function POST(req: NextRequest) {
- const authResult = await authorize(req, ['ADMIN']);
+ const authResult = await authorizeStaffAction(req, 'manage_tests', 'create');
  if (authResult instanceof NextResponse) return authResult;
 
  try {

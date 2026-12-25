@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Heading } from "@/components/ui/heading"
 import { PageHeader } from "@/components/layout/page-header"
+import { DataTableToolbar } from "@/components/layout/dashboard/data-table-toolbar"
 import { useRealtime } from "@/contexts/ably-context"
 import { Button } from"@/components/ui/button"
 import { Input } from"@/components/ui/input"
@@ -223,68 +224,48 @@ export default function AdminTrainersPage() {
 
 
  return (
- <div className="space-y-6 pb-8">
+ <div className="space-y-4 pb-8">
  <PageHeader
- title="Manage Trainers"
- description="Onboard, organize, and manage CDC technical, aptitude, and soft-skills trainers."
- className="mb-6"
- action={
- <Button onClick={() => setCreateTrainerOpen(true)}>
- <UserPlus className="mr-2 h-4 w-4" /> Add New Trainer
- </Button>
- }
+   title="Trainers"
+   className="mb-4"
+   action={
+     <Button
+       size="sm"
+       onClick={() => setCreateTrainerOpen(true)}
+       className="h-8 gap-1.5 px-3 text-xs font-semibold cursor-pointer"
+     >
+       <UserPlus className="h-3.5 w-3.5" /> Add Trainer
+     </Button>
+   }
  />
 
- <Card>
- <CardHeader>
- <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
- <div>
- <CardTitle>Trainers Directory</CardTitle>
- <CardDescription>
- Total Trainers: {trainers.length}
- </CardDescription>
- </div>
- <div className="flex flex-wrap items-center gap-2">
- <div className="relative">
- <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
- <Input
- placeholder="Search trainers..."
- className="pl-9 w-[200px] lg:w-[300px]"
- value={searchQuery}
- onChange={(e) => setSearchQuery(e.target.value)}
+ <DataTableToolbar
+   searchQuery={searchQuery}
+   onSearchChange={setSearchQuery}
+   searchPlaceholder="Search trainers by name or email..."
+   inlineFacets={[
+     {
+       id: "type",
+       title: "Type",
+       options: [
+         { label: "All Types", value: "all" },
+         { label: "Technical", value: "Technical" },
+         { label: "Soft Skills", value: "Soft Skills" },
+         { label: "Aptitude", value: "Aptitude" },
+         { label: "Other", value: "Other" },
+       ],
+       value: trainerTypeFilter,
+       onChange: setTrainerTypeFilter,
+     },
+   ]}
+   onClear={() => {
+     setSearchQuery("");
+     setTrainerTypeFilter("all");
+   }}
  />
- </div>
- <Select value={trainerTypeFilter} onValueChange={setTrainerTypeFilter}>
- <SelectTrigger className="w-[160px]">
- <Filter className="mr-2 h-4 w-4 text-muted-foreground" />
- <SelectValue placeholder="Trainer Type" />
- </SelectTrigger>
- <SelectContent>
- <SelectItem value="all">All Types</SelectItem>
- <SelectItem value="Technical">Technical</SelectItem>
- <SelectItem value="Soft Skills">Soft Skills</SelectItem>
- <SelectItem value="Aptitude">Aptitude</SelectItem>
- <SelectItem value="Other">Other</SelectItem>
- </SelectContent>
- </Select>
- {(searchQuery || trainerTypeFilter !== "all") && (
- <Button
- type="button"
- variant="ghost"
- size="sm"
- onClick={() => {
- setSearchQuery("");
- setTrainerTypeFilter("all");
- }}
- className="h-9 px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
- >
- <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset
- </Button>
- )}
- </div>
- </div>
- </CardHeader>
- <CardContent>
+
+ <Card className="overflow-hidden py-0 gap-0">
+ <CardContent className="p-0 overflow-x-auto">
  {loading ? (
  <div className="py-10">
  <LoadingTable rows={6} cols={5} />
@@ -295,7 +276,7 @@ export default function AdminTrainersPage() {
  <AlertTriangle className="h-6 w-6 text-destructive" />
  </div>
   <Heading variant="card-title" as="h3" className="text-destructive">Connection Error</Heading>
- <p className="text-muted-foreground max-w-sm mx-auto mb-6">We couldn't reach the server to load trainer records.</p>
+ <p className="text-muted-foreground max-w-sm mx-auto mb-6">We couldn&apos;t reach the server to load trainer records.</p>
  <Button onClick={() => fetchTrainers()} variant="outline" className="gap-2">
  <RotateCcw className="h-4 w-4" />
  Retry Loading
@@ -607,7 +588,7 @@ export default function AdminTrainersPage() {
 
  {/* Success/Credentials Dialog */}
  <Dialog open={credentialsOpen} onOpenChange={setCredentialsOpen}>
- <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+ <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
  <DialogHeader className="p-6 pb-4 border-b border-border/50 bg-muted/20">
  <div className="flex items-center gap-3">
  <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-success/10 text-success border border-success/20 shrink-0">
@@ -664,7 +645,7 @@ export default function AdminTrainersPage() {
  Are you absolutely sure?
  </AlertDialogTitle>
  <AlertDialogDescription>
- This action cannot be undone. This will permanently delete the trainer's account
+ This action cannot be undone. This will permanently delete the trainer&apos;s account
  and remove their access to the platform.
  </AlertDialogDescription>
  </AlertDialogHeader>

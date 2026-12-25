@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorize } from '@/lib/auth-middleware';
+import { authorizeStaffAction, authorizeStaffPermission } from '@/lib/auth-middleware';
 import { logger } from '@/lib/logger';
 import { getStudentById, updateStudent, deleteStudent } from '@/services/student.service';
 
@@ -7,7 +7,7 @@ import { getStudentById, updateStudent, deleteStudent } from '@/services/student
  * GET /api/students/[id] - Fetch a single student profile
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffPermission(req, 'manage_students');
   if (authResult instanceof NextResponse) return authResult;
 
   const { id } = await params;
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
  * PUT /api/students/[id] - Update a student profile
  */
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffAction(req, 'manage_students', 'update');
   if (authResult instanceof NextResponse) return authResult;
 
   const { id } = await params;
@@ -50,7 +50,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
  * DELETE /api/students/[id] - Delete a student profile and auth account
  */
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const authResult = await authorize(req, ['ADMIN']);
+  const authResult = await authorizeStaffAction(req, 'manage_students', 'delete');
   if (authResult instanceof NextResponse) return authResult;
 
   const { id } = await params;

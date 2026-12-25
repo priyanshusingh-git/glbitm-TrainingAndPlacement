@@ -640,27 +640,29 @@ export default function ProfileClient({ id }: ProfileClientProps) {
       </div>
 
       {/* Modern Tabbed Detail Sections */}
-      <Tabs defaultValue="overview" className="w-full">
-        <TabsList className="w-full sm:w-auto grid grid-cols-2 sm:flex bg-muted/40 p-1 rounded-md border border-border/60">
-          <TabsTrigger value="overview" className="gap-2 text-xs font-bold px-4 py-2">
-            <User className="h-3.5 w-3.5" /> Overview
-          </TabsTrigger>
-          <TabsTrigger value="academics" className="gap-2 text-xs font-bold px-4 py-2">
-            <GraduationCap className="h-3.5 w-3.5" /> Academics & Semesters
-          </TabsTrigger>
-          <TabsTrigger value="portfolio" className="gap-2 text-xs font-bold px-4 py-2">
-            <Briefcase className="h-3.5 w-3.5" /> Portfolio & Exp
-          </TabsTrigger>
-          <TabsTrigger value="coding" className="gap-2 text-xs font-bold px-4 py-2">
-            <Code className="h-3.5 w-3.5" /> Coding & Links
-          </TabsTrigger>
-          <TabsTrigger value="training" className="gap-2 text-xs font-bold px-4 py-2">
-            <Building2 className="h-3.5 w-3.5" /> Training & Placements ({applications.length})
-          </TabsTrigger>
-        </TabsList>
+      <Tabs defaultValue="overview" className="w-full space-y-4">
+        <div className="border-b border-border/60 pb-2.5">
+          <TabsList className="w-full sm:w-auto">
+            <TabsTrigger value="overview">
+              <User /> Overview
+            </TabsTrigger>
+            <TabsTrigger value="academics">
+              <GraduationCap /> Academics &amp; Semesters
+            </TabsTrigger>
+            <TabsTrigger value="portfolio">
+              <Briefcase /> Portfolio &amp; Exp
+            </TabsTrigger>
+            <TabsTrigger value="coding">
+              <Code /> Coding &amp; Links
+            </TabsTrigger>
+            <TabsTrigger value="training">
+              <Building2 /> Training &amp; Placements ({applications.length})
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* Tab 1: Overview */}
-        <TabsContent value="overview" className="space-y-6 pt-4">
+        <TabsContent value="overview" className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Personal Details */}
             <Card className="border-border/60 shadow-xs">
@@ -1987,7 +1989,7 @@ export default function ProfileClient({ id }: ProfileClientProps) {
 
       {/* Manage Locks Dialog */}
       <Dialog open={manageLocksOpen} onOpenChange={setManageLocksOpen}>
-        <DialogContent className="sm:max-w-md p-0 gap-0 border-border/80 shadow-xl overflow-hidden">
+        <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto p-0 gap-0 border-border/80 shadow-xl">
           <PrestigeDialogHeader
             icon={<ShieldAlert className="h-5 w-5" />}
             title="Profile Access Permissions"

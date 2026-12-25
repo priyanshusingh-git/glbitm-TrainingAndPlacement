@@ -20,6 +20,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer"
 import { useAuth } from "@/contexts/auth-context"
+import { hasStaffPermission } from "@/lib/staff-permissions"
 
 export type DashboardRole = "student" | "admin" | "trainer" | "recruiter"
 
@@ -43,11 +44,15 @@ function isRouteActive(pathname: string, href: string) {
 
 export function DashboardBottomNav({ role }: { role: DashboardRole }) {
   const pathname = usePathname()
-  const { logout, isLoggingOut } = useAuth()
+  const { user, logout, isLoggingOut } = useAuth()
   const [moreOpen, setMoreOpen] = useState(false)
 
   const { primaryItems, overflowGroups, hasActiveOverflow } = useMemo(() => {
-    const items = ROLE_NAV_MAP[role] || []
+    const items = (ROLE_NAV_MAP[role] || []).filter((item) => {
+      if (item.coordinatorOnly && !user?.isCoordinator) return false
+      if (item.requiredPermission && !hasStaffPermission(user, item.requiredPermission)) return false
+      return true
+    })
     const primary: LinkNavItem[] = []
     const groups: { label: string; items: LinkNavItem[] }[] = []
     let currentHeader = "More"
@@ -80,7 +85,7 @@ export function DashboardBottomNav({ role }: { role: DashboardRole }) {
       overflowGroups: groups,
       hasActiveOverflow: overflowActive,
     }
-  }, [role, pathname])
+  }, [role, pathname, user])
 
   const hasMoreTab = overflowGroups.length > 0
   const totalTabs = primaryItems.length + (hasMoreTab ? 1 : 0)
@@ -93,7 +98,7 @@ export function DashboardBottomNav({ role }: { role: DashboardRole }) {
     <>
       <nav
         aria-label="Mobile bottom navigation"
-        className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur-xl md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur-xl lg:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div
